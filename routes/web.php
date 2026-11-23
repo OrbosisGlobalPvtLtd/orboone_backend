@@ -15,6 +15,7 @@ require __DIR__ . '/Web/hrms/mobile_app.php';
 require __DIR__ . '/Web/auth.php';
 require __DIR__ . '/Web/dashboard.php';
 require __DIR__ . '/Web/settings.php';
+require __DIR__ . '/Web/terms.php';
 require __DIR__ . '/Web/crm/crm.php';
 require __DIR__ . '/Web/access_control.php';
 require __DIR__ . '/Web/project_management/project_management.php';

@@ -178,29 +178,45 @@
         align-items: center;
         gap: 8px;
         border: 0;
-        color: #fff;
+        color: #ffffff !important;
+        text-decoration: none !important;
         background: linear-gradient(135deg, var(--set-primary), var(--set-secondary));
         box-shadow: 0 4px 12px rgba(75, 0, 232, 0.2);
         cursor: pointer;
         transition: all 0.2s ease;
     }
 
+    .set-btn i {
+        color: inherit !important;
+    }
+
     .set-btn:hover {
-        opacity: 0.9;
+        opacity: 0.95;
+        color: #ffffff !important;
+        text-decoration: none !important;
         transform: translateY(-1px);
         box-shadow: 0 6px 16px rgba(75, 0, 232, 0.25);
     }
 
     .set-btn-soft {
-        background: #F1F5F9 !important;
+        background: #ffffff !important;
+        color: #1e293b !important;
+        border: 1.5px solid #cbd5e1 !important;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05) !important;
+    }
+
+    .set-btn-soft i {
         color: #475569 !important;
-        border: 1px solid #E2E8F0 !important;
-        box-shadow: none !important;
     }
 
     .set-btn-soft:hover {
-        background: #E2E8F0 !important;
-        color: #1E293B !important;
+        background: #f8fafc !important;
+        color: #0f172a !important;
+        border-color: #94a3b8 !important;
+    }
+
+    .set-btn-soft:hover i {
+        color: #0f172a !important;
     }
 
     .set-btn-danger {
@@ -211,6 +227,9 @@
     }
 
     .set-btn-danger:hover {
+        background: #FEE2E2 !important;
+        color: #DC2626 !important;
+    }
         background: #FEE2E2 !important;
         color: #DC2626 !important;
     }

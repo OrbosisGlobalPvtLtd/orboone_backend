@@ -815,21 +815,27 @@
                     <button type="button" class="close text-white" data-dismiss="modal" style="outline: none;"><span aria-hidden="true">&times;</span></button>
                 </div>
                 <div class="modal-body p-4">
-                    <div class="form-group mb-3">
-                        <label class="font-weight-bold text-dark" style="font-size: 12.5px;">Select Reporting Manager <span class="text-danger">*</span></label>
-                        <select name="supervisor_employee_id" class="form-control select2-modal" required style="width: 100%;">
-                            <option value="">-- Select Reporting Manager --</option>
-                            @foreach($allSupervisors ?? $supervisors as $sup)
-                                <option value="{{ $sup->id }}" {{ (old('supervisor_employee_id', optional($selectedSupervisor)->id) == $sup->id) ? 'selected' : '' }}>
-                                    {{ $sup->display_name }} ({{ $sup->employee_code }} &bull; {{ optional($sup->department)->name ?? 'General' }} &bull; {{ optional($sup->designation)->name ?? 'Manager' }})
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
+                    <div class="row">
+                        <div class="col-12 col-md-6">
+                            <div class="form-group mb-3">
+                                <label class="font-weight-bold text-dark" style="font-size: 12.5px;">Select Reporting Manager <span class="text-danger">*</span></label>
+                                <select name="supervisor_employee_id" class="form-control select2-modal" required style="width: 100%;">
+                                    <option value="">-- Select Reporting Manager --</option>
+                                    @foreach($allSupervisors ?? $supervisors as $sup)
+                                        <option value="{{ $sup->id }}" {{ (old('supervisor_employee_id', optional($selectedSupervisor)->id) == $sup->id) ? 'selected' : '' }}>
+                                            {{ $sup->display_name }} ({{ $sup->employee_code }} &bull; {{ optional($sup->department)->name ?? 'General' }} &bull; {{ optional($sup->designation)->name ?? 'Manager' }})
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
 
-                    <div class="form-group mb-4">
-                        <label class="font-weight-bold text-dark" style="font-size: 12.5px;">Assigned From Date <span class="text-danger">*</span></label>
-                        <input type="date" name="start_date" class="form-control" value="{{ date('Y-m-d') }}" required style="height: 38px; border-radius: 10px; font-weight: 600;">
+                        <div class="col-12 col-md-6">
+                            <div class="form-group mb-3">
+                                <label class="font-weight-bold text-dark" style="font-size: 12.5px;">Assigned From Date <span class="text-danger">*</span></label>
+                                <x-form.date-picker name="start_date" :value="date('Y-m-d')" :required="true" />
+                            </div>
+                        </div>
                     </div>
 
                     <div class="form-group mb-0">

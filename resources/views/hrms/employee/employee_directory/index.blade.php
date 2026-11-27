@@ -98,7 +98,7 @@
 
     @media (max-width: 575px) {
         .eo-stat-grid {
-            grid-template-columns: 1fr !important;
+            grid-template-columns: minmax(0, 1fr) !important;
         }
     }
 
@@ -140,7 +140,7 @@
 
     @media (max-width: 575px) {
         .eo-filter-grid {
-            grid-template-columns: 1fr !important;
+            grid-template-columns: minmax(0, 1fr) !important;
         }
     }
 
@@ -234,6 +234,8 @@
         display: flex !important;
         justify-content: space-between !important;
         align-items: center !important;
+        flex-wrap: wrap !important;
+        gap: 12px !important;
         border-bottom: 1px solid var(--orb-border, #E7EAF3) !important;
         background: #fff !important;
     }
@@ -545,6 +547,16 @@
         font-size: 12px;
         font-weight: 750;
         white-space: nowrap !important;
+    }
+
+    @media (max-width: 768px) {
+        .dataTables_info,
+        #employeeInfoBox {
+            white-space: normal !important;
+            text-align: center !important;
+            max-width: 100% !important;
+            word-break: break-word !important;
+        }
     }
 
     #employeeLengthBox .dataTables_length label {

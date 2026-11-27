@@ -376,22 +376,14 @@
                     </thead>
                     <tbody>
                         @forelse($supervisorsData as $sup)
-                        @php
-                            $initials = strtoupper(substr($sup->supervisor_name ?? 'RM', 0, 2));
-                        @endphp
                         <tr>
                             <td class="text-center text-muted font-weight-bold" style="font-size: 11.5px;">
                                 {{ $loop->iteration }}
                             </td>
                             <td>
-                                <div class="d-flex align-items-center gap-2">
-                                    <div style="width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg, var(--orb-primary), var(--orb-secondary)); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 850; font-size: 12px; flex-shrink: 0;">
-                                        {{ $initials }}
-                                    </div>
-                                    <div>
-                                        <strong class="text-dark font-weight-bold d-block" style="font-size: 13.5px;">{{ $sup->supervisor_name }}</strong>
-                                        <small class="text-muted"><span class="badge badge-light border font-weight-bold" style="font-size: 10.5px;">{{ $sup->supervisor_code }}</span></small>
-                                    </div>
+                                <div>
+                                    <strong class="text-dark font-weight-bold d-block" style="font-size: 13.5px;">{{ $sup->supervisor_name }}</strong>
+                                    <small class="text-muted"><span class="badge badge-light border font-weight-bold" style="font-size: 10.5px;">{{ $sup->supervisor_code }}</span></small>
                                 </div>
                             </td>
                             <td>

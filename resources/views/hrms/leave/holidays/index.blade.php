@@ -1585,6 +1585,16 @@
                                         <i class="fas fa-briefcase"></i>
                                         Working Day
                                     </span>
+                                    @elseif(($holiday->day_mode ?? 'full_day') === 'first_half_off')
+                                    <span class="leave-pill pill-restricted">
+                                        <i class="fas fa-adjust"></i>
+                                        First Half Day Off
+                                    </span>
+                                    @elseif(($holiday->day_mode ?? 'full_day') === 'second_half_off')
+                                    <span class="leave-pill pill-restricted">
+                                        <i class="fas fa-adjust"></i>
+                                        Second Half Day Off
+                                    </span>
                                     @else
                                     <span class="leave-pill pill-off">
                                         <i class="fas fa-moon"></i>
@@ -1885,33 +1895,44 @@
                             Holiday Details
                         </div>
 
-                        <div class="leave-field">
-                            <label>Holiday Title</label>
-                            <input type="text"
-                                name="title"
-                                class="leave-input"
-                                placeholder="Example: Independence Day"
-                                required>
-                        </div>
+                        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:14px;margin-bottom:14px;">
+                            <div class="leave-field mb-0">
+                                <label>Holiday Title</label>
+                                <input type="text"
+                                    name="title"
+                                    class="leave-input"
+                                    placeholder="Example: Independence Day"
+                                    required>
+                            </div>
 
-                        <div class="leave-field">
-                            <label>Holiday Date</label>
-                            <x-form.date-picker
-                                name="holiday_date"
-                                id="create_holiday_date"
-                                class="leave-input"
-                                placeholder="Select holiday date"
-                                required
-                            />
-                        </div>
+                            <div class="leave-field mb-0">
+                                <label>Holiday Date</label>
+                                <x-form.date-picker
+                                    name="holiday_date"
+                                    id="create_holiday_date"
+                                    class="leave-input"
+                                    placeholder="Select holiday date"
+                                    required
+                                />
+                            </div>
 
-                        <div class="leave-field">
-                            <label>Holiday Type</label>
-                            <select name="holiday_type" class="leave-input select2-searchable">
-                                <option value="company">Company</option>
-                                <option value="public">Public</option>
-                                <option value="restricted">Restricted</option>
-                            </select>
+                            <div class="leave-field mb-0">
+                                <label>Holiday Type</label>
+                                <select name="holiday_type" class="leave-input select2-searchable">
+                                    <option value="company">Company</option>
+                                    <option value="public">Public</option>
+                                    <option value="restricted">Restricted</option>
+                                </select>
+                            </div>
+
+                            <div class="leave-field mb-0 js-day-mode-group">
+                                <label>Holiday Duration</label>
+                                <select name="day_mode" class="leave-input select2-searchable">
+                                    <option value="full_day" selected>Full Day Off</option>
+                                    <option value="first_half_off">First Half Day Off</option>
+                                    <option value="second_half_off">Second Half Day Off</option>
+                                </select>
+                            </div>
                         </div>
 
                         <div class="leave-field">
@@ -1934,13 +1955,14 @@
                             </div>
                         </div>
 
-                        <label class="leave-check-card" for="create_active">
+                        <label class="leave-check-card" for="create_active" style="display:inline-flex;align-items:center;gap:10px;padding:10px 16px;border:1.5px solid #E2E8F0;border-radius:10px;background:#F8FAFC;cursor:pointer;margin:0;">
                             <input type="checkbox"
                                 id="create_active"
                                 name="is_active"
                                 value="1"
+                                style="margin:0;width:16px;height:16px;cursor:pointer;"
                                 checked>
-                            <span>Active</span>
+                            <span style="font-weight:700;font-size:13px;color:#1E293B;line-height:1;">Active</span>
                         </label>
                     </div>
                 </div>
@@ -1984,35 +2006,46 @@
                             Holiday Details
                         </div>
 
-                        <div class="leave-field">
-                            <label>Holiday Title</label>
-                            <input type="text"
-                                name="title"
-                                class="leave-input"
-                                value="{{ old('title', $holiday->title) }}"
-                                placeholder="Example: Independence Day"
-                                required>
-                        </div>
+                        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:14px;margin-bottom:14px;">
+                            <div class="leave-field mb-0">
+                                <label>Holiday Title</label>
+                                <input type="text"
+                                    name="title"
+                                    class="leave-input"
+                                    value="{{ old('title', $holiday->title) }}"
+                                    placeholder="Example: Independence Day"
+                                    required>
+                            </div>
 
-                        <div class="leave-field">
-                            <label>Holiday Date</label>
-                            <x-form.date-picker
-                                name="holiday_date"
-                                id="edit_holiday_date_{{ $holiday->id }}"
-                                class="leave-input"
-                                value="{{ optional($holiday->holiday_date)->format('Y-m-d') }}"
-                                placeholder="Select holiday date"
-                                required
-                            />
-                        </div>
+                            <div class="leave-field mb-0">
+                                <label>Holiday Date</label>
+                                <x-form.date-picker
+                                    name="holiday_date"
+                                    id="edit_holiday_date_{{ $holiday->id }}"
+                                    class="leave-input"
+                                    value="{{ optional($holiday->holiday_date)->format('Y-m-d') }}"
+                                    placeholder="Select holiday date"
+                                    required
+                                />
+                            </div>
 
-                        <div class="leave-field">
-                            <label>Holiday Type</label>
-                            <select name="holiday_type" class="leave-input select2-searchable">
-                                <option value="company" {{ old('holiday_type', $holiday->holiday_type) === 'company' ? 'selected' : '' }}>Company</option>
-                                <option value="public" {{ old('holiday_type', $holiday->holiday_type) === 'public' ? 'selected' : '' }}>Public</option>
-                                <option value="restricted" {{ old('holiday_type', $holiday->holiday_type) === 'restricted' ? 'selected' : '' }}>Restricted</option>
-                            </select>
+                            <div class="leave-field mb-0">
+                                <label>Holiday Type</label>
+                                <select name="holiday_type" class="leave-input select2-searchable">
+                                    <option value="company" {{ old('holiday_type', $holiday->holiday_type) === 'company' ? 'selected' : '' }}>Company</option>
+                                    <option value="public" {{ old('holiday_type', $holiday->holiday_type) === 'public' ? 'selected' : '' }}>Public</option>
+                                    <option value="restricted" {{ old('holiday_type', $holiday->holiday_type) === 'restricted' ? 'selected' : '' }}>Restricted</option>
+                                </select>
+                            </div>
+
+                            <div class="leave-field mb-0 js-day-mode-group" style="{{ $holiday->is_working_day_override ? 'display:none;' : '' }}">
+                                <label>Holiday Duration</label>
+                                <select name="day_mode" class="leave-input select2-searchable">
+                                    <option value="full_day" {{ ($holiday->day_mode ?? 'full_day') === 'full_day' ? 'selected' : '' }}>Full Day Off</option>
+                                    <option value="first_half_off" {{ ($holiday->day_mode ?? 'full_day') === 'first_half_off' ? 'selected' : '' }}>First Half Day Off</option>
+                                    <option value="second_half_off" {{ ($holiday->day_mode ?? 'full_day') === 'second_half_off' ? 'selected' : '' }}>Second Half Day Off</option>
+                                </select>
+                            </div>
                         </div>
 
                         <div class="leave-field">
@@ -2035,13 +2068,14 @@
                             </div>
                         </div>
 
-                        <label class="leave-check-card" for="edit_active_{{ $holiday->id }}">
+                        <label class="leave-check-card" for="edit_active_{{ $holiday->id }}" style="display:inline-flex;align-items:center;gap:10px;padding:10px 16px;border:1.5px solid #E2E8F0;border-radius:10px;background:#F8FAFC;cursor:pointer;margin:0;">
                             <input type="checkbox"
                                 id="edit_active_{{ $holiday->id }}"
                                 name="is_active"
                                 value="1"
+                                style="margin:0;width:16px;height:16px;cursor:pointer;"
                                 {{ $holiday->is_active ? 'checked' : '' }}>
-                            <span>Active</span>
+                            <span style="font-weight:700;font-size:13px;color:#1E293B;line-height:1;">Active</span>
                         </label>
                     </div>
                 </div>
@@ -2121,6 +2155,18 @@
 
         $('#holiday_year_select').on('change', function () {
             $('#holidayYearFilterForm').submit();
+        });
+
+        $(document).on('change', 'input[name="is_working_day_override"]', function () {
+            let $form = $(this).closest('form');
+            let $group = $form.find('.js-day-mode-group');
+            let isWorking = $(this).val() === '1';
+            if (isWorking) {
+                $group.hide();
+                $group.find('select[name="day_mode"]').val('full_day');
+            } else {
+                $group.show();
+            }
         });
 
         $('#createHolidayModal, .holiday-edit-modal, #cloneYearModal').on('shown.bs.modal', function () {

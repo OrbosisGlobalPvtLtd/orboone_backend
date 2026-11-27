@@ -759,11 +759,13 @@ body {
                     </div>
                 </div>
 
+                @if(!empty($authEmpId) && !($isSuperAdminUser ?? false))
                 <div class="d-flex align-items-center gap-2">
                     <a href="{{ route('leave-requests.create') }}" class="leave-btn leave-btn-primary" style="height: 38px; border-radius: 10px; padding: 0 16px; font-weight: 800; font-size: 13px; text-decoration: none; color: #fff;">
                         <i class="fas fa-plus-circle mr-1"></i> Apply Leave
                     </a>
                 </div>
+                @endif
             </div>
 
             <!-- 2. Filter Form operated via Search Button -->
@@ -1025,14 +1027,7 @@ body {
 
             <!-- 5. Pagination Footer -->
             @if($requests->hasPages())
-            <div class="p-3 border-top bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <div class="text-muted small font-weight-bold">
-                    Showing {{ $requests->firstItem() ?? 0 }} to {{ $requests->lastItem() ?? 0 }} of {{ $requests->total() }} entries
-                </div>
-                <div>
-                    {{ $requests->links() }}
-                </div>
-            </div>
+                {{ $requests->links('vendor.pagination.orbo') }}
             @endif
 
         </div>

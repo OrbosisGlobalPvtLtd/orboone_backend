@@ -17,4 +17,14 @@ class CompanyTermsM extends Model
     {
         return $this->hasMany(EmployeeTermsAcceptanceM::class, 'terms_id');
     }
+
+    public function scopeFullTime($query)
+    {
+        return $query->where('policy_type', 'full_time');
+    }
+
+    public function scopeIntern($query)
+    {
+        return $query->where('policy_type', 'intern');
+    }
 }

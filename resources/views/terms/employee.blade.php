@@ -554,6 +554,63 @@
         transform: translateY(0);
     }
 
+    /* Floating Snackbar */
+    .terms-snackbar {
+        position: fixed;
+        bottom: 85px;
+        left: 50%;
+        transform: translate(-50%, 20px) scale(0.95);
+        background: #0f172a;
+        color: #ffffff;
+        padding: 12px 24px;
+        border-radius: 50px;
+        box-shadow: 0 12px 30px -5px rgba(15, 23, 42, 0.45), 0 8px 12px -6px rgba(15, 23, 42, 0.25);
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-size: 13.5px;
+        font-weight: 600;
+        z-index: 2100;
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        white-space: nowrap;
+        max-width: 90vw;
+    }
+
+    .terms-snackbar.show {
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+        transform: translate(-50%, 0) scale(1);
+    }
+
+    .terms-snackbar-icon {
+        width: 26px;
+        height: 26px;
+        background: #f59e0b;
+        color: #ffffff;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+        flex-shrink: 0;
+        animation: bounceIcon 1.5s infinite;
+    }
+
+    @keyframes bounceIcon {
+        0%, 100% { transform: translateY(0); }
+        50% { transform: translateY(3px); }
+    }
+
+    .terms-check-disabled {
+        cursor: not-allowed !important;
+        opacity: 0.55 !important;
+    }
+
     @media print {
         .terms-topbar, .terms-fixed-bottom-bar, .terms-acceptance-bar, .btn-print-hide {
             display: none !important;
@@ -613,12 +670,8 @@
         <div>
             <h1 class="terms-title">{{ $terms->title ?? 'Terms & Conditions of Employment' }}</h1>
             <div class="terms-meta">
-                Orbosis Global Pvt. Ltd. &bull; Last updated: {{ optional($terms->effective_at ?? $terms->created_at)->format('d F Y') }} &bull; Version {{ $terms->version ?? '1.0' }}
+                Orbosis Global Pvt. Ltd.
             </div>
-        </div>
-        <div class="d-flex flex-wrap gap-2 align-items-center">
-            <span class="terms-corp-badge">Startup India: DIPP244254</span>
-            <span class="terms-corp-badge">CIN: U62012MP2025PTC077821</span>
         </div>
     </div>
 
@@ -631,15 +684,30 @@
         @endif
     </div>
 
+    {{-- End of Document Sentinel for Scroll Detection --}}
+    <div id="termsBottomSentinel" style="height: 2px; width: 100%; margin-top: 20px;"></div>
+
+</div>
+
+{{-- Floating Snackbar Notification --}}
+<div id="termsSnackbar" class="terms-snackbar btn-print-hide">
+    <div class="terms-snackbar-icon">
+        <i class="fas fa-arrow-down"></i>
+    </div>
+    <span id="termsSnackbarMsg">Please scroll down and read all Terms & Conditions before accepting.</span>
 </div>
 
 {{-- Fixed Bottom Acceptance Bar --}}
 <div class="terms-fixed-bottom-bar btn-print-hide">
+    @php
+        $isInternPolicy = ($policyType ?? 'full_time') === 'intern';
+        $policyAgreementLabel = $isInternPolicy ? 'Internship Agreement & Policy' : 'Terms & Conditions of Employment';
+    @endphp
     @if(isset($hasAccepted) && $hasAccepted && $acceptance)
         <div class="terms-fixed-bottom-inner">
             <div class="d-flex align-items-center text-success fw-bold" style="font-size: 13.5px;">
                 <i class="fas fa-check-circle fs-5" style="margin-right: 8px;"></i>
-                <span>Terms & Conditions digitally accepted on {{ $acceptance->accepted_at->format('d M, Y \a\t h:i A') }}</span>
+                <span>{{ $policyAgreementLabel }} digitally accepted on {{ $acceptance->accepted_at->format('d M, Y \a\t h:i A') }}</span>
             </div>
             <div class="terms-btn-group">
                 <a href="{{ route('dashboard') }}" class="btn-accept-main">
@@ -651,15 +719,16 @@
         <form method="POST" action="{{ route('terms.accept') }}" id="formTermsAccept" class="w-100 m-0">
             @csrf
             <div class="terms-fixed-bottom-inner">
-                <div class="terms-check-wrap">
-                    <input class="custom-terms-check" 
+                <div class="terms-check-wrap terms-check-disabled" id="termsCheckWrap">
+                    <input class="custom-terms-check terms-check-disabled" 
                            type="checkbox" 
                            name="accepted" 
                            value="1" 
                            id="agreeCheck" 
+                           disabled
                            required>
-                    <label class="terms-checkbox-label" for="agreeCheck">
-                        I have read, understood, and accept the Terms & Conditions
+                    <label class="terms-checkbox-label terms-check-disabled" for="agreeCheck" id="agreeCheckLabel">
+                        I have read, understood, and accept the {{ $policyAgreementLabel }}
                     </label>
                 </div>
 
@@ -673,13 +742,13 @@
     @else
         {{-- Admin Preview Mode --}}
         <div class="terms-fixed-bottom-inner">
-            <div class="terms-check-wrap">
-                <input class="custom-terms-check" 
+            <div class="terms-check-wrap terms-check-disabled" id="termsCheckWrapAdmin">
+                <input class="custom-terms-check terms-check-disabled" 
                        type="checkbox" 
                        id="agreeCheckAdmin" 
-                       checked>
-                <label class="terms-checkbox-label" for="agreeCheckAdmin">
-                    I have read, understood, and accept the Terms & Conditions
+                       disabled>
+                <label class="terms-checkbox-label terms-check-disabled" for="agreeCheckAdmin" id="agreeCheckLabelAdmin">
+                    I have read, understood, and accept the {{ $policyAgreementLabel }}
                 </label>
             </div>
 
@@ -687,7 +756,7 @@
                 <a href="{{ route('dashboard') }}" class="btn-dashboard-main">
                     <i class="fas fa-th-large"></i> Dashboard
                 </a>
-                <a href="{{ route('dashboard') }}" id="btnAdminAccept" class="btn-accept-main">
+                <a href="{{ route('dashboard') }}" id="btnAdminAccept" class="btn-accept-main" style="opacity: 0.45; pointer-events: none;">
                     <i class="fas fa-check-circle"></i> Accept
                 </a>
             </div>
@@ -699,13 +768,103 @@
 
 @section('script')
 <script>
+    let hasScrolledToBottom = false;
+    let snackbarTimer = null;
+
+    const snackbarEl = document.getElementById('termsSnackbar');
+    const snackbarMsg = document.getElementById('termsSnackbarMsg');
+
+    function showSnackbar(msg) {
+        if (!snackbarEl) return;
+        if (msg && snackbarMsg) snackbarMsg.innerText = msg;
+        snackbarEl.classList.add('show');
+        clearTimeout(snackbarTimer);
+        snackbarTimer = setTimeout(function() {
+            snackbarEl.classList.remove('show');
+        }, 3500);
+    }
+
     const checkEl = document.getElementById('agreeCheck');
+    const labelEl = document.getElementById('agreeCheckLabel');
+    const wrapEl = document.getElementById('termsCheckWrap');
     const submitBtn = document.getElementById('btnSubmitAccept');
     const formEl = document.getElementById('formTermsAccept');
 
+    const adminCheck = document.getElementById('agreeCheckAdmin');
+    const adminLabel = document.getElementById('agreeCheckLabelAdmin');
+    const adminWrap = document.getElementById('termsCheckWrapAdmin');
+    const adminAcceptBtn = document.getElementById('btnAdminAccept');
+
+    function enableTermsAcceptance() {
+        if (hasScrolledToBottom) return;
+        hasScrolledToBottom = true;
+
+        // Unlock Employee Acceptance Checkbox
+        if (checkEl) {
+            checkEl.disabled = false;
+            checkEl.classList.remove('terms-check-disabled');
+        }
+        if (labelEl) labelEl.classList.remove('terms-check-disabled');
+        if (wrapEl) wrapEl.classList.remove('terms-check-disabled');
+
+        // Unlock Admin Preview Checkbox
+        if (adminCheck) {
+            adminCheck.disabled = false;
+            adminCheck.classList.remove('terms-check-disabled');
+        }
+        if (adminLabel) adminLabel.classList.remove('terms-check-disabled');
+        if (adminWrap) adminWrap.classList.remove('terms-check-disabled');
+    }
+
+    // Intercept clicks before user scrolls to bottom
+    function handleWrapClick(e) {
+        if (!hasScrolledToBottom) {
+            e.preventDefault();
+            e.stopPropagation();
+            showSnackbar("Please scroll down and read all Terms & Conditions before accepting.");
+        }
+    }
+
+    if (wrapEl) wrapEl.addEventListener('click', handleWrapClick, true);
+    if (adminWrap) adminWrap.addEventListener('click', handleWrapClick, true);
+
+    // Scroll Detection using IntersectionObserver + Scroll Fallback
+    const sentinel = document.getElementById('termsBottomSentinel');
+    if ('IntersectionObserver' in window && sentinel) {
+        const observer = new IntersectionObserver(function(entries) {
+            entries.forEach(function(entry) {
+                if (entry.isIntersecting) {
+                    enableTermsAcceptance();
+                }
+            });
+        }, { root: null, threshold: 0.1 });
+        observer.observe(sentinel);
+    }
+
+    function checkScrollPosition() {
+        if (hasScrolledToBottom) return;
+        const scrollY = window.scrollY || window.pageYOffset || document.documentElement.scrollTop;
+        const windowHeight = window.innerHeight;
+        const docHeight = document.documentElement.scrollHeight;
+        
+        // If within 150px of bottom, unlock
+        if (scrollY + windowHeight >= docHeight - 150) {
+            enableTermsAcceptance();
+        }
+    }
+    window.addEventListener('scroll', checkScrollPosition, { passive: true });
+
+    // In case the document fits completely on screen without scrolling
+    window.addEventListener('load', function() {
+        if (document.documentElement.scrollHeight <= window.innerHeight + 100) {
+            enableTermsAcceptance();
+        }
+    });
+
+    // Employee checkbox change listener
     if (checkEl && submitBtn) {
         checkEl.addEventListener('change', function() {
-            if (this.checked) {
+            if (this.checked && hasScrolledToBottom) {
                 submitBtn.disabled = false;
                 submitBtn.style.opacity = '1';
                 submitBtn.style.cursor = 'pointer';
@@ -721,20 +880,29 @@
 
     if (formEl && checkEl) {
         formEl.addEventListener('submit', function(e) {
+            if (!hasScrolledToBottom) {
+                e.preventDefault();
+                showSnackbar("Please scroll down and read all Terms & Conditions before accepting.");
+                return;
+            }
             if (!checkEl.checked) {
                 e.preventDefault();
-                alert('Please tick the checkbox to agree to the Terms & Conditions before proceeding.');
+                showSnackbar("Please tick the checkbox to agree to the Terms & Conditions.");
                 checkEl.focus();
             }
         });
     }
 
-    const adminCheck = document.getElementById('agreeCheckAdmin');
-    const adminAcceptBtn = document.getElementById('btnAdminAccept');
+    // Admin preview checkbox change listener
     if (adminCheck && adminAcceptBtn) {
         adminCheck.addEventListener('change', function() {
-            adminAcceptBtn.style.opacity = this.checked ? '1' : '0.45';
-            adminAcceptBtn.style.pointerEvents = this.checked ? 'auto' : 'none';
+            if (this.checked && hasScrolledToBottom) {
+                adminAcceptBtn.style.opacity = '1';
+                adminAcceptBtn.style.pointerEvents = 'auto';
+            } else {
+                adminAcceptBtn.style.opacity = '0.45';
+                adminAcceptBtn.style.pointerEvents = 'none';
+            }
         });
     }
 </script>

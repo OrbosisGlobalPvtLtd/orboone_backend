@@ -39,7 +39,7 @@ class RequireEmployeeTermsAcceptanceApi
             return $next($request);
         }
 
-        $terms = $termsService->currentPublished();
+        $terms = $termsService->currentPublishedForUser($user);
 
         return response()->json([
             'success' => false,

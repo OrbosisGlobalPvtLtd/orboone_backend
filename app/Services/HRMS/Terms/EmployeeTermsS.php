@@ -14,20 +14,50 @@ class EmployeeTermsS
         'project_admin', 'operations_admin', 'custom_admin',
     ];
 
-    public function currentPublished(): ?CompanyTermsM
+    public function policyTypeForEmployee(?EmployeeM $employee): string
+    {
+        if (! $employee) {
+            return 'full_time';
+        }
+
+        if ($employee->employee_stage === 'internship' || $employee->employment_type === 'intern') {
+            return 'intern';
+        }
+
+        return 'full_time';
+    }
+
+    public function currentPublished(?string $policyType = null): ?CompanyTermsM
     {
         try {
-            return CompanyTermsM::query()
+            $query = CompanyTermsM::query()
                 ->where('status', 'published')
-                ->where(function ($query) {
-                    $query->whereNull('effective_at')->orWhere('effective_at', '<=', now());
-                })
-                ->orderByDesc('effective_at')
+                ->where(function ($q) {
+                    $q->whereNull('effective_at')->orWhere('effective_at', '<=', now());
+                });
+
+            if ($policyType) {
+                $query->where('policy_type', $policyType);
+            }
+
+            return $query->orderByDesc('effective_at')
                 ->orderByDesc('id')
                 ->first();
         } catch (\Throwable $e) {
             return null;
         }
+    }
+
+    public function currentPublishedForUser(mixed $user, ?string $overrideType = null): ?CompanyTermsM
+    {
+        if ($overrideType && in_array($overrideType, ['full_time', 'intern'])) {
+            return $this->currentPublished($overrideType) ?: $this->currentPublished();
+        }
+
+        $employee = $this->employeeForUser($user);
+        $type = $this->policyTypeForEmployee($employee);
+
+        return $this->currentPublished($type) ?: $this->currentPublished();
     }
 
     public function employeeForUser(mixed $user): ?EmployeeM
@@ -49,7 +79,7 @@ class EmployeeTermsS
 
     public function hasAccepted(mixed $user, ?CompanyTermsM $terms = null): bool
     {
-        $terms = $terms ?: $this->currentPublished();
+        $terms = $terms ?: $this->currentPublishedForUser($user);
         $employee = $this->employeeForUser($user);
 
         if (! $terms || ! $employee) {
@@ -90,7 +120,7 @@ class EmployeeTermsS
 
     public function acceptanceRequired(mixed $user): bool
     {
-        $terms = $this->currentPublished();
+        $terms = $this->currentPublishedForUser($user);
         return $terms !== null && $this->employeeForUser($user) !== null && ! $this->hasAccepted($user, $terms);
     }
 }

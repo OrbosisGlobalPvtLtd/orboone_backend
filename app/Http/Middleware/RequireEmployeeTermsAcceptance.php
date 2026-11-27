@@ -40,7 +40,7 @@ class RequireEmployeeTermsAcceptance
                 'data' => [
                     'terms_acceptance_required' => true,
                     'next_route' => 'terms_acceptance',
-                    'terms' => $termsService->currentPublished(),
+                    'terms' => $termsService->currentPublishedForUser($user),
                 ],
             ], 428);
         }

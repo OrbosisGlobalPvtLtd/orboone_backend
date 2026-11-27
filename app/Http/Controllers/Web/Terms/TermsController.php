@@ -18,11 +18,16 @@ class TermsController extends Controller
         /** @var UserM|null $user */
         $user = Auth::user();
         $employee = $termsService->employeeForUser($user);
-        $terms = $termsService->currentPublished() ?: CompanyTermsM::query()->orderByDesc('id')->first();
+
+        $requestedType = $request->query('preview_as') ?: $request->query('type');
+        $terms = $termsService->currentPublishedForUser($user, $requestedType)
+            ?: CompanyTermsM::query()->orderByDesc('id')->first();
 
         if (! $terms) {
             return redirect()->route('dashboard')->with('info', 'No terms & conditions document is currently published.');
         }
+
+        $policyType = $terms->policy_type ?? ($requestedType ?: 'full_time');
 
         $hasAccepted = false;
         $acceptance = null;
@@ -35,7 +40,7 @@ class TermsController extends Controller
         }
 
         $isAcceptanceRequired = $termsService->acceptanceRequired($user);
-        $isAdminPreview = ! $employee;
+        $isAdminPreview = ! $employee || $request->has('preview_as') || $request->has('type');
 
         return view('terms.employee', compact(
             'terms',
@@ -43,7 +48,8 @@ class TermsController extends Controller
             'hasAccepted',
             'acceptance',
             'isAcceptanceRequired',
-            'isAdminPreview'
+            'isAdminPreview',
+            'policyType'
         ));
     }
 
@@ -51,7 +57,7 @@ class TermsController extends Controller
     {
         $request->validate(['accepted' => ['accepted']]);
         $user = $request->user();
-        $terms = $termsService->currentPublished() ?: CompanyTermsM::query()->orderByDesc('id')->first();
+        $terms = $termsService->currentPublishedForUser($user) ?: CompanyTermsM::query()->orderByDesc('id')->first();
 
         if (! $terms) {
             return redirect()->route('dashboard');
@@ -80,13 +86,6 @@ class TermsController extends Controller
     {
         $this->authorizeTermsManagement($request);
 
-        // Published policies are legally immutable
-        if ($terms->status === 'published') {
-            return redirect()->back()->withErrors([
-                'error' => 'Published policies are legally immutable. To modify regulations, please create a new version draft.',
-            ]);
-        }
-
         $data = $request->validate([
             'version' => ['required', 'string', 'max:32', 'unique:company_terms,version,' . $terms->id],
             'title' => ['required', 'string', 'max:191'],
@@ -104,13 +103,19 @@ class TermsController extends Controller
     public function createDraft(Request $request)
     {
         $this->authorizeTermsManagement($request);
+        $policyType = $request->input('policy_type', 'full_time');
+        if (!in_array($policyType, ['full_time', 'intern'])) {
+            $policyType = 'full_time';
+        }
+
         $data = $request->validate([
-            'version' => ['required', 'string', 'max:32', 'unique:company_terms,version'],
+            'version' => ['required', 'string', 'max:32'],
             'title' => ['required', 'string', 'max:191'],
             'content' => ['required', 'string', 'max:500000'],
             'publish_immediately' => ['nullable'],
         ]);
 
+        $data['policy_type'] = $policyType;
         $publishImmediately = $request->boolean('publish_immediately');
         $data['status'] = $publishImmediately ? 'published' : 'draft';
         $data['effective_at'] = $publishImmediately ? now() : null;
@@ -119,13 +124,16 @@ class TermsController extends Controller
 
         if ($publishImmediately) {
             DB::transaction(function () use ($data) {
-                CompanyTermsM::query()->where('status', 'published')->update(['status' => 'archived']);
+                CompanyTermsM::query()
+                    ->where('policy_type', $data['policy_type'])
+                    ->where('status', 'published')
+                    ->update(['status' => 'archived']);
                 CompanyTermsM::query()->create($data);
             });
-            $msg = 'New terms version ' . $data['version'] . ' published and enforced immediately.';
+            $msg = 'New ' . ($data['policy_type'] === 'intern' ? 'Intern' : 'Full-Time') . ' terms version ' . $data['version'] . ' published and enforced immediately.';
         } else {
             CompanyTermsM::query()->create($data);
-            $msg = 'Draft version ' . $data['version'] . ' created successfully. Review it before publishing.';
+            $msg = 'Draft version ' . $data['version'] . ' created successfully.';
         }
 
         $returnUrl = $request->input('return_url', route('settings.company.index') . '#tab-terms');
@@ -138,7 +146,7 @@ class TermsController extends Controller
         abort_unless($terms->status === 'draft', 404);
 
         $data = $request->validate([
-            'version' => ['required', 'string', 'max:32', 'unique:company_terms,version,' . $terms->id],
+            'version' => ['required', 'string', 'max:32'],
             'title' => ['required', 'string', 'max:191'],
             'content' => ['required', 'string', 'max:500000'],
         ]);
@@ -156,7 +164,10 @@ class TermsController extends Controller
         abort_unless($terms->status === 'draft', 404);
 
         DB::transaction(function () use ($terms) {
-            CompanyTermsM::query()->where('status', 'published')->update(['status' => 'archived']);
+            CompanyTermsM::query()
+                ->where('policy_type', $terms->policy_type ?? 'full_time')
+                ->where('status', 'published')
+                ->update(['status' => 'archived']);
             $terms->update([
                 'status' => 'published',
                 'effective_at' => now(),
@@ -165,7 +176,7 @@ class TermsController extends Controller
         });
 
         $returnUrl = $request->input('return_url', route('settings.company.index') . '#tab-terms');
-        return redirect($returnUrl)->with('success', 'Terms version ' . $terms->version . ' is now published. Employees must accept it.');
+        return redirect($returnUrl)->with('success', 'Terms version ' . $terms->version . ' is now published.');
     }
 
     public function destroyVersion(Request $request, CompanyTermsM $terms)

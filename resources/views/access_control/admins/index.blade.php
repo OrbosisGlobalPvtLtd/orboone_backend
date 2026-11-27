@@ -46,37 +46,47 @@
                 </div>
             </div>
 
-            <!-- Attached real-time automatic filters -->
+            <!-- Server-side filters (triggered on Search button click) -->
             <div class="ac-filter-wrapper">
-                <div class="ac-filter-row">
-                    <div class="ac-filter-col">
-                        <label class="ac-filter-label">Search Name</label>
-                        <input type="text" id="filterName" class="ac-filter-control" placeholder="Search by name..." onkeyup="applyAdminFilters()">
+                <form method="GET" action="{{ route('admins.index') }}" id="adminFilterForm">
+                    <div class="ac-filter-row">
+                        <div class="ac-filter-col">
+                            <label class="ac-filter-label">Search Name</label>
+                            <input type="text" name="name" id="filterName" class="ac-filter-control" placeholder="Search by name..." value="{{ request('name') }}">
+                        </div>
+                        <div class="ac-filter-col">
+                            <label class="ac-filter-label">Search Email</label>
+                            <input type="text" name="email" id="filterEmail" class="ac-filter-control" placeholder="Search by email..." value="{{ request('email') }}">
+                        </div>
+                        <div class="ac-filter-col">
+                            <label class="ac-filter-label">Role Filter</label>
+                            <select name="role_id" id="filterRole" class="ac-filter-control select2-searchable">
+                                <option value="">All Roles</option>
+                                @foreach(($roles ?? []) as $role)
+                                    <option value="{{ $role->id }}" {{ (string) request('role_id') === (string) $role->id ? 'selected' : '' }}>
+                                        {{ $role->name }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="ac-filter-col">
+                            <label class="ac-filter-label">Status State</label>
+                            <select name="status" id="filterStatus" class="ac-filter-control select2-searchable">
+                                <option value="">All Statuses</option>
+                                <option value="active" {{ request('status') === 'active' ? 'selected' : '' }}>Active</option>
+                                <option value="blocked" {{ request('status') === 'blocked' ? 'selected' : '' }}>Blocked / Inactive</option>
+                            </select>
+                        </div>
+                        <div style="flex: 0 0 auto; display: flex; align-items: flex-end; gap: 8px;">
+                            <button type="submit" class="ac-btn ac-btn-primary" style="height: 38px; border-radius: 9px; background: linear-gradient(135deg, var(--ac-primary), var(--ac-secondary)) !important; border: none !important; color: #fff !important; font-weight: 850; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 0 18px; cursor: pointer;">
+                                <i class="fas fa-search"></i> Search
+                            </button>
+                            <a href="{{ route('admins.index') }}" class="ac-btn" style="height: 38px; border-radius: 9px; background: #F1F5F9; border-color: #E2E8F0; color: #475569; font-weight: 850; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 0 14px; text-decoration: none;">
+                                <i class="fas fa-undo"></i> Reset
+                            </a>
+                        </div>
                     </div>
-                    <div class="ac-filter-col">
-                        <label class="ac-filter-label">Search Email</label>
-                        <input type="text" id="filterEmail" class="ac-filter-control" placeholder="Search by email..." onkeyup="applyAdminFilters()">
-                    </div>
-                    <div class="ac-filter-col">
-                        <label class="ac-filter-label">Role Filter</label>
-                        <select id="filterRole" class="ac-filter-control" onchange="applyAdminFilters()">
-                            <option value="">All Roles</option>
-                        </select>
-                    </div>
-                    <div class="ac-filter-col">
-                        <label class="ac-filter-label">Status State</label>
-                        <select id="filterStatus" class="ac-filter-control" onchange="applyAdminFilters()">
-                            <option value="">All Statuses</option>
-                            <option value="active">Active</option>
-                            <option value="blocked">Blocked / Inactive</option>
-                        </select>
-                    </div>
-                    <div style="flex: 0 0 auto; display: flex; align-items: flex-end;">
-                        <button type="button" class="ac-btn" style="height: 38px; border-radius: 9px; background: #F1F5F9; border-color: #E2E8F0; color: #475569; font-weight: 850; display: inline-flex; align-items: center; gap: 6px; font-size: 12px;" onclick="resetAdminFilters()">
-                            <i class="fas fa-undo"></i> Reset
-                        </button>
-                    </div>
-                </div>
+                </form>
             </div>
 
             <div class="ac-table-wrap">
@@ -155,91 +165,12 @@
                 </table>
             </div>
 
-            @if($users->hasPages())
-            <div class="ac-card-body border-top" style="padding: 16px 24px;">
-                {{ $users->links() }}
+            @if($users->hasPages() || $users->total() > 0)
+            <div class="border-top bg-white">
+                {{ $users->appends(request()->query())->links('vendor.pagination.orbo') }}
             </div>
             @endif
         </div>
     </div>
 </div>
-
-<script>
-    document.addEventListener('DOMContentLoaded', function() {
-        // Dynamically extract unique role names from table records to populate filter options
-        var roleSelect = document.getElementById('filterRole');
-        var roles = new Set();
-        document.querySelectorAll('.ac-table tbody tr').forEach(function(row) {
-            var roleCell = row.querySelector('.admin-role-badge');
-            if (roleCell) {
-                var text = roleCell.textContent.trim();
-                if (text && text !== '-' && text !== 'No Role') {
-                    // Extract comma separated roles if multiple exist
-                    text.split(',').forEach(function(r) {
-                        var roleName = r.trim();
-                        if (roleName) {
-                            roles.add(roleName);
-                        }
-                    });
-                }
-            }
-        });
-        
-        roles.forEach(function(role) {
-            var opt = document.createElement('option');
-            opt.value = role;
-            opt.textContent = role;
-            roleSelect.appendChild(opt);
-        });
-    });
-
-    function applyAdminFilters() {
-        var nameVal = document.getElementById('filterName').value.toLowerCase().trim();
-        var emailVal = document.getElementById('filterEmail').value.toLowerCase().trim();
-        var roleVal = document.getElementById('filterRole').value.toLowerCase().trim();
-        var statusVal = document.getElementById('filterStatus').value.toLowerCase().trim();
-
-        document.querySelectorAll('.ac-table tbody tr').forEach(function(row) {
-            var nameCell = row.querySelector('.admin-name-cell');
-            var emailCell = row.querySelector('.admin-email-cell');
-            var roleCell = row.querySelector('.admin-role-badge');
-            var statusCell = row.querySelector('.admin-status-cell');
-
-            if (!nameCell) return; // skip empty state row
-
-            var nameText = nameCell.textContent.toLowerCase();
-            var emailText = emailCell.textContent.toLowerCase();
-            var roleText = roleCell ? roleCell.textContent.toLowerCase() : '';
-            var statusText = statusCell ? statusCell.textContent.trim().toLowerCase() : '';
-
-            var matchesName = !nameVal || nameText.includes(nameVal);
-            var matchesEmail = !emailVal || emailText.includes(emailVal);
-            var matchesRole = !roleVal || roleText.includes(roleVal);
-            
-            var matchesStatus = true;
-            if (statusVal === 'active') {
-                matchesStatus = statusText.includes('active');
-            } else if (statusVal === 'blocked') {
-                matchesStatus = statusText.includes('blocked') || statusText.includes('inactive');
-            }
-
-            if (matchesName && matchesEmail && matchesRole && matchesStatus) {
-                row.style.display = '';
-            } else {
-                row.style.display = 'none';
-            }
-        });
-    }
-
-    function resetAdminFilters() {
-        document.getElementById('filterName').value = '';
-        document.getElementById('filterEmail').value = '';
-        document.getElementById('filterRole').value = '';
-        document.getElementById('filterStatus').value = '';
-        
-        document.querySelectorAll('.ac-table tbody tr').forEach(function(row) {
-            row.style.display = '';
-        });
-    }
-</script>
 @endsection

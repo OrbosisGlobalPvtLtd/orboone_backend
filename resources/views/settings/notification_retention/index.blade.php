@@ -93,7 +93,7 @@
                                 </td>
                                 <td>
                                     <div class="text-right">
-                                        <button type="button" class="set-btn btn-sm save-btn" data-id="{{ $item->id }}" style="min-height: 32px; padding: 6px 14px; border-radius: 8px;">
+                                        <button type="button" class="set-btn btn-sm save-btn" data-id="{{ $item->id }}" style="min-height: 34px; padding: 6px 16px; border-radius: 10px; white-space: nowrap;">
                                             Save Settings
                                         </button>
                                     </div>

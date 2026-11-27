@@ -18,7 +18,8 @@
     }
 
     .set-container {
-        max-width: 1120px;
+        width: 100%;
+        max-width: 100%;
         margin: 0 auto;
     }
 
@@ -227,9 +228,6 @@
     }
 
     .set-btn-danger:hover {
-        background: #FEE2E2 !important;
-        color: #DC2626 !important;
-    }
         background: #FEE2E2 !important;
         color: #DC2626 !important;
     }

@@ -6,6 +6,8 @@ use App\Jobs\SendPermanentActivationNotifications;
 use App\Mail\HolidayWorkRequestMail;
 use App\Mail\HrWorkflowAlertMail;
 use App\Models\HRMS\Attendance\HolidayWorkRequestM;
+use App\Models\HRMS\Employee\EmployeeM;
+use App\Models\HRMS\Leave\HolidayM;
 use App\Services\Notification\FcmNotificationS;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -947,5 +949,189 @@ class NotificationS
         });
 
         return $query->distinct()->get();
+    }
+
+    /** Notify all active employees and HR/Admins when a holiday is added. */
+    public function notifyHolidayAdded(HolidayM $holiday): int
+    {
+        if (! $holiday->is_active || $holiday->is_working_day_override) {
+            return 0;
+        }
+
+        $holidayTitle = trim((string) $holiday->title) ?: 'Holiday';
+        $date = Carbon::parse($holiday->holiday_date, 'Asia/Kolkata');
+        $formattedDate = $date->format('d M Y');
+        $dayName = $date->format('l');
+        $dayModeSuffix = $holiday->isHalfDayOff()
+            ? ' (' . ucwords(str_replace('_', ' ', (string) $holiday->day_mode)) . ')'
+            : '';
+
+        $isToday = $date->isSameDay(Carbon::now('Asia/Kolkata'));
+        $title = $isToday
+            ? "Holiday Notice: {$holidayTitle}"
+            : "Holiday Announcement: {$holidayTitle}";
+        $message = $isToday
+            ? "Today ({$dayName}, {$formattedDate}) has been declared a holiday for {$holidayTitle}{$dayModeSuffix}."
+            : "{$holidayTitle} ({$dayName}, {$formattedDate}){$dayModeSuffix} has been added to the holiday calendar.";
+
+        return $this->notifyHolidayRecipients(
+            holiday: $holiday,
+            type: 'holiday_added',
+            title: $title,
+            message: $message,
+            dedupeByDate: false
+        );
+    }
+
+    /** Notify all active employees and HR/Admins on the day of the holiday. */
+    public function notifyTodayHoliday(HolidayM $holiday): int
+    {
+        if (! $holiday->is_active || $holiday->is_working_day_override) {
+            return 0;
+        }
+
+        $holidayTitle = trim((string) $holiday->title) ?: 'Holiday';
+        $date = Carbon::parse($holiday->holiday_date, 'Asia/Kolkata');
+        $formattedDate = $date->format('d M Y');
+        $dayName = $date->format('l');
+        $dayModeSuffix = $holiday->isHalfDayOff()
+            ? ' (' . ucwords(str_replace('_', ' ', (string) $holiday->day_mode)) . ')'
+            : '';
+
+        return $this->notifyHolidayRecipients(
+            holiday: $holiday,
+            type: 'holiday_today',
+            title: "Today's Holiday: {$holidayTitle}",
+            message: "Today ({$dayName}, {$formattedDate}) is a holiday on account of {$holidayTitle}{$dayModeSuffix}.",
+            dedupeByDate: true
+        );
+    }
+
+    /** Notify all active employees and HR/Admins when a holiday is updated. */
+    public function notifyHolidayUpdated(HolidayM $holiday, ?string $previousDate = null, ?string $previousTitle = null): int
+    {
+        $holidayTitle = trim((string) $holiday->title) ?: 'Holiday';
+        $date = Carbon::parse($holiday->holiday_date, 'Asia/Kolkata');
+        $newDateStr = $date->toDateString();
+        $formattedDate = $date->format('d M Y');
+        $dayName = $date->format('l');
+        $dayModeSuffix = $holiday->isHalfDayOff()
+            ? ' (' . ucwords(str_replace('_', ' ', (string) $holiday->day_mode)) . ')'
+            : '';
+
+        if (! $holiday->is_active || $holiday->is_working_day_override) {
+            $statusNote = $holiday->is_working_day_override ? 'marked as a working day' : 'deactivated';
+            $title = "Holiday Updated: {$holidayTitle}";
+            $message = "The holiday \"{$holidayTitle}\" ({$dayName}, {$formattedDate}) has been {$statusNote}.";
+        } elseif ($previousDate && $previousDate !== $newDateStr) {
+            $formattedPrevDate = Carbon::parse($previousDate, 'Asia/Kolkata')->format('d M Y');
+            $title = "Holiday Rescheduled: {$holidayTitle}";
+            $message = "The holiday \"{$holidayTitle}\" has been rescheduled from {$formattedPrevDate} to {$formattedDate} ({$dayName}){$dayModeSuffix}.";
+        } else {
+            $title = "Holiday Updated: {$holidayTitle}";
+            $message = "The holiday \"{$holidayTitle}\" ({$dayName}, {$formattedDate}){$dayModeSuffix} has been updated in the holiday calendar.";
+        }
+
+        return $this->notifyHolidayRecipients(
+            holiday: $holiday,
+            type: 'holiday_updated',
+            title: $title,
+            message: $message,
+            dedupeByDate: false
+        );
+    }
+
+    /** Notify all active employees and HR/Admins when a holiday is deleted. */
+    public function notifyHolidayDeleted(HolidayM $holiday): int
+    {
+        if (! $holiday->is_active || $holiday->is_working_day_override) {
+            return 0;
+        }
+
+        $holidayTitle = trim((string) $holiday->title) ?: 'Holiday';
+        $date = Carbon::parse($holiday->holiday_date, 'Asia/Kolkata');
+        $formattedDate = $date->format('d M Y');
+        $dayName = $date->format('l');
+
+        return $this->notifyHolidayRecipients(
+            holiday: $holiday,
+            type: 'holiday_deleted',
+            title: "Holiday Cancelled: {$holidayTitle}",
+            message: "The holiday \"{$holidayTitle}\" scheduled for {$formattedDate} ({$dayName}) has been removed from the holiday calendar.",
+            dedupeByDate: false
+        );
+    }
+
+    /** Send a holiday notification to active employees and HR/Admin users without duplicates. */
+    private function notifyHolidayRecipients(
+        HolidayM $holiday,
+        string $type,
+        string $title,
+        string $message,
+        bool $dedupeByDate = false
+    ): int {
+        if (! Schema::hasTable($this->notificationsTable)) {
+            return 0;
+        }
+
+        $dateStr = Carbon::parse($holiday->holiday_date, 'Asia/Kolkata')->toDateString();
+
+        $activeEmployeeUserIds = EmployeeM::active()
+            ->whereNotNull('user_id')
+            ->pluck('user_id')
+            ->map(fn ($id) => (int) $id);
+
+        $hrAdminUserIds = $this->hrAndSuperAdminUsers()
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id);
+
+        $recipientIds = $activeEmployeeUserIds
+            ->merge($hrAdminUserIds)
+            ->filter(fn ($id) => $id > 0)
+            ->unique()
+            ->values();
+
+        if ($recipientIds->isEmpty()) {
+            return 0;
+        }
+
+        $alreadyNotifiedIds = [];
+        if ($dedupeByDate && Schema::hasColumn($this->notificationsTable, 'type')) {
+            $alreadyNotifiedIds = DB::table($this->notificationsTable)
+                ->where('type', $type)
+                ->whereDate('created_at', $dateStr)
+                ->where('title', $title)
+                ->pluck('user_id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+        }
+
+        $sent = 0;
+        $data = [
+            'holiday_id' => (int) $holiday->id,
+            'holiday_title' => (string) $holiday->title,
+            'holiday_date' => $dateStr,
+            'day_mode' => (string) ($holiday->day_mode ?? 'full_day'),
+        ];
+
+        foreach ($recipientIds as $userId) {
+            if (in_array($userId, $alreadyNotifiedIds, true)) {
+                continue;
+            }
+
+            $this->createNotification(
+                userId: $userId,
+                roleId: null,
+                title: $title,
+                message: $message,
+                type: $type,
+                routeName: 'hrms.holidays.index',
+                routeParams: [],
+                data: $data
+            );
+            $sent++;
+        }
+
+        return $sent;
     }
 }

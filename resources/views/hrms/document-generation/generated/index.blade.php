@@ -353,10 +353,46 @@
         }
 
         .doc-filter-grid {
-            display: grid;
-            grid-template-columns: minmax(180px, 1.4fr) minmax(160px, 1.4fr) minmax(160px, 1.4fr) minmax(130px, 1.1fr) minmax(240px, 2fr) minmax(130px, 1.1fr);
-            gap: 12px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
             align-items: flex-end;
+        }
+
+        .doc-filter-grid .att-filter-group {
+            flex: 1 1 120px;
+            min-width: 0;
+        }
+
+        .doc-filter-grid .doc-filter-year {
+            flex: 0 0 95px;
+            min-width: 95px;
+        }
+
+        .doc-filter-grid .doc-filter-date-range {
+            flex: 0 0 245px;
+            min-width: 245px;
+        }
+
+        .doc-filter-grid .doc-filter-actions {
+            flex: 0 0 auto;
+        }
+
+        @media (max-width: 991px) {
+            .doc-filter-grid .att-filter-group {
+                flex: 1 1 calc(50% - 10px);
+            }
+            .doc-filter-grid .doc-filter-year,
+            .doc-filter-grid .doc-filter-date-range,
+            .doc-filter-grid .doc-filter-actions {
+                flex: 1 1 100%;
+            }
+        }
+
+        @media (max-width: 575px) {
+            .doc-filter-grid .att-filter-group {
+                flex: 1 1 100%;
+            }
         }
 
         .att-filter-group {
@@ -1169,7 +1205,7 @@
                             <!-- Document Type Filter -->
                             <div class="att-filter-group">
                                 <label>Document Type</label>
-                                <select name="document_type" id="filterDocType" class="form-select">
+                                <select name="document_type" id="filterDocType" class="form-select select2-searchable">
                                     <option value="">All Types</option>
                                     <option value="offer_letter" {{ request('document_type') == 'offer_letter' ? 'selected' : '' }}>Offer Letter</option>
                                     <option value="appointment_letter" {{ request('document_type') == 'appointment_letter' ? 'selected' : '' }}>Appointment Letter</option>
@@ -1188,7 +1224,7 @@
                             <!-- Status Filter -->
                             <div class="att-filter-group">
                                 <label>Status</label>
-                                <select name="status" id="filterStatus" class="form-select">
+                                <select name="status" id="filterStatus" class="form-select select2-searchable">
                                     <option value="">All Statuses</option>
                                     <option value="draft" {{ request('status') == 'draft' ? 'selected' : '' }}>Draft</option>
                                     <option value="generated" {{ request('status') == 'generated' ? 'selected' : '' }}>Generated</option>
@@ -1198,18 +1234,47 @@
                                 </select>
                             </div>
 
-                            <!-- Date Range Filters -->
+                            <!-- Year Filter -->
+                            <div class="att-filter-group doc-filter-year">
+                                <label>Year</label>
+                                <select name="year" id="filterYear" class="form-select select2-searchable" data-allow-clear="false">
+                                    <option value="all" {{ ($selectedYear ?? '') === 'all' ? 'selected' : '' }}>All Years</option>
+                                    @foreach(($availableYears ?? [date('Y')]) as $yr)
+                                        <option value="{{ $yr }}" {{ (string) ($selectedYear ?? date('Y')) === (string) $yr ? 'selected' : '' }}>{{ $yr }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <!-- Month Filter -->
                             <div class="att-filter-group">
+                                <label>Month</label>
+                                <select name="month" id="filterMonth" class="form-select select2-searchable" data-allow-clear="false">
+                                    <option value="all" {{ ($selectedMonth ?? '') === 'all' ? 'selected' : '' }}>All Months</option>
+                                    @foreach(range(1, 12) as $m)
+                                        <option value="{{ $m }}" {{ (string) ($selectedMonth ?? date('n')) === (string) $m ? 'selected' : '' }}>
+                                            {{ \Carbon\Carbon::createFromDate(2000, $m, 1)->format('F') }}
+                                        </option>
+                                    @endforeach
+                                    <option value="custom" {{ ($selectedMonth ?? '') === 'custom' ? 'selected' : '' }}>Custom Date Range</option>
+                                </select>
+                            </div>
+
+                            <!-- Date Range Filters (shown only when Custom Date Range is selected) -->
+                            <div id="docDateRangeGroup" class="att-filter-group doc-filter-date-range {{ ($selectedMonth ?? '') === 'custom' ? '' : 'd-none' }}">
                                 <label>Date Range</label>
                                 <div class="d-flex align-items-center" style="gap: 6px;">
-                                    <input type="date" name="start_date" id="filterStartDate" class="form-control" value="{{ request('start_date') }}" style="font-size: 11.5px; padding: 0 6px; flex: 1; min-width: 0;">
+                                    <div style="flex: 1; min-width: 0;">
+                                        <x-form.date-picker name="start_date" id="filterStartDate" :value="request('start_date')" />
+                                    </div>
                                     <span class="text-muted small font-weight-bold" style="flex-shrink: 0;">to</span>
-                                    <input type="date" name="end_date" id="filterEndDate" class="form-control" value="{{ request('end_date') }}" style="font-size: 11.5px; padding: 0 6px; flex: 1; min-width: 0;">
+                                    <div style="flex: 1; min-width: 0;">
+                                        <x-form.date-picker name="end_date" id="filterEndDate" :value="request('end_date')" />
+                                    </div>
                                 </div>
                             </div>
 
                             <!-- Actions -->
-                            <div class="att-filter-group">
+                            <div class="att-filter-group doc-filter-actions">
                                 <label class="d-none d-md-block">&nbsp;</label>
                                 <div class="d-flex align-items-center" style="gap: 6px;">
                                     <button type="submit" class="btn-filter-submit shadow-sm">
@@ -1468,14 +1533,9 @@
                 </div>
 
                 <!-- PAGINATION -->
-                @if($documents->hasPages())
-                <div class="card-footer bg-white border-top py-3 px-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
-                    <div class="text-muted small">
-                        Showing {{ $documents->firstItem() }}–{{ $documents->lastItem() }} of {{ $documents->total() }} documents
-                    </div>
-                    <div>
-                        {{ $documents->appends(request()->query())->links() }}
-                    </div>
+                @if($documents instanceof \Illuminate\Pagination\AbstractPaginator)
+                <div class="border-top bg-white" style="border-bottom-left-radius: 22px; border-bottom-right-radius: 22px;">
+                    {{ $documents->appends(request()->query())->links('vendor.pagination.orbo') }}
                 </div>
                 @endif
             </div>
@@ -1632,11 +1692,43 @@
             const searchInput = document.getElementById('filterSearch');
 
             // If search value exists, restore cursor focus at the end of the text input
-            if (searchInput.value) {
+            if (searchInput && searchInput.value) {
                 searchInput.focus();
                 const val = searchInput.value;
                 searchInput.value = '';
                 searchInput.value = val;
+            }
+
+            const monthSelect = document.getElementById('filterMonth');
+            const dateRangeGroup = document.getElementById('docDateRangeGroup');
+            const startDateInput = document.getElementById('filterStartDate');
+            const endDateInput = document.getElementById('filterEndDate');
+
+            function toggleDocDateRange() {
+                if (!monthSelect || !dateRangeGroup) return;
+                const isCustom = monthSelect.value === 'custom';
+                if (isCustom) {
+                    dateRangeGroup.classList.remove('d-none');
+                } else {
+                    dateRangeGroup.classList.add('d-none');
+                    [startDateInput, endDateInput].forEach(function(el) {
+                        if (!el) return;
+                        if (el._flatpickr) {
+                            el._flatpickr.clear();
+                        } else {
+                            el.value = '';
+                        }
+                    });
+                }
+            }
+
+            if (monthSelect) {
+                if (typeof window.jQuery !== 'undefined') {
+                    window.jQuery(monthSelect).on('change', toggleDocDateRange);
+                } else {
+                    monthSelect.addEventListener('change', toggleDocDateRange);
+                }
+                toggleDocDateRange();
             }
         });
     </script>

@@ -62,7 +62,15 @@ class HRDocumentC extends Controller
             });
         }
 
-        $employees = $query->latest()->paginate(20)->withQueryString();
+        $perPageInput = $request->input('per_page', 20);
+        if ($perPageInput === 'all' || (int) $perPageInput === -1) {
+            $total = (clone $query)->count();
+            $perPage = $total > 0 ? $total : 20;
+        } else {
+            $perPage = in_array((int) $perPageInput, [10, 20, 25, 50, 100], true) ? (int) $perPageInput : 20;
+        }
+
+        $employees = $query->latest()->paginate($perPage)->withQueryString();
 
         $employees->getCollection()->transform(function ($employee) use ($documentTypes) {
             $experienceType = $employee->experience_type ?? 'fresher';

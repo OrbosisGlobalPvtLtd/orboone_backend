@@ -247,7 +247,8 @@ class HtmlDocumentGenerationS
                 $finalInternName = $data['employee_name'] ?? $data['candidate_name'] ?? 'Intern Name';
                 
                 $template = DocumentTemplate::where('slug', $documentType)
-                    ->orWhere('template_key', str_replace('_', '-', $documentType))
+                    ->orWhere('slug', str_replace('_', '-', $documentType))
+                    ->orWhere('document_type', $documentType)
                     ->first();
                 
                 Log::info("INTERNSHIP CERTIFICATE GENERATION LOG", [

@@ -26,14 +26,6 @@
             <a href="{{ route('hrms.employees.profile.view', $employee->id) }}" class="dm-btn dm-btn-light" style="border-radius: 8px; font-weight: 700; height: 38px;">
                 <i class="fas fa-user mr-1"></i> View Profile
             </a>
-            @if($documents->whereIn('verification_status', ['pending', 'rejected'])->count() > 0)
-            <form action="{{ route('documents.hr.verify_employee', $employee->id) }}" method="POST" style="display:inline-block; margin: 0;">
-                @csrf
-                <button type="submit" class="dm-btn" style="background: #10B981; color: #fff; border: none; font-weight: 800; border-radius: 8px; height: 38px;" onclick="return confirm('Verify all submitted pending/rejected documents for this employee?')">
-                    <i class="fas fa-check-double mr-1"></i> Verify All Documents
-                </button>
-            </form>
-            @endif
         </div>
     </div>
 
@@ -111,6 +103,16 @@
                     <p class="dm-table-subtitle">Review verification states of all requested compliance items for this employee.</p>
                 </div>
             </div>
+            @if($documents->whereIn('verification_status', ['pending', 'rejected'])->count() > 0)
+            <div class="dm-table-head-right">
+                <form action="{{ route('documents.hr.verify_employee', $employee->id) }}" method="POST" style="display:inline-block; margin: 0;">
+                    @csrf
+                    <button type="submit" class="dm-btn" style="background: #10B981; color: #fff; border: none; font-weight: 800; border-radius: 10px; height: 38px;" onclick="return confirm('Verify all submitted pending/rejected documents for this employee?')">
+                        <i class="fas fa-check-double mr-1"></i> Verify All Documents
+                    </button>
+                </form>
+            </div>
+            @endif
         </div>
 
         <div class="dm-table-wrap">

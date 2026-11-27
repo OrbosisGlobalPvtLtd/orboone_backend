@@ -370,6 +370,25 @@ select.auto-filter:not(.select2-hidden-accessible) {
     color: #ffffff !important;
 }
 
+/* Prevent native <select> popup from opening alongside Select2 inside <label> (Show entries) */
+.dataTables_length select.select2-hidden-accessible,
+.orb-table-length-box select.select2-hidden-accessible,
+.eo-entries-label select.select2-hidden-accessible,
+[id$="LengthBox"] select.select2-hidden-accessible,
+select.orb-per-page-select.select2-hidden-accessible,
+select.table-per-page-select.select2-hidden-accessible,
+select.eo-entries-select.select2-hidden-accessible,
+select#recordsPerPageSelect.select2-hidden-accessible {
+    display: none !important;
+    visibility: hidden !important;
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    overflow: hidden !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+}
+
 /* Compact Select2 for Table Length Entries */
 .select2-container--per-page.select2-container--default .select2-selection--single {
     min-height: 38px !important;
@@ -843,6 +862,49 @@ select.auto-filter:not(.select2-hidden-accessible) {
 /* ==========================================================================
    4. UNIFIED TABLE CARD, HEADER & SCROLL CONTAINER
    ========================================================================== */
+.dataTables_wrapper > .row,
+.orb-table-card .dataTables_wrapper > .row,
+.eo-card .dataTables_wrapper > .row {
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+}
+
+.dataTables_wrapper > .row > [class*="col-"],
+.orb-table-card .dataTables_wrapper > .row > [class*="col-"],
+.eo-card .dataTables_wrapper > .row > [class*="col-"] {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+}
+
+.select2-container {
+    max-width: 100% !important;
+    min-width: 0 !important;
+}
+
+select.select2-hidden-accessible,
+select.eo-control.select2-hidden-accessible,
+select.form-control.select2-hidden-accessible,
+select.form-select.select2-hidden-accessible {
+    width: 1px !important;
+    max-width: 1px !important;
+    min-width: 0 !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    clip-path: inset(50%) !important;
+    position: absolute !important;
+    left: 0 !important;
+}
+
+.eo-field,
+.em-field {
+    position: relative;
+}
+
 .orb-table-card,
 .eo-card.exit-table-card,
 .eo-card.orb-table-card,
@@ -1479,7 +1541,7 @@ div.dataTables_length .select2-container--default .select2-selection--single .se
     #employeeExportButtons .dt-buttons {
         width: 100% !important;
         display: grid !important;
-        grid-template-columns: repeat(4, 1fr) !important;
+        grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
         gap: 6px !important;
         box-sizing: border-box !important;
         margin: 0 !important;
@@ -1593,5 +1655,34 @@ div.dataTables_length .select2-container--default .select2-selection--single .se
         min-width: 28px !important;
         height: 28px !important;
         border-radius: 7px !important;
+    }
+}
+
+@media (max-width: 380px) {
+    .orbo-export-group,
+    .dt-buttons,
+    .orb-table-export-buttons .orbo-export-group,
+    .orb-table-export-buttons .dt-buttons,
+    .eo-toolbar-right .orbo-export-group,
+    .eo-toolbar-right .dt-buttons,
+    [id$="ExportButtons"] .orbo-export-group,
+    [id$="ExportButtons"] .dt-buttons {
+        gap: 4px !important;
+    }
+
+    .orbo-export-btn,
+    .eo-export-btn,
+    .dt-buttons .btn,
+    .dt-buttons button {
+        font-size: 11px !important;
+        gap: 3px !important;
+        padding: 0 2px !important;
+    }
+
+    .orbo-export-btn span,
+    .eo-export-btn span,
+    .dt-buttons .btn span,
+    .dt-buttons button span {
+        font-size: 11px !important;
     }
 }

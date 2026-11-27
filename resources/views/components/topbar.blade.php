@@ -50,7 +50,7 @@ if ($topbarUser) {
 }
 @endphp
 
-<nav class="navbar navbar-expand-lg bg-white w-100 topbar-nav">
+<nav class="navbar navbar-expand-lg bg-white topbar-nav">
     <div class="container-fluid p-0">
         <div class="d-flex align-items-center justify-content-between w-100 topbar-inner">
 
@@ -251,8 +251,9 @@ if ($topbarUser) {
                         aria-expanded="false">
 
                         @if(!empty($topbarAvatar))
-                        <img src="{{ $topbarAvatar }}" alt="{{ $topbarUser?->name ?? 'User' }}" class="topbar-avatar-img">
-                        <div class="topbar-avatar-fallback">
+                        <img src="{{ $topbarAvatar }}" alt="{{ $topbarUser?->name ?? 'User' }}" class="topbar-avatar-img"
+                            onerror="this.style.display='none'; if (this.nextElementSibling) this.nextElementSibling.style.display='flex';">
+                        <div class="topbar-avatar-fallback" style="display: none;">
                             {{ $topbarInitial ?: '' }}
                         </div>
                         @else
@@ -311,17 +312,40 @@ if ($topbarUser) {
 <style>
     .topbar-nav {
         border-bottom: 1px solid #e5e7eb;
+        height: var(--topbar-height, 56px);
         min-height: 56px;
-        position: sticky !important;
+        width: auto !important;
+        max-width: 100%;
+        box-sizing: border-box;
+        position: fixed !important;
         top: 0 !important;
+        left: var(--sidebar-width, 260px) !important;
+        right: 0 !important;
         z-index: 1050 !important;
         background: rgba(255, 255, 255, 0.98) !important;
         backdrop-filter: blur(12px) !important;
         -webkit-backdrop-filter: blur(12px) !important;
         padding: 0 16px;
+        transition: left .28s ease;
+    }
+
+    body.desktop-collapsed .topbar-nav {
+        left: var(--sidebar-collapsed, 72px) !important;
+    }
+
+    @media (max-width: 992px) {
+        .topbar-nav,
+        body.desktop-collapsed .topbar-nav {
+            left: 0 !important;
+            right: 0 !important;
+            width: auto !important;
+            max-width: 100% !important;
+        }
     }
 
     .topbar-inner {
+        width: 100%;
+        max-width: 100%;
         min-width: 0;
         gap: 10px;
     }
@@ -643,6 +667,25 @@ if ($topbarUser) {
     .orb-empty-bell {
         font-size: 28px !important;
         color: #cbd5e1 !important;
+    }
+
+    @media (max-width: 576px) {
+        .topbar-nav {
+            padding: 0 12px;
+        }
+        .topbar-title {
+            font-size: 14px;
+        }
+        .topbar-right-box {
+            gap: 6px;
+        }
+        .topbar-user-pill {
+            padding: 3px 8px 3px 3px;
+            gap: 6px;
+        }
+        .topbar-user-menu {
+            max-width: calc(100vw - 24px);
+        }
     }
 </style>
 

@@ -662,6 +662,7 @@
     .page-content{
         min-height: 100vh;
         width: 100%;
+        padding-top: var(--topbar-height, 56px);
         box-sizing: border-box;
     }
 
@@ -1140,6 +1141,42 @@
 
     window.addEventListener('scroll', dismissOpenFlatpickrs, { capture: true, passive: true });
     document.addEventListener('scroll', dismissOpenFlatpickrs, { capture: true, passive: true });
+
+    // Global Select2 Auto-Dismiss on Scroll (Prevent floating dropdown when scrolling page or modal)
+    let lastSelect2OpenAt = 0;
+    if (typeof window.jQuery !== 'undefined') {
+        jQuery(document).on('select2:open', function() {
+            lastSelect2OpenAt = Date.now();
+        });
+    }
+
+    function dismissOpenSelect2(e) {
+        if (!document.querySelector('.select2-container--open')) {
+            return;
+        }
+        if (Date.now() - lastSelect2OpenAt < 150) {
+            return;
+        }
+        if (typeof window.jQuery === 'undefined' || typeof jQuery.fn.select2 === 'undefined') {
+            return;
+        }
+        if (e && e.target && e.target.closest && (
+            e.target.closest('.select2-dropdown') ||
+            e.target.closest('.select2-results') ||
+            e.target.closest('.select2-container--open')
+        )) {
+            return;
+        }
+        jQuery('select.select2-hidden-accessible').each(function() {
+            const $el = jQuery(this);
+            if ($el.data('select2') && $el.data('select2').isOpen()) {
+                $el.select2('close');
+            }
+        });
+    }
+
+    window.addEventListener('scroll', dismissOpenSelect2, { capture: true, passive: true });
+    document.addEventListener('scroll', dismissOpenSelect2, { capture: true, passive: true });
 </script>
 
 @stack('scripts')

@@ -223,11 +223,14 @@ class AttendanceService
         $time = $now->format('H:i:s');
         $blockAfter = $window['block_after'];
         $isDynamicShift = $this->isDynamicShift($shift);
+        $isHalfDayHoliday = (bool) ($dayContext['is_half_day_holiday'] ?? false);
+        $isFirstHalfCompanyOff = $isHalfDayHoliday && ($dayContext['holiday_day_mode'] ?? null) === 'first_half_off';
 
         $isBlocked = $enforceEmployeeRules
             && ! $isDynamicShift
             && $window['is_blocked']
             && ! $isHalfDayContext
+            && ! $isFirstHalfCompanyOff
             && ! $attendanceTypeId
             && ! $isUnlocked
             && ! $approvedLeave
@@ -275,7 +278,7 @@ class AttendanceService
         }
 
         $isDynamicOrFlexible = $this->isDynamicShift($shift);
-        $isHalfDayPunch = ($window['is_half_day_punch'] ?? false) && ! $isFirstHalfLeave;
+        $isHalfDayPunch = ($window['is_half_day_punch'] ?? false) && ! $isFirstHalfLeave && ! $isFirstHalfCompanyOff;
 
         $presentType = $this->attendanceType('present');
         $halfDayType = $this->attendanceType('half_day');
@@ -291,7 +294,7 @@ class AttendanceService
         }
 
         $isHalfDayAttendance = $attendanceStatusForPunchIn === 'half_day' || $isHalfDayContext;
-        $isLate = ! $isHalfDayAttendance && ! $isDynamicOrFlexible && ! $approvedLeave && ! optional($existing)->is_late_exempted && $this->isLatePunch($now, $shift);
+        $isLate = ! $isHalfDayAttendance && ! $isFirstHalfCompanyOff && ! $isDynamicOrFlexible && ! $approvedLeave && ! optional($existing)->is_late_exempted && $this->isLatePunch($now, $shift);
         $lateMinutes = $isLate ? $this->lateMinutes($now, $shift) : 0;
 
         $attendanceTypeForPunchIn = $attendanceTypeId;
@@ -303,7 +306,7 @@ class AttendanceService
             }
         }
 
-        $targetPunchOut = $this->targetPunchOutTime($now, $shift, $attendanceStatusForPunchIn);
+        $targetPunchOut = $this->targetPunchOutTime($now, $shift, $isFirstHalfCompanyOff ? 'half_day' : $attendanceStatusForPunchIn);
 
         $attendance = Attendance::updateOrCreate(
             ['employee_id' => $employee->id, 'attendance_date' => $today],
@@ -952,6 +955,63 @@ class AttendanceService
         return $this->calculateWorkingHours($attendance);
     }
 
+    /**
+     * Re-evaluate an open punch-in (no punch-out yet) using the current day's
+     * holiday/shift context (e.g. when a holiday is added or deleted mid-day).
+     */
+    public function recalculateOpenPunchIn(Attendance $attendance): Attendance
+    {
+        if (! $attendance->punch_in_time || $attendance->punch_out_time) {
+            return $attendance;
+        }
+
+        $employee = $attendance->employee ?: Employee::find($attendance->employee_id);
+        if (! $employee) {
+            return $attendance;
+        }
+
+        $timezone = $this->attendanceTimezone();
+        $date = Carbon::parse($attendance->attendance_date, $timezone)->toDateString();
+        $in = Carbon::parse($date . ' ' . $this->ruleResolver->timeString($attendance->punch_in_time), $timezone);
+        $shift = $this->ruleResolver->resolveShiftPolicy($employee, $date, $attendance->attendance_time_id);
+
+        $dayContext = $this->ruleResolver->getDayContext($employee, $date);
+        $isHalfDayHoliday = (bool) ($dayContext['is_half_day_holiday'] ?? false);
+        $isFirstHalfCompanyOff = $isHalfDayHoliday && ($dayContext['holiday_day_mode'] ?? null) === 'first_half_off';
+
+        $window = $this->ruleResolver->calculatePunchWindowState($shift, $in);
+        $isDynamicOrFlexible = $this->isDynamicShift($shift);
+        $approvedLeave = $this->ruleResolver->getApprovedLeaveOnDate($employee, $date);
+        $isHalfDayLeave = (bool) ($approvedLeave && ((bool) ($approvedLeave['is_half_day'] ?? false) || ! empty($approvedLeave['half_day_type'])));
+        $isHalfDayPunch = ($window['is_half_day_punch'] ?? false) && ! $isHalfDayLeave && ! $isFirstHalfCompanyOff;
+
+        $status = ($isHalfDayPunch || $isHalfDayLeave) ? 'half_day' : 'present';
+        $isHalfDay = $status === 'half_day';
+        $isLate = ! $isHalfDay && ! $isFirstHalfCompanyOff && ! $isDynamicOrFlexible && ! $approvedLeave && ! (bool) $attendance->is_late_exempted && $this->isLatePunch($in, $shift);
+        $lateMinutes = $isLate ? $this->lateMinutes($in, $shift) : 0;
+
+        $presentType = $this->attendanceType('present');
+        $halfDayType = $this->attendanceType('half_day');
+        $typeId = $isHalfDay ? ($halfDayType?->id ?: $presentType?->id) : ($presentType?->id ?: $attendance->attendance_type_id);
+
+        $targetPunchOut = $this->targetPunchOutTime($in, $shift, $isFirstHalfCompanyOff ? 'half_day' : $status);
+
+        $attendance->update([
+            'attendance_type_id' => $typeId,
+            'attendance_status' => $status,
+            'is_half_day' => $isHalfDay,
+            'half_day_reason' => $isHalfDay ? ($attendance->half_day_reason ?: 'Half day punch-in.') : null,
+            'is_late' => $isLate,
+            'late_minutes' => $lateMinutes,
+            'violation_count' => $isHalfDay ? 0 : (int) $isLate,
+            'target_punch_out_time' => $targetPunchOut,
+        ]);
+
+        $this->syncAttendanceViolations($attendance->fresh());
+
+        return $attendance->fresh();
+    }
+
     public function calculateWorkingHours(Attendance $attendance): Attendance
     {
         if (! $attendance->punch_in_time || ! $attendance->punch_out_time) {
@@ -980,7 +1040,11 @@ class AttendanceService
         $shiftType = strtolower((string) ($shift?->shift_type ?? $shift?->type ?? ''));
         $isFlexible = $isDynamic || in_array($shiftType, ['flexible_part_time', 'flexible'], true);
 
-        $isHalfDayPunch = (! $isDynamic && $shift && ! empty($shift->half_day_after_time))
+        $dayContextForDate = $employee ? $this->ruleResolver->getDayContext($employee, $date) : [];
+        $isHalfDayHoliday = (bool) ($dayContextForDate['is_half_day_holiday'] ?? false);
+        $isFirstHalfCompanyOff = $isHalfDayHoliday && ($dayContextForDate['holiday_day_mode'] ?? null) === 'first_half_off';
+
+        $isHalfDayPunch = (! $isDynamic && ! $isFirstHalfCompanyOff && $shift && ! empty($shift->half_day_after_time))
             ? $in->gte(Carbon::parse($date . ' ' . $this->ruleResolver->timeString($shift->half_day_after_time), $timezone))
             : false;
 
@@ -1017,6 +1081,7 @@ class AttendanceService
             $netMinutes,
             [
                 'is_flexible' => $isFlexible,
+                'is_half_day_holiday' => $isHalfDayHoliday,
                 'has_approved_full_day_leave' => $hasApprovedFullDayLeave,
                 'has_approved_half_day_leave' => $hasApprovedHalfDayLeave,
                 'is_half_day' => $isHalfDayContext,
@@ -1031,7 +1096,7 @@ class AttendanceService
         $isLwp = $classification['is_lwp'];
         $punchOutReason = $classification['reason'];
 
-        $isLate = ! $isHalfDay && ! $isDynamic && ! $approvedLeaveOnAttDate && ! (bool) $attendance->is_late_exempted && $this->isLatePunch($in, $shift);
+        $isLate = ! $isHalfDay && ! $isFirstHalfCompanyOff && ! $isDynamic && ! $approvedLeaveOnAttDate && ! (bool) $attendance->is_late_exempted && $this->isLatePunch($in, $shift);
         $lateMinutes = $isLate ? $this->lateMinutes($in, $shift) : 0;
 
         $violationCount = ($isDynamic || $approvedLeaveOnAttDate || $isHalfDay ? 0 : (int) $isLate) + (int) $isEarly;
@@ -1070,6 +1135,10 @@ class AttendanceService
                 $isLwp = true;
                 $isHalfDay = false;
                 $unapprovedLwpReason = 'Insufficient worked minutes for attendance.';
+            } elseif ($isHalfDayHoliday) {
+                $typeCode = 'present';
+                $isHalfDay = false;
+                $isLwp = false;
             } elseif ($requiredMinutes > 0 && $netMinutes < $requiredMinutes) {
                 $typeCode = 'half_day';
                 $isHalfDay = true;

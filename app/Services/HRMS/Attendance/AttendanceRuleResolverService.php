@@ -331,7 +331,9 @@ class AttendanceRuleResolverService
         }
 
         $holiday = $this->holidayForDate($date);
-        $isHoliday = (bool) $holiday;
+        $dayMode = $holiday ? (string) ($holiday->day_mode ?? 'full_day') : null;
+        $isHalfDayHoliday = $holiday && in_array($dayMode, ['first_half_off', 'second_half_off'], true);
+        $isHoliday = (bool) $holiday && ! $isHalfDayHoliday;
         $isWeekoff = $this->isWeekoff($date);
         $approvedLeave = $this->getApprovedLeaveOnDate($employee, $date);
 
@@ -350,6 +352,8 @@ class AttendanceRuleResolverService
         return $this->dayContextCache[$cacheKey] = [
             'is_working_day' => (! $isHoliday && ! $isWeekoff && ! $isFullLeave) || $hasApprovedWorkRequest,
             'is_holiday' => $isHoliday && ! $hasApprovedWorkRequest,
+            'is_half_day_holiday' => $isHalfDayHoliday,
+            'holiday_day_mode' => $isHalfDayHoliday ? $dayMode : null,
             'is_weekoff' => $isWeekoff && ! $hasApprovedWorkRequest,
             'has_approved_work_request' => $hasApprovedWorkRequest,
             'is_on_leave' => $isFullLeave,

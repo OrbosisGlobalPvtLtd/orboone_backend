@@ -46,6 +46,7 @@ class AttendancePunchOutClassifier
     ): array {
         $hasApprovedFullDay = (bool) ($options['has_approved_full_day_leave'] ?? false);
         $hasApprovedHalfDay = (bool) ($options['has_approved_half_day_leave'] ?? false);
+        $isHalfDayHoliday = (bool) ($options['is_half_day_holiday'] ?? false);
         $isHalfDayContext = $hasApprovedHalfDay
             || (bool) ($options['is_half_day'] ?? false)
             || (bool) ($options['is_half_day_punch'] ?? false);
@@ -63,6 +64,51 @@ class AttendancePunchOutClassifier
                 'early_minutes' => 0,
                 'reason' => 'Approved Full Day Leave',
                 'classification' => 'leave',
+            ];
+        }
+
+        if ($isHalfDayHoliday && ! $hasApprovedHalfDay) {
+            $required = is_array($policy)
+                ? (int) ($policy['required_work_minutes'] ?? 0)
+                : (int) ($policy?->required_work_minutes ?? 0);
+            $halfDayMin = is_array($policy)
+                ? (int) ($policy['half_day_min_minutes'] ?? 0)
+                : (int) ($policy?->half_day_min_minutes ?? 0);
+            $absentBelow = is_array($policy)
+                ? (int) ($policy['absent_below_minutes'] ?? 0)
+                : (int) ($policy?->absent_below_minutes ?? 0);
+
+            $effHalfDay = $halfDayMin > 0 ? $halfDayMin : ($required > 0 ? (int) ($required / 2) : 240);
+            $effAbsent = ($absentBelow > 0 && $absentBelow < $effHalfDay) ? $absentBelow : (int) ($effHalfDay / 2);
+
+            $status = 'present';
+            $isHalf = false;
+            $isLwp = false;
+            $reason = 'Company Half-Day Off';
+
+            if ($netMinutes !== null) {
+                if ($effAbsent > 0 && $netMinutes < $effAbsent) {
+                    $status = 'lwp';
+                    $isLwp = true;
+                    $reason = 'Insufficient worked minutes for company half-day off.';
+                } elseif ($effHalfDay > 0 && $netMinutes < $effHalfDay) {
+                    $status = 'half_day';
+                    $isHalf = true;
+                    $reason = 'Worked minutes below half-day threshold.';
+                }
+            }
+
+            return [
+                'status' => $status,
+                'status_code' => $status,
+                'is_half_day' => $isHalf,
+                'is_lwp' => $isLwp,
+                'is_absent' => $isLwp,
+                'is_early_out' => false,
+                'early_out_minutes' => 0,
+                'early_minutes' => 0,
+                'reason' => $reason,
+                'classification' => 'half_day_holiday',
             ];
         }
 

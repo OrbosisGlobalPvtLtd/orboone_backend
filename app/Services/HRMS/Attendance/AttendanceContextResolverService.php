@@ -152,6 +152,8 @@ class AttendanceContextResolverService
             'show_late_mark' => $attendance ? (bool) ($attendance->is_late ?? false) : ($windowState['is_late'] ?? false),
             'show_late_warning' => (bool) ($windowState['is_warning'] ?? false),
             'is_holiday' => (bool) $dayContext['is_holiday'],
+            'is_half_day_holiday' => (bool) ($dayContext['is_half_day_holiday'] ?? false),
+            'holiday_day_mode' => $dayContext['holiday_day_mode'] ?? null,
             'is_weekoff' => (bool) $dayContext['is_weekoff'],
             'is_on_leave' => (bool) ($dayContext['is_on_leave'] ?? false),
             'is_leave' => (bool) ($dayContext['is_on_leave'] ?? false),

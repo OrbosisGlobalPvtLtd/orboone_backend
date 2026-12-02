@@ -37,17 +37,17 @@
                 @if(!$self)
                 <div class="col-md-3 mb-2 mb-md-0">
                     <label>Employee</label>
-                    <select name="employee_id" class="form-control select2-searchable" onchange="this.form.submit()">
+                    <select name="employee_id" class="form-control select2-searchable">
                         <option value="">All Employees</option>
-                        @foreach($employees ?? [] as $employee)
+                        @foreach($filterEmployees ?? $employees ?? [] as $employee)
                         <option value="{{ $employee->id }}" {{ request('employee_id') == $employee->id ? 'selected' : '' }}>{{ $employee->display_name }}</option>
                         @endforeach
                     </select>
                 </div>
                 @endif
-                <div class="col-md-3 mb-2 mb-md-0">
+                <div class="{{ $self ? 'col-md-3' : 'col-md-2' }} mb-2 mb-md-0">
                     <label>Status</label>
-                    <select name="status" class="form-control select2-searchable" onchange="this.form.submit()">
+                    <select name="status" class="form-control select2-searchable">
                         <option value="">All Status</option>
                         <option value="pending" {{ request('status') == 'pending' ? 'selected' : '' }}>Pending</option>
                         <option value="approved" {{ request('status') == 'approved' ? 'selected' : '' }}>Approved</option>
@@ -55,16 +55,17 @@
                         <option value="paid" {{ request('status') == 'paid' ? 'selected' : '' }}>Paid</option>
                     </select>
                 </div>
-                <div class="col-md-2 mb-2 mb-md-0">
+                <div class="{{ $self ? 'col-md-3' : 'col-md-2' }} mb-2 mb-md-0">
                     <label>Date From</label>
-                    <x-form.date-picker name="from_date" :value="request('from_date')" placeholder="dd-mm-yyyy" onchange="this.form.submit()" />
+                    <x-form.date-picker name="from_date" :value="request('from_date')" placeholder="dd-mm-yyyy" />
                 </div>
-                <div class="col-md-2 mb-2 mb-md-0">
+                <div class="{{ $self ? 'col-md-3' : 'col-md-2' }} mb-2 mb-md-0">
                     <label>Date To</label>
-                    <x-form.date-picker name="to_date" :value="request('to_date')" placeholder="dd-mm-yyyy" onchange="this.form.submit()" />
+                    <x-form.date-picker name="to_date" :value="request('to_date')" placeholder="dd-mm-yyyy" />
                 </div>
-                <div class="col-md-2 text-right">
-                    <a href="{{ $self ? route('enterprise-payroll.self.reimbursements') : route('enterprise-payroll.reimbursements.index') }}" class="ep-btn ep-btn-light w-100"><i class="fas fa-sync-alt"></i> Reset</a>
+                <div class="col-md-3 d-flex align-items-center" style="gap: 8px;">
+                    <button type="submit" class="ep-btn ep-btn-gradient flex-fill"><i class="fas fa-search"></i> Search</button>
+                    <a href="{{ $self ? route('enterprise-payroll.self.reimbursements') : route('enterprise-payroll.reimbursements.index') }}" class="ep-btn ep-btn-light"><i class="fas fa-sync-alt"></i> Reset</a>
                 </div>
             </form>
         </div>

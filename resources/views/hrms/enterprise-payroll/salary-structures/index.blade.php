@@ -5,6 +5,93 @@
 
 @section('_head')
 @include('hrms.enterprise-payroll.partials.styles')
+<style>
+    .ss-kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 16px;
+        margin-bottom: 20px;
+    }
+    @media (max-width: 1199px) {
+        .ss-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 575px) {
+        .ss-kpi-grid { grid-template-columns: 1fr; }
+    }
+    .ss-kpi-card {
+        position: relative;
+        background: #fff;
+        border: 1px solid #E2E8F0;
+        border-radius: 18px;
+        padding: 18px 20px 16px;
+        box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
+        overflow: hidden;
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .ss-kpi-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
+    }
+    .ss-kpi-card::after {
+        content: "";
+        position: absolute;
+        top: -22px;
+        right: -22px;
+        width: 82px;
+        height: 82px;
+        border-radius: 50%;
+        background: var(--ss-accent, #4B00E8);
+        opacity: 0.09;
+        pointer-events: none;
+    }
+    .ss-kpi-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        position: relative;
+        z-index: 1;
+    }
+    .ss-kpi-icon {
+        width: 44px;
+        height: 44px;
+        border-radius: 13px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 18px;
+        background: var(--ss-soft, rgba(75, 0, 232, 0.1));
+        color: var(--ss-accent, #4B00E8);
+        flex-shrink: 0;
+    }
+    .ss-kpi-value {
+        font-size: 26px;
+        font-weight: 800;
+        line-height: 1.1;
+        color: #0F172A;
+        letter-spacing: -0.02em;
+        text-align: right;
+    }
+    .ss-kpi-label {
+        margin-top: 12px;
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: #64748B;
+        position: relative;
+        z-index: 1;
+    }
+    .ss-kpi-bar {
+        position: absolute;
+        left: 16px;
+        right: 16px;
+        bottom: 0;
+        height: 3px;
+        border-radius: 999px;
+        background: var(--ss-bar, var(--ss-accent, #4B00E8));
+    }
+</style>
 @endsection
 
 @section('_content')
@@ -18,6 +105,41 @@
     </div>
 
     @include('hrms.enterprise-payroll.partials.flash')
+
+    <div class="ss-kpi-grid">
+        <div class="ss-kpi-card" style="--ss-accent: #10B981; --ss-soft: rgba(16, 185, 129, 0.12);">
+            <div class="ss-kpi-top">
+                <div class="ss-kpi-icon"><i class="fas fa-check-circle"></i></div>
+                <div class="ss-kpi-value">{{ number_format((int) ($stats['active'] ?? 0)) }}</div>
+            </div>
+            <div class="ss-kpi-label">Active Structures</div>
+            <div class="ss-kpi-bar"></div>
+        </div>
+        <div class="ss-kpi-card" style="--ss-accent: #6D28D9; --ss-soft: rgba(109, 40, 217, 0.11);">
+            <div class="ss-kpi-top">
+                <div class="ss-kpi-icon"><i class="fas fa-user-tie"></i></div>
+                <div class="ss-kpi-value">{{ number_format((int) ($stats['permanent'] ?? 0)) }}</div>
+            </div>
+            <div class="ss-kpi-label">Permanent Active</div>
+            <div class="ss-kpi-bar"></div>
+        </div>
+        <div class="ss-kpi-card" style="--ss-accent: #64748B; --ss-soft: rgba(100, 116, 139, 0.12);">
+            <div class="ss-kpi-top">
+                <div class="ss-kpi-icon"><i class="fas fa-history"></i></div>
+                <div class="ss-kpi-value">{{ number_format((int) ($stats['inactive'] ?? 0)) }}</div>
+            </div>
+            <div class="ss-kpi-label">Inactive / Revised</div>
+            <div class="ss-kpi-bar"></div>
+        </div>
+        <div class="ss-kpi-card" style="--ss-accent: {{ $branding['primary_color'] ?? '#4B00E8' }}; --ss-soft: rgba(75, 0, 232, 0.1); --ss-bar: linear-gradient(90deg, {{ $branding['primary_color'] ?? '#4B00E8' }}, {{ $branding['secondary_color'] ?? '#EC4899' }});">
+            <div class="ss-kpi-top">
+                <div class="ss-kpi-icon"><i class="fas fa-rupee-sign"></i></div>
+                <div class="ss-kpi-value">₹{{ number_format((float) ($stats['monthly_ctc_sum'] ?? 0), 0) }}</div>
+            </div>
+            <div class="ss-kpi-label">Active Monthly CTC</div>
+            <div class="ss-kpi-bar"></div>
+        </div>
+    </div>
 
     <div class="ep-card">
         <!-- Table Card Header -->
@@ -39,34 +161,36 @@
         <!-- Attached Filters -->
         <div class="ep-card-filters">
             <form method="GET" action="{{ route('enterprise-payroll.salary-structures.index') }}" class="row align-items-end ep-form" id="filterForm">
-                <div class="col-md-4 mb-2 mb-md-0">
+                <div class="col-lg-4 col-md-6 mb-2 mb-lg-0">
                     <label>Employee</label>
-                    <select name="employee_id" class="form-control select2-searchable" onchange="this.form.submit()">
+                    <select name="employee_id" class="form-control select2-searchable">
                         <option value="">All Employees</option>
-                        @foreach($employees as $employee)
-                            <option value="{{ $employee->id }}" {{ request('employee_id') == $employee->id ? 'selected' : '' }}>{{ $employee->display_name }}</option>
+                        @foreach(($filterEmployees ?? $employees) as $employee)
+                            <option value="{{ $employee->id }}" {{ (string) request('employee_id') === (string) $employee->id ? 'selected' : '' }}>{{ $employee->display_name }}</option>
                         @endforeach
                     </select>
                 </div>
-                <div class="col-md-3 mb-2 mb-md-0">
+                <div class="col-lg-2 col-md-6 mb-2 mb-lg-0">
                     <label>Stage</label>
-                    <select name="stage" class="form-control select2-searchable" onchange="this.form.submit()">
+                    <select name="stage" class="form-control select2-searchable">
                         <option value="">All Stages</option>
                         <option value="probation" {{ request('stage') == 'probation' ? 'selected' : '' }}>Probation</option>
                         <option value="permanent" {{ request('stage') == 'permanent' ? 'selected' : '' }}>Permanent</option>
                         <option value="internship" {{ request('stage') == 'internship' ? 'selected' : '' }}>Internship</option>
                     </select>
                 </div>
-                <div class="col-md-3 mb-2 mb-md-0">
+                <div class="col-lg-3 col-md-6 mb-2 mb-lg-0">
                     <label>Status</label>
-                    <select name="status" class="form-control select2-searchable" onchange="this.form.submit()">
-                        <option value="">All Status</option>
-                        <option value="active" {{ request('status') == 'active' ? 'selected' : '' }}>Active</option>
-                        <option value="inactive" {{ request('status') == 'inactive' ? 'selected' : '' }}>Inactive</option>
+                    <select name="status" class="form-control select2-searchable">
+                        <option value="all" {{ in_array(($selectedStatus ?? 'active'), ['all', ''], true) ? 'selected' : '' }}>All Status</option>
+                        <option value="active" {{ ($selectedStatus ?? 'active') === 'active' ? 'selected' : '' }}>Active</option>
+                        <option value="inactive" {{ ($selectedStatus ?? 'active') === 'inactive' ? 'selected' : '' }}>Inactive / Revised</option>
+                        <option value="exited" {{ ($selectedStatus ?? 'active') === 'exited' ? 'selected' : '' }}>Exited Employees (Old / All)</option>
                     </select>
                 </div>
-                <div class="col-md-2 text-right">
-                    <a href="{{ route('enterprise-payroll.salary-structures.index') }}" class="ep-btn ep-btn-light w-100"><i class="fas fa-sync-alt"></i> Reset</a>
+                <div class="col-lg-3 col-md-6 d-flex align-items-center" style="gap: 8px;">
+                    <button type="submit" class="ep-btn ep-btn-gradient flex-fill"><i class="fas fa-search"></i> Search</button>
+                    <a href="{{ route('enterprise-payroll.salary-structures.index') }}" class="ep-btn ep-btn-light"><i class="fas fa-sync-alt"></i> Reset</a>
                 </div>
             </form>
         </div>
@@ -93,25 +217,33 @@
                     <tbody>
                         @if(!empty($rows) && count($rows) > 0)
                             @foreach($rows as $row)
+                                @php
+                                    $stageKey = strtolower((string) ($row->stage ?? ''));
+                                    $stageBadgeClass = $stageKey === 'permanent'
+                                        ? 'ep-badge-success'
+                                        : ($stageKey === 'probation' ? 'ep-badge-warning' : 'ep-badge-info');
+                                @endphp
                                 <tr>
                                     <td>{{ $loop->iteration }}</td>
-                                    <td>{{ $row->employee_display_name }}</td>
-                                    <td>{{ ucfirst(str_replace('_', ' ', $row->stage ?? '-')) }}</td>
+                                    <td class="font-weight-semibold text-dark">{{ $row->employee_display_name }}</td>
+                                    <td><span class="ep-badge {{ $stageBadgeClass }}">{{ ucfirst(str_replace('_', ' ', $row->stage ?? '-')) }}</span></td>
                                     <td>{{ ucfirst(str_replace('_', ' ', $row->source ?? 'Manual')) }}</td>
-                                    <td>{{ $row->sync_reference_type ?? '-' }}</td>
-                                    <td class="text-right">₹{{ number_format((float) $row->monthly_ctc, 2) }}</td>
-                                    <td class="text-right">₹{{ number_format((float) $row->annual_ctc, 2) }}</td>
+                                    <td><span class="text-muted small">{{ $row->sync_reference_type ?? '-' }}</span></td>
+                                    <td class="text-right font-weight-bold text-primary">₹{{ number_format((float) $row->monthly_ctc, 2) }}</td>
+                                    <td class="text-right text-dark">₹{{ number_format((float) $row->annual_ctc, 2) }}</td>
                                     <td>{{ optional(\Carbon\Carbon::parse($row->effective_from))->format('d M Y') }}</td>
                                     <td>{{ $row->effective_to ? \Carbon\Carbon::parse($row->effective_to)->format('d M Y') : '-' }}</td>
                                     <td>@include('hrms.enterprise-payroll.partials.status-badge', ['status' => $row->status])</td>
-                                    <td>{{ Str::limit($row->revision_reason ?? '-', 30) }}</td>
+                                    <td><span class="text-muted small" title="{{ $row->revision_reason ?? '' }}">{{ Str::limit($row->revision_reason ?? '-', 30) }}</span></td>
                                     <td>
-                                        @if($isSuperAdmin || $canManage)
-                                            <button class="btn btn-sm btn-light" data-toggle="modal" data-target="#editModal{{ $row->id }}" title="Edit"><i class="fas fa-edit text-primary"></i></button>
-                                            @if($isSuperAdmin)
-                                            <button class="btn btn-sm btn-light" data-toggle="modal" data-target="#deactivateModal{{ $row->id }}" title="Deactivate"><i class="fas fa-ban text-danger"></i></button>
+                                        <div class="d-inline-flex align-items-center" style="gap: 6px;">
+                                            @if($isSuperAdmin || $canManage)
+                                                <button class="ep-btn ep-btn-light" style="height: 30px; padding: 0 10px;" data-toggle="modal" data-target="#editModal{{ $row->id }}" title="Edit"><i class="fas fa-edit text-primary"></i></button>
+                                                @if($isSuperAdmin && strtolower((string) $row->status) === 'active')
+                                                <button class="ep-btn ep-btn-light" style="height: 30px; padding: 0 10px;" data-toggle="modal" data-target="#deactivateModal{{ $row->id }}" title="Deactivate"><i class="fas fa-ban text-danger"></i></button>
+                                                @endif
                                             @endif
-                                        @endif
+                                        </div>
                                     </td>
                                 </tr>
                             @endforeach

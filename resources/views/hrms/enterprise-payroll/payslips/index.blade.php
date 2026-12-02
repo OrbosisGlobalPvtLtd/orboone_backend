@@ -42,7 +42,7 @@
                 @if(!$self)
                 <div class="col-md-3 mb-2 mb-md-0">
                     <label>Employee</label>
-                    <select name="employee_id" class="form-control select2-searchable" onchange="this.form.submit()">
+                    <select name="employee_id" class="form-control select2-searchable">
                         <option value="">All Employees</option>
                         @foreach($employees ?? [] as $employee)
                             <option value="{{ $employee->id }}" {{ request('employee_id') == $employee->id ? 'selected' : '' }}>{{ $employee->display_name }}</option>
@@ -52,7 +52,7 @@
                 @endif
                 <div class="col-md-3 mb-2 mb-md-0">
                     <label>Month</label>
-                    <select name="month" class="form-control select2-searchable" onchange="this.form.submit()">
+                    <select name="month" class="form-control select2-searchable">
                         <option value="" {{ ($activeMonth === '' || $activeMonth === null) ? 'selected' : '' }}>All Months</option>
                         @for($i=1; $i<=12; $i++)
                             <option value="{{ $i }}" {{ (string)$activeMonth === (string)$i ? 'selected' : '' }}>{{ \Carbon\Carbon::create(2000, $i, 1)->format('F') }}</option>
@@ -61,10 +61,11 @@
                 </div>
                 <div class="col-md-3 mb-2 mb-md-0">
                     <label>Year</label>
-                    <input type="number" name="year" class="form-control" value="{{ $activeYear }}" onchange="this.form.submit()" onkeyup="if(event.keyCode === 13) this.form.submit()" placeholder="Year">
+                    <input type="number" name="year" class="form-control" value="{{ $activeYear }}" placeholder="Year">
                 </div>
-                <div class="col-md-3 text-right">
-                    <a href="{{ $self ? route('enterprise-payroll.self.payslips') : route('enterprise-payroll.payslips.index') }}" class="ep-btn ep-btn-light w-100"><i class="fas fa-sync-alt"></i> Reset</a>
+                <div class="{{ $self ? 'col-md-6' : 'col-md-3' }} d-flex align-items-center" style="gap: 8px;">
+                    <button type="submit" class="ep-btn ep-btn-gradient flex-fill"><i class="fas fa-search"></i> Search</button>
+                    <a href="{{ $self ? route('enterprise-payroll.self.payslips') : route('enterprise-payroll.payslips.index') }}" class="ep-btn ep-btn-light"><i class="fas fa-sync-alt"></i> Reset</a>
                 </div>
             </form>
         </div>

@@ -8,6 +8,7 @@ use App\Models\HRMS\EnterprisePayroll\EnterprisePayrollPolicyM;
 use App\Services\HRMS\EnterprisePayroll\EnterprisePayrollPolicyS;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 class PolicyC extends Controller
 {
     use HrmsCrudPage;
@@ -72,6 +73,11 @@ class PolicyC extends Controller
             'salary_credit_end_day' => 'required|integer|min:1|max:31',
             'future_salary_credit_start_day' => 'nullable|integer|min:1|max:31',
             'future_salary_credit_end_day' => 'nullable|integer|min:1|max:31',
+
+            'payslip_signatory_name' => 'nullable|string|max:120',
+            'payslip_signatory_designation' => 'nullable|string|max:120',
+            'payslip_signature' => 'nullable|image|mimes:png,jpg,jpeg,webp|max:2048',
+            'remove_payslip_signature' => 'nullable|boolean',
         ]);
 
         if (($validated['salary_day_basis'] ?? null) === 'custom_fixed_days' && empty($validated['custom_fixed_days'])) {
@@ -79,6 +85,20 @@ class PolicyC extends Controller
         }
 
         $policy = $this->policyService->getActivePolicy();
+        $signaturePath = $policy->payslip_signature_path;
+
+        if ($request->boolean('remove_payslip_signature') && $signaturePath) {
+            Storage::disk('public')->delete($signaturePath);
+            $signaturePath = null;
+        }
+
+        if ($request->hasFile('payslip_signature')) {
+            if ($signaturePath) {
+                Storage::disk('public')->delete($signaturePath);
+            }
+            $signaturePath = $request->file('payslip_signature')->store('payroll/signatures', 'public');
+        }
+
         $policy->fill([
             'salary_day_basis' => $validated['salary_day_basis'],
             'working_day_mode' => $validated['working_day_mode'],
@@ -109,6 +129,9 @@ class PolicyC extends Controller
             'salary_credit_end_day' => $validated['salary_credit_end_day'],
             'future_salary_credit_start_day' => $validated['future_salary_credit_start_day'] ?? $policy->future_salary_credit_start_day ?? $validated['salary_credit_start_day'],
             'future_salary_credit_end_day' => $validated['future_salary_credit_end_day'] ?? $policy->future_salary_credit_end_day ?? $validated['salary_credit_end_day'],
+            'payslip_signatory_name' => isset($validated['payslip_signatory_name']) ? (trim($validated['payslip_signatory_name']) ?: null) : null,
+            'payslip_signatory_designation' => isset($validated['payslip_signatory_designation']) ? (trim($validated['payslip_signatory_designation']) ?: null) : null,
+            'payslip_signature_path' => $signaturePath,
             'updated_by' => $this->actorId(),
         ]);
         $policy->save();

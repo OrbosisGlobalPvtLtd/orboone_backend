@@ -104,26 +104,26 @@ The company may organize team activities, learning sessions, and engagement acti
 
 ### 3.2 Early Logout Thresholds and Consequences
 
-Early Out occurs when an employee punches out prior to completing their 9-hour target out time. The system calculates the early departure minutes ($E = \text{Target Out} - \text{Actual Punch-Out}$) and classifies the record under the authoritative rules:
+Early Out occurs when an employee punches out prior to completing their 9-hour target out time. The system calculates the early departure minutes (E = Target Out - Actual Punch-Out) and classifies the record under the authoritative rules:
 
-1. **Within Early Out Grace Window ($E \le 60\text{ minutes}$):**
+1. **Within Early Out Grace Window (E ≤ 60 minutes):**
    - Punching out up to **60 minutes before the target time** is permitted under the shift grace period.
    - **System Classification:** **Full Day Present**. No violation is logged (`is_early_out = false`, `early_out_minutes = 0`).
    - *Example (for 7:00 PM target):* Punch-out at or after 6:00 PM is treated as Full Day with no violation.
 
-2. **Early Out Warning Violation ($60 < E \le 90\text{ minutes}$):**
+2. **Early Out Warning Violation (60 < E ≤ 90 minutes):**
    - Punching out **between 61 minutes and 90 minutes before the target time**.
    - **System Classification:** **Full Day Present with an Early Logout Violation**.
    - The attendance status remains Full Day, but an official Early Logout violation is recorded against the employee (`is_early_out = true`, `early_out_minutes = E`).
    - *Example (for 7:00 PM target):* Punch-out between 5:30 PM and 5:59 PM triggers an Early Out violation.
 
-3. **Early Out Half Day Deduction ($90 < E \le 300\text{ minutes}$):**
+3. **Early Out Half Day Deduction (90 < E ≤ 300 minutes):**
    - Punching out **more than 90 minutes before the target time** (up to 5 hours early).
    - **System Classification:** **Half Day Marked (`status = half_day`, `is_half_day = true`)**.
    - **Mutually Exclusive Rule:** A Half Day and an Early Logout violation **never apply on the same day**. When a Half Day is marked because early departure exceeds 90 minutes, the Early Logout violation is suppressed (`is_early_out = false`, `early_out_minutes = 0`).
    - *Example (for 7:00 PM target):* Punch-out between 2:00 PM and 5:29 PM marks the day as Half Day.
 
-4. **Absent / LWP Cutoff ($E > 300\text{ minutes}$ or Net Worked Minutes < Minimum Threshold):**
+4. **Absent / LWP Cutoff (E > 300 minutes or Net Worked Minutes < Minimum Threshold):**
    - Punching out **more than 5 hours (300 minutes) before the target time** (e.g., leaving before 2:00 PM for a 7:00 PM shift), or failing to complete the minimum net worked minutes required by policy (`absent_below_minutes`).
    - **System Classification:** **Absent / Leave Without Pay (LWP)**.
 
@@ -414,10 +414,10 @@ The attendance rules specified in this policy include:
 |---|---|
 | Arrival up to 11:15 AM | Within grace period; Full Day Present (No violation) |
 | Arrival after 11:15 AM (1st & 2nd occurrence) | Late Arrival warning violation |
-| Early punch-out within 60 minutes before target | Within grace period ($E \le 60$ min); Full Day Present (No violation) |
-| Early punch-out between 61 and 90 minutes before target (1st & 2nd occurrence) | Full Day Present with Early Logout warning violation ($60 < E \le 90$ min) |
+| Early punch-out within 60 minutes before target | Within grace period (E ≤ 60 min); Full Day Present (No violation) |
+| Early punch-out between 61 and 90 minutes before target (1st & 2nd occurrence) | Full Day Present with Early Logout warning violation (60 < E ≤ 90 min) |
 | 3rd qualifying Late Arrival or Early Logout violation | Half-day violation deduction |
-| Early punch-out exceeding 90 minutes before target ($90 < E \le 300$ min) | **Half Day Marked** (Early Logout violation is suppressed) |
+| Early punch-out exceeding 90 minutes before target (90 < E ≤ 300 min) | **Half Day Marked** (Early Logout violation is suppressed) |
 | Early punch-out exceeding 300 minutes (5 hours) or net work < minimum threshold | **Absent / Leave Without Pay (LWP)** |
 | 1st & 2nd missed punch | Warning violation |
 | 3rd missed punch | Leave Without Pay (LWP) |

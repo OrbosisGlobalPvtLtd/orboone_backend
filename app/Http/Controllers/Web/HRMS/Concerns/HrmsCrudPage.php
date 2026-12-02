@@ -8,6 +8,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 trait HrmsCrudPage
 {
@@ -141,6 +142,67 @@ trait HrmsCrudPage
         $this->scopeEmployeeVisibility($query, $allPermission, $teamPermission, 'employees_new.id');
 
         return $query->orderByRaw("COALESCE(users.name, employees_new.employee_code)")->get();
+    }
+
+    /**
+     * Clone $baseEmployees and append exited/inactive/relieved employees who have records in $table
+     * matching the optional $periodCallback and role visibility scope.
+     */
+    protected function mergeExitedEmployeesForTable(
+        \Illuminate\Support\Collection $baseEmployees,
+        string $table,
+        ?callable $periodCallback = null,
+        ?string $allPermission = null,
+        ?string $teamPermission = null
+    ): \Illuminate\Support\Collection {
+        $result = clone $baseEmployees;
+        $activeIds = $result->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $today = Carbon::now('Asia/Kolkata')->toDateString();
+
+        $query = DB::table("{$table} as rec")
+            ->join('employees_new as emp', 'emp.id', '=', 'rec.employee_id')
+            ->leftJoin('users as u', 'u.id', '=', 'emp.user_id')
+            ->where(function ($q) use ($today) {
+                $q->where('emp.is_active', 0)
+                  ->orWhere('emp.employment_status', '!=', 'active')
+                  ->orWhereNull('emp.employment_status')
+                  ->orWhere(function ($rq) use ($today) {
+                      $rq->whereNotNull('emp.relieving_date')
+                         ->where('emp.relieving_date', '<=', $today);
+                  });
+            });
+
+        if (Schema::hasColumn($table, 'deleted_at')) {
+            $query->whereNull('rec.deleted_at');
+        }
+
+        if ($allPermission !== null) {
+            $this->scopeEmployeeVisibility($query, $allPermission, $teamPermission, 'rec.employee_id');
+        }
+
+        if ($periodCallback !== null) {
+            $periodCallback($query);
+        }
+
+        $exitedRows = $query
+            ->select(
+                'emp.id',
+                'emp.employee_code',
+                DB::raw("CONCAT(COALESCE(u.name, emp.employee_code, 'N/A'), ' [Exited]') as display_name"),
+                DB::raw("CONCAT(COALESCE(u.name, emp.employee_code, 'N/A'), ' [Exited]') as user_name")
+            )
+            ->distinct()
+            ->orderByRaw("COALESCE(u.name, emp.employee_code)")
+            ->get();
+
+        foreach ($exitedRows as $row) {
+            if (!in_array((int) $row->id, $activeIds, true)) {
+                $result->push($row);
+                $activeIds[] = (int) $row->id;
+            }
+        }
+
+        return $result;
     }
 
     protected function accesses()

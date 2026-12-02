@@ -10,6 +10,10 @@ $isMenuActive = function($item) use ($active) {
     $activeViewVar = $active ?? '';
 
     if (!empty($item->route) && $item->route !== '#') {
+        $isPoliciesCompanyTab = request()->routeIs('settings.company.*') && request('hub') === 'policies';
+        if ($item->route === 'settings.company.index' && $isPoliciesCompanyTab) {
+            return false;
+        }
         if (request()->routeIs($item->route)) {
             return true;
         }
@@ -24,6 +28,18 @@ $isMenuActive = function($item) use ($active) {
             if (request()->routeIs('hrms.document-generation.self.*')) {
                 return true;
             }
+        }
+
+        // Settings Hub route groups
+        $isPoliciesCompanyTab = request()->routeIs('settings.company.*') && request('hub') === 'policies';
+        if ($item->route === 'settings.company.index' && ((request()->routeIs('settings.company.*') && ! $isPoliciesCompanyTab) || request()->routeIs(['settings.branding.*', 'settings.system.*']))) {
+            return true;
+        }
+        if ($item->route === 'hrms.employee_policy_assignments.index' && ($isPoliciesCompanyTab || request()->routeIs(['hrms.employee_policy_assignments.*', 'settings.hrms_exit_policies.*', 'hrms.policy_change_logs.*']))) {
+            return true;
+        }
+        if ($item->route === 'settings.notification_retention.index' && request()->routeIs(['settings.notification_retention.*', 'hrms.mobile-app-versions.*', 'log-viewer.*', 'settings.laravel-log-viewer.*'])) {
+            return true;
         }
     }
 
@@ -254,39 +270,42 @@ $isMenuActive = function($item) use ($active) {
     }
     .sidebar-submenu {
         display: none;
-        padding: 2px 0 2px 14px !important;
+        margin-left: 18px !important;
+        padding: 3px 0 3px 10px !important;
+        border-left: 1.5px solid rgba(255, 255, 255, 0.22) !important;
     }
     .sidebar-group.open .sidebar-submenu,
     .sidebar-submenu.show {
         display: flex !important;
         flex-direction: column !important;
-        gap: 2px !important;
+        gap: 3px !important;
     }
     .sub-link {
         display: flex !important;
         align-items: center !important;
         width: 100% !important;
         min-width: 0 !important;
-        min-height: 34px !important;
+        min-height: 35px !important;
         box-sizing: border-box !important;
-        padding: 0 8px 0 10px !important;
+        padding: 0 10px !important;
         gap: 8px !important;
         text-decoration: none !important;
-        border-radius: 7px !important;
-        color: rgba(255, 255, 255, 0.92) !important;
+        border-radius: 8px !important;
+        color: rgba(255, 255, 255, 0.85) !important;
         font-size: 12.5px !important;
-        font-weight: 700 !important;
-        transition: background .18s ease, color .18s ease !important;
+        font-weight: 500 !important;
+        transition: background .18s ease, color .18s ease, transform .18s ease !important;
     }
     .sub-link:hover {
         background: rgba(255, 255, 255, 0.14) !important;
         color: #ffffff !important;
+        transform: translateX(2px);
     }
     .sub-link.active {
         background: #ffffff !important;
         color: var(--orb-primary) !important;
-        font-weight: 800 !important;
-        box-shadow: 0 3px 10px rgba(0, 0, 0, 0.1) !important;
+        font-weight: 700 !important;
+        box-shadow: 0 3px 10px rgba(0, 0, 0, 0.12) !important;
     }
     .sub-link.active .sub-link-icon {
         color: var(--orb-primary) !important;

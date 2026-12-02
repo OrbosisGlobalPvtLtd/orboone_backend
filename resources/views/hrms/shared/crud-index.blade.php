@@ -1152,6 +1152,8 @@
         </div>
     </div>
 
+    @yield('before_crud_content')
+
     @if(session('success') || session('status'))
     <div class="alert alert-success border-0 shadow-sm">
         {{ session('success') ?: session('status') }}

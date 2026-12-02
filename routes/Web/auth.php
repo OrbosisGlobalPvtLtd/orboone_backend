@@ -11,14 +11,14 @@ Route::middleware('guest')->group(function () {
     Route::get('/', [WelcomeController::class, 'index'])->name('welcome');
 
     Route::get('/login', [LoginC::class, 'showLoginForm'])->name('login');
-    Route::post('/login', [LoginC::class, 'login'])->name('login.submit');
+    Route::post('/login', [LoginC::class, 'login'])->middleware('throttle:login')->name('login.submit');
 
     Route::get('/forgot-password', [ForgotPasswordController::class, 'showForgotForm'])->name('password.forgot');
-    Route::post('/forgot-password/send-otp', [ForgotPasswordController::class, 'sendOtp'])->name('password.otp.send');
+    Route::post('/forgot-password/send-otp', [ForgotPasswordController::class, 'sendOtp'])->middleware('throttle:otp')->name('password.otp.send');
     Route::get('/forgot-password/verify-otp', [ForgotPasswordController::class, 'showVerifyForm'])->name('password.otp.form');
-    Route::post('/forgot-password/verify-otp', [ForgotPasswordController::class, 'verifyOtp'])->name('password.otp.verify');
+    Route::post('/forgot-password/verify-otp', [ForgotPasswordController::class, 'verifyOtp'])->middleware('throttle:otp')->name('password.otp.verify');
     Route::get('/forgot-password/reset', [ForgotPasswordController::class, 'showResetForm'])->name('password.reset.form');
-    Route::post('/forgot-password/reset', [ForgotPasswordController::class, 'resetPassword'])->name('password.reset.update');
+    Route::post('/forgot-password/reset', [ForgotPasswordController::class, 'resetPassword'])->middleware('throttle:otp')->name('password.reset.update');
 
     Route::get('/welcome/announcements', [WelcomeController::class, 'announcements'])->name('welcome.announcements');
     Route::get('/welcome/announcements/{announcement}', [WelcomeController::class, 'announcementShow'])->name('welcome.announcements.show');

@@ -25,6 +25,7 @@ require __DIR__ . '/Web/reporting/reporting.php';
 
 
 use App\Http\Controllers\Public\PublicBirthdayShareController;
+use Illuminate\Support\Facades\Route;
 
 Route::get('/birthday/{token}', [PublicBirthdayShareController::class, 'show'])->name('public.birthday.share');
 Route::get('/birthday/{token}/image.png', [PublicBirthdayShareController::class, 'image'])->name('public.birthday.image');

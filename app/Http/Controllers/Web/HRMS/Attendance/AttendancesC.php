@@ -1202,7 +1202,7 @@ class AttendancesC extends Controller
 
         $attendances = $this->orderAttendanceQuery($query, $filterRequest)->paginate($perPage)->appends($request->query());
         $this->normalizeAttendanceCollection($attendances->getCollection());
-        $employees = $this->attendanceEmployees();
+        $employees = $this->attendanceEmployees(true, $selectedYear, $selectedMonth);
         $attendanceTypes = $this->activeAttendanceTypes();
         $attendanceTimes = AttendanceTime::where('is_active', true)->orderByDesc('is_default')->orderBy('name')->get();
         $departments = DepartmentM::orderBy('name')->get();

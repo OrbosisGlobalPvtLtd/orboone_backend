@@ -815,7 +815,7 @@
                                 <option value="">All Employees</option>
                                 @foreach($employees as $emp)
                                     <option value="{{ $emp->id }}" {{ request('employee_id') == $emp->id ? 'selected' : '' }}>
-                                        {{ $emp->display_name }} ({{ $emp->employee_code }})
+                                        {{ $emp->display_name }} ({{ $emp->employee_code }}){{ !empty($emp->is_exited_in_period) ? ' [Exited]' : '' }}
                                     </option>
                                 @endforeach
                             </select>

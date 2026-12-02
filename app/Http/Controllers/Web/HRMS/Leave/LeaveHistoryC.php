@@ -12,6 +12,7 @@ use App\Models\HRMS\Leave\LeaveTypeM;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use App\Services\HRMS\Leave\AutoExpireLeaveService;
 
 class LeaveHistoryC extends Controller
@@ -237,9 +238,86 @@ class LeaveHistoryC extends Controller
             'cancelled' => (clone $baseStatsQuery)->where('status', 'cancelled')->count(),
         ];
 
-        $employees = $isEmployeeRole
-            ? collect([$ownEmp])
-            : $this->scopedEmployeeOptions('leave.approvals.view_all', 'leave.approvals.view_team');
+        if ($isEmployeeRole) {
+            $employees = collect([$ownEmp]);
+        } else {
+            $employees = $this->scopedEmployeeOptions('leave.approvals.view_all', 'leave.approvals.view_team');
+            $activeIds = $employees->pluck('id')->map(fn ($id) => (int) $id)->all();
+            $today = Carbon::now('Asia/Kolkata')->toDateString();
+
+            $exitedLeaveQuery = LeaveRequestM::query()
+                ->join('employees_new as emp', 'emp.id', '=', 'leave_requests.employee_id')
+                ->leftJoin('users as u', 'u.id', '=', 'emp.user_id')
+                ->where(function ($q) use ($today) {
+                    $q->where('emp.is_active', 0)
+                      ->orWhereIn('emp.employment_status', ['terminated', 'exit', 'resigned', 'relieved', 'inactive'])
+                      ->orWhere(function ($rq) use ($today) {
+                          $rq->whereNotNull('emp.relieving_date')
+                             ->where('emp.relieving_date', '<=', $today);
+                      });
+                });
+
+            $exitedLeaveQuery = $this->scopeEmployeeVisibility($exitedLeaveQuery, 'leave.approvals.view_all', 'leave.approvals.view_team', 'leave_requests.employee_id');
+
+            if ($selectedMonth !== 'all' && $selectedMonth !== '') {
+                $m = (int) $selectedMonth;
+                $mStart = Carbon::createFromDate($year, $m, 1)->startOfMonth()->toDateString();
+                $mEnd = Carbon::createFromDate($year, $m, 1)->endOfMonth()->toDateString();
+                $exitedLeaveQuery->where(function ($q) use ($mStart, $mEnd) {
+                    $q->where(function ($sub) use ($mStart, $mEnd) {
+                        $sub->whereDate('leave_requests.start_date', '<=', $mEnd)
+                            ->whereDate('leave_requests.end_date', '>=', $mStart);
+                    })->orWhere(function ($sub) use ($mStart, $mEnd) {
+                        $sub->whereDate('leave_requests.created_at', '>=', $mStart)
+                            ->whereDate('leave_requests.created_at', '<=', $mEnd);
+                    });
+                });
+            } elseif ($request->filled('year') && $request->year !== 'all') {
+                $yStart = Carbon::createFromDate($year, 1, 1)->startOfYear()->toDateString();
+                $yEnd = Carbon::createFromDate($year, 12, 31)->endOfYear()->toDateString();
+                $exitedLeaveQuery->where(function ($q) use ($yStart, $yEnd) {
+                    $q->where(function ($sub) use ($yStart, $yEnd) {
+                        $sub->whereDate('leave_requests.start_date', '<=', $yEnd)
+                            ->whereDate('leave_requests.end_date', '>=', $yStart);
+                    })->orWhere(function ($sub) use ($yStart, $yEnd) {
+                        $sub->whereDate('leave_requests.created_at', '>=', $yStart)
+                            ->whereDate('leave_requests.created_at', '<=', $yEnd);
+                    });
+                });
+            }
+
+            $exitedRows = $exitedLeaveQuery
+                ->select('emp.id', DB::raw("CONCAT(COALESCE(u.name, emp.employee_code, 'N/A'), ' [Exited]') as display_name"))
+                ->distinct()
+                ->orderByRaw("COALESCE(u.name, emp.employee_code)")
+                ->get();
+
+            foreach ($exitedRows as $row) {
+                if (!in_array((int) $row->id, $activeIds, true)) {
+                    $employees->push((object) [
+                        'id' => $row->id,
+                        'display_name' => $row->display_name,
+                    ]);
+                    $activeIds[] = (int) $row->id;
+                }
+            }
+        }
+
+        $dbYears = LeaveRequestM::query()
+            ->whereNotNull('start_date')
+            ->selectRaw('DISTINCT YEAR(start_date) as yr')
+            ->orderByDesc('yr')
+            ->pluck('yr')
+            ->map(fn ($y) => (int) $y)
+            ->filter()
+            ->values()
+            ->all();
+        $currentYr = (int) Carbon::now('Asia/Kolkata')->year;
+        if (!in_array($currentYr, $dbYears, true)) {
+            array_unshift($dbYears, $currentYr);
+        }
+        rsort($dbYears);
+        $availableYears = $dbYears;
 
         $leaveTypes = LeaveTypeM::where('is_active', true)->orderBy('name')->get();
         $departments = DepartmentM::orderBy('name')->get();
@@ -270,6 +348,7 @@ class LeaveHistoryC extends Controller
             'accesses',
             'selectedMonth',
             'year',
+            'availableYears',
             'isSuperAdminUser',
             'isHrAdminUser',
             'authEmpId'

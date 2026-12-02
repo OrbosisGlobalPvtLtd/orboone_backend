@@ -272,6 +272,40 @@ class LeaveApprovalC extends Controller
             $employees = EmployeeM::with(['user'])->active()->whereIn('id', $supervisedEmpIds)->get();
         }
 
+        // Include exited employees who have leave requests in the selected scope/period
+        $activeApprovalIds = $employees->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $todayStr = Carbon::now('Asia/Kolkata')->toDateString();
+        $exitedApprovalQuery = DB::table('leave_requests')
+            ->join('employees_new as e', 'e.id', '=', 'leave_requests.employee_id')
+            ->where(function ($q) use ($todayStr) {
+                $q->where('e.is_active', 0)
+                  ->orWhere('e.employment_status', '!=', 'active')
+                  ->orWhereNull('e.employment_status')
+                  ->orWhere(function ($rq) use ($todayStr) {
+                      $rq->whereNotNull('e.relieving_date')
+                         ->where('e.relieving_date', '<=', $todayStr);
+                  });
+            });
+        if (!($isHrOrAdmin || $isSuperAdmin)) {
+            $exitedApprovalQuery->whereIn('leave_requests.employee_id', !empty($supervisedEmpIds) ? $supervisedEmpIds : [-1]);
+        }
+        if ($request->filled('start_date')) {
+            $exitedApprovalQuery->whereDate('leave_requests.start_date', '>=', $request->start_date);
+        }
+        if ($request->filled('end_date')) {
+            $exitedApprovalQuery->whereDate('leave_requests.end_date', '<=', $request->end_date);
+        }
+        $exitedApprovalIds = $exitedApprovalQuery->distinct()->pluck('leave_requests.employee_id')->filter()->diff($activeApprovalIds)->values()->all();
+        if (!empty($exitedApprovalIds)) {
+            $exitedApprovalEmps = EmployeeM::with(['user'])
+                ->whereIn('id', $exitedApprovalIds)
+                ->get()
+                ->each(function ($emp) {
+                    $emp->is_exited_in_period = true;
+                });
+            $employees = $employees->concat($exitedApprovalEmps);
+        }
+
         $leaveTypes = LeaveTypeM::orderBy('name')->get();
         $reportingManagers = EmployeeM::whereIn('id', function ($q) {
             $q->select('reporting_manager_employee_id')->from('employees_new')->whereNotNull('reporting_manager_employee_id');

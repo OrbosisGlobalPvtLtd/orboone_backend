@@ -842,9 +842,9 @@ body {
                     <label for="filter_year"><i class="fas fa-calendar-alt mr-1 text-primary"></i> Year</label>
                     <select id="filter_year" name="year" class="eo-control select2-searchable">
                         @php $selYear = (int) ($year ?? request('year', date('Y'))); @endphp
-                        @for($y = 2024; $y <= 2030; $y++)
-                            <option value="{{ $y }}" {{ $selYear === $y ? 'selected' : '' }}>{{ $y }}</option>
-                        @endfor
+                        @foreach($availableYears ?? [date('Y')] as $y)
+                            <option value="{{ $y }}" {{ $selYear === (int) $y ? 'selected' : '' }}>{{ $y }}</option>
+                        @endforeach
                     </select>
                 </div>
 

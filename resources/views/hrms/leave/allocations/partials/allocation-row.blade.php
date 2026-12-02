@@ -7,7 +7,9 @@
         ?? optional($allocation->employee)->code
         ?? 'EMP';
 
-    $initial = strtoupper(substr(trim($employeeName), 0, 1));
+    $initial = function_exists('resolveEmployeeInitials')
+        ? resolveEmployeeInitials($allocation->employee)
+        : strtoupper(substr(trim($employeeName), 0, 1));
 
     $rowStage = strtolower($allocation->employment_stage ?? '');
     $rowPolicy = strtolower(optional($allocation->policy)->policy_name ?? 'default leave policy');
@@ -37,16 +39,14 @@
             @php
                 $passportPhotoUrl = resolveEmployeeAdminAvatar($allocation->employee);
             @endphp
-            @if($passportPhotoUrl)
-                <div class="leave-avatar">
+            <div class="leave-avatar">
+                <span>{{ $initial }}</span>
+                @if($passportPhotoUrl)
                     <img src="{{ $passportPhotoUrl }}"
-                         alt="{{ $employeeName }}"
-                         onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';">
-                    <span style="display: none;">{{ $initial }}</span>
-                </div>
-            @else
-                <div class="leave-avatar">{{ $initial }}</div>
-            @endif
+                         alt=""
+                         onerror="this.remove();">
+                @endif
+            </div>
             <div>
                 <div class="leave-employee-name">{{ $employeeName }}</div>
                 <div class="leave-employee-meta">{{ $employeeCode }}</div>

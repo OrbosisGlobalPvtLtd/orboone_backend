@@ -852,7 +852,7 @@
                                 <option value="">All Employees</option>
                                 @foreach($employees as $emp)
                                     <option value="{{ $emp->id }}" {{ request('employee_id') == $emp->id ? 'selected' : '' }}>
-                                        {{ $emp->display_name }} ({{ $emp->employee_code }})
+                                        {{ $emp->display_name }} ({{ $emp->employee_code }}){{ !empty($emp->is_exited_in_period) ? ' [Exited]' : '' }}
                                     </option>
                                 @endforeach
                             </select>
@@ -868,6 +868,34 @@
                                         {{ $lt->name }}
                                     </option>
                                 @endforeach
+                            </select>
+                        </div>
+
+                        <!-- 5. Year -->
+                        <div class="rep-filter-col-sm">
+                            <label class="rep-filter-label"><i class="fas fa-calendar text-muted mr-1"></i> Year</label>
+                            <select name="year" id="filter-year" class="select2-filter">
+                                <option value="all" {{ ($selectedYear ?? '') === 'all' ? 'selected' : '' }}>All Years</option>
+                                @foreach($availableYears ?? [date('Y')] as $yr)
+                                    <option value="{{ $yr }}" {{ (string) ($selectedYear ?? date('Y')) === (string) $yr ? 'selected' : '' }}>{{ $yr }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <!-- 6. Month -->
+                        <div class="rep-filter-col-sm">
+                            <label class="rep-filter-label"><i class="fas fa-calendar-alt text-muted mr-1"></i> Month</label>
+                            <select name="month" id="filter-month" class="select2-filter">
+                                <option value="all" {{ ($selectedMonth ?? date('m')) === 'all' ? 'selected' : '' }}>All Months</option>
+                                @for($m = 1; $m <= 12; $m++)
+                                    @php
+                                        $mVal = str_pad((string) $m, 2, '0', STR_PAD_LEFT);
+                                        $mName = \Carbon\Carbon::create()->month($m)->format('F');
+                                        $activeMonth = $selectedMonth ?? date('m');
+                                        $isMonthSel = $activeMonth !== 'all' && ((string) $activeMonth === $mVal || (is_numeric($activeMonth) && (int) $activeMonth === $m));
+                                    @endphp
+                                    <option value="{{ $mVal }}" {{ $isMonthSel ? 'selected' : '' }}>{{ $mName }}</option>
+                                @endfor
                             </select>
                         </div>
 

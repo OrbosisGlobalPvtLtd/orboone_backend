@@ -87,12 +87,37 @@ class GeneratedDocumentC extends Controller
             $query->where('status', $request->status);
         }
 
-        // Date Range Filters
-        if ($request->filled('start_date')) {
-            $query->whereDate('created_at', '>=', $request->start_date);
+        // Year & Month Filters (default to current year & current month unless overridden or custom date range is used)
+        $now = Carbon::now('Asia/Kolkata');
+        $currentYear = (int) $now->year;
+        $currentMonth = (int) $now->month;
+
+        $hasDateRange = $request->filled('start_date') || $request->filled('end_date');
+        $selectedMonth = $request->has('month')
+            ? (string) $request->input('month')
+            : ($hasDateRange ? 'custom' : (string) $currentMonth);
+        $selectedYear = $request->has('year')
+            ? (string) $request->input('year')
+            : ($selectedMonth === 'custom' ? 'all' : (string) $currentYear);
+
+        if ($selectedMonth !== 'custom') {
+            if ($selectedYear !== '' && $selectedYear !== 'all') {
+                $query->whereYear('created_at', (int) $selectedYear);
+            }
+
+            if ($selectedMonth !== '' && $selectedMonth !== 'all') {
+                $query->whereMonth('created_at', (int) $selectedMonth);
+            }
         }
-        if ($request->filled('end_date')) {
-            $query->whereDate('created_at', '<=', $request->end_date);
+
+        // Date Range Filters (only applied when Custom Date Range is active or dates are explicitly provided)
+        if ($selectedMonth === 'custom' || $hasDateRange) {
+            if ($request->filled('start_date')) {
+                $query->whereDate('created_at', '>=', $request->start_date);
+            }
+            if ($request->filled('end_date')) {
+                $query->whereDate('created_at', '<=', $request->end_date);
+            }
         }
 
         // Format class filtering (Modern HTML is the default primary view)
@@ -123,12 +148,21 @@ class GeneratedDocumentC extends Controller
         $manualDocuments = (clone $baseQueryForMetrics)->whereNull('employee_id')->count();
         $emailedDocuments = (clone $baseQueryForMetrics)->where('status', 'sent')->count();
 
-        $documents = $query->latest()->paginate(15);
+        $dbYears = GeneratedDocument::selectRaw('DISTINCT YEAR(created_at) as y')
+            ->pluck('y')
+            ->filter()
+            ->map(fn ($y) => (int) $y)
+            ->toArray();
+        $availableYears = array_values(array_unique(array_merge($dbYears, [$currentYear - 1, $currentYear, $currentYear + 1])));
+        rsort($availableYears);
+
+        $documents = $query->latest()->paginate(15)->withQueryString();
         $employees = EmployeeM::active()->get();
 
         return view('hrms.document-generation.generated.index', compact(
             'documents', 'employees', 'totalDocuments', 'generatedToday', 
-            'employeeDocuments', 'manualDocuments', 'emailedDocuments'
+            'employeeDocuments', 'manualDocuments', 'emailedDocuments',
+            'selectedYear', 'selectedMonth', 'availableYears'
         ));
     }
 

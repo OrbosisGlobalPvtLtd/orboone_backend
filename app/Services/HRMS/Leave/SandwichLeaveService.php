@@ -52,6 +52,7 @@ class SandwichLeaveService
                 'is_working_day' => (bool) $info['is_working_day'],
                 'is_weekoff' => (bool) $info['is_weekoff'],
                 'is_holiday' => (bool) $info['is_holiday'],
+                'is_half_day_holiday' => (bool) ($info['is_half_day_holiday'] ?? false),
                 'is_sandwich_day' => false,
                 'deduct_as_leave' => (bool) $info['is_working_day'],
                 'leave_type_code' => $leaveType?->code,

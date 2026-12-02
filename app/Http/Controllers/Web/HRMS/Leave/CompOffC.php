@@ -82,7 +82,26 @@ class CompOffC extends Controller
             $targetEmployee = $ownEmp;
             $employees = collect();
         } else {
-            $employees = $this->scopedEmployeeOptions('leave.comp_off.view_all', 'leave.comp_off.view_team');
+            $employees = $this->mergeExitedEmployeesForTable(
+                $this->scopedEmployeeOptions('leave.comp_off.view_all', 'leave.comp_off.view_team'),
+                (new CompOffM())->getTable(),
+                function ($q) use ($selectedMonth, $request) {
+                    if ($selectedMonth !== 'all' && $selectedMonth !== '') {
+                        if (str_contains($selectedMonth, '-')) {
+                            $parts = explode('-', $selectedMonth);
+                            $q->whereYear('rec.worked_date', (int) $parts[0])
+                              ->whereMonth('rec.worked_date', (int) $parts[1]);
+                        } else {
+                            $q->whereMonth('rec.worked_date', (int) $selectedMonth);
+                        }
+                    }
+                    if ($request->filled('year')) {
+                        $q->whereYear('rec.worked_date', $request->year);
+                    }
+                },
+                'leave.comp_off.view_all',
+                'leave.comp_off.view_team'
+            );
             if ($request->filled('employee_id')) {
                 $targetEmployeeId = (int) $request->employee_id;
                 $query->where('employee_id', $targetEmployeeId);

@@ -252,6 +252,18 @@ class EnterpriseAttendanceLeaveResolverS
             $query->where('is_active', 1);
         }
 
+        if (Schema::hasColumn('holidays', 'is_working_day_override')) {
+            $query->where(function ($q) {
+                $q->whereNull('is_working_day_override')->orWhere('is_working_day_override', 0);
+            });
+        }
+
+        if (Schema::hasColumn('holidays', 'day_mode')) {
+            $query->where(function ($q) {
+                $q->whereNull('day_mode')->orWhere('day_mode', 'full_day');
+            });
+        }
+
         return (float) $query->count();
     }
 

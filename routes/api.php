@@ -19,6 +19,7 @@ Route::prefix('v1')->group(function () {
         'hrms/enterprise_payroll',
         'mobile_app',
         'notification',
+        'terms',
     ];
 
     foreach ($apiRouteFiles as $file) {

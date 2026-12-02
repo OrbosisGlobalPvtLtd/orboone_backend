@@ -120,7 +120,8 @@ class LeaveApprovalService
             LeaveRequestDateM::where('leave_request_id', $leaveRequest->id)->delete();
             $dateIdsByDate = [];
             foreach ($calculation['dates'] as $row) {
-                $savedDate = LeaveRequestDateM::create(array_merge($row, [
+                $persistableRow = \Illuminate\Support\Arr::except($row, ['is_half_day_holiday', 'holiday_day_mode']);
+                $savedDate = LeaveRequestDateM::create(array_merge($persistableRow, [
                     'leave_request_id' => $leaveRequest->id,
                     'employee_id' => $leaveRequest->employee_id,
                 ]));

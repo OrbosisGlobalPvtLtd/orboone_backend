@@ -821,6 +821,38 @@ class ReportingC extends Controller
             $query->whereDate('leave_requests.end_date', '<=', $request->end_date);
         }
 
+        $selectedYear = $request->has('year') ? (string) $request->input('year', '') : (string) date('Y');
+        $selectedMonth = $request->has('month') ? (string) $request->input('month', '') : (string) date('m');
+
+        if (!$request->filled('start_date') && !$request->filled('end_date')) {
+            if ($selectedMonth !== '' && $selectedMonth !== 'all' && is_numeric($selectedMonth)) {
+                $yNum = ($selectedYear !== '' && $selectedYear !== 'all' && is_numeric($selectedYear)) ? (int) $selectedYear : (int) date('Y');
+                $mNum = max(1, min(12, (int) $selectedMonth));
+                $mDate = Carbon::createFromDate($yNum, $mNum, 1);
+                $mStart = $mDate->copy()->startOfMonth()->toDateString();
+                $mEnd = $mDate->copy()->endOfMonth()->toDateString();
+                $mStartDt = $mDate->copy()->startOfMonth()->startOfDay()->toDateTimeString();
+                $mEndDt = $mDate->copy()->endOfMonth()->endOfDay()->toDateTimeString();
+                $query->where(function ($q) use ($mStart, $mEnd, $mStartDt, $mEndDt) {
+                    $q->where(function ($sub) use ($mStart, $mEnd) {
+                        $sub->whereDate('leave_requests.start_date', '<=', $mEnd)
+                            ->whereDate('leave_requests.end_date', '>=', $mStart);
+                    })->orWhereBetween('leave_requests.created_at', [$mStartDt, $mEndDt]);
+                });
+            } elseif ($selectedYear !== '' && $selectedYear !== 'all' && is_numeric($selectedYear)) {
+                $yStart = "{$selectedYear}-01-01";
+                $yEnd = "{$selectedYear}-12-31";
+                $yStartDt = "{$selectedYear}-01-01 00:00:00";
+                $yEndDt = "{$selectedYear}-12-31 23:59:59";
+                $query->where(function ($q) use ($yStart, $yEnd, $yStartDt, $yEndDt) {
+                    $q->where(function ($sub) use ($yStart, $yEnd) {
+                        $sub->whereDate('leave_requests.start_date', '<=', $yEnd)
+                            ->whereDate('leave_requests.end_date', '>=', $yStart);
+                    })->orWhereBetween('leave_requests.created_at', [$yStartDt, $yEndDt]);
+                });
+            }
+        }
+
         if ($request->filled('search')) {
             $search = '%' . trim($request->search) . '%';
             $query->where(function ($q) use ($search) {
@@ -985,12 +1017,87 @@ class ReportingC extends Controller
         } else {
             $employees = EmployeeM::with(['user'])->active()->whereIn('id', $supervisedEmpIds)->get();
         }
+
+        // Include exited employees who have leave requests in the selected scope/period
+        $activeEmpIds = $employees->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $exitedLeaveEmpQuery = DB::table('leave_requests')
+            ->join('employees_new as e', 'e.id', '=', 'leave_requests.employee_id')
+            ->where(function ($q) use ($today) {
+                $q->where('e.is_active', 0)
+                  ->orWhere('e.employment_status', '!=', 'active')
+                  ->orWhereNull('e.employment_status')
+                  ->orWhere(function ($rq) use ($today) {
+                      $rq->whereNotNull('e.relieving_date')
+                         ->where('e.relieving_date', '<=', $today);
+                  });
+            });
+        $exitedLeaveEmpQuery = $this->scopeS->scopeLeaveQuery($exitedLeaveEmpQuery, $supervisorEmpId);
+        if ($request->filled('start_date')) {
+            $exitedLeaveEmpQuery->whereDate('leave_requests.start_date', '>=', $request->start_date);
+        }
+        if ($request->filled('end_date')) {
+            $exitedLeaveEmpQuery->whereDate('leave_requests.end_date', '<=', $request->end_date);
+        }
+        if (!$request->filled('start_date') && !$request->filled('end_date')) {
+            if ($selectedMonth !== '' && $selectedMonth !== 'all' && is_numeric($selectedMonth)) {
+                $yNum = ($selectedYear !== '' && $selectedYear !== 'all' && is_numeric($selectedYear)) ? (int) $selectedYear : (int) date('Y');
+                $mNum = max(1, min(12, (int) $selectedMonth));
+                $mDate = Carbon::createFromDate($yNum, $mNum, 1);
+                $mStart = $mDate->copy()->startOfMonth()->toDateString();
+                $mEnd = $mDate->copy()->endOfMonth()->toDateString();
+                $mStartDt = $mDate->copy()->startOfMonth()->startOfDay()->toDateTimeString();
+                $mEndDt = $mDate->copy()->endOfMonth()->endOfDay()->toDateTimeString();
+                $exitedLeaveEmpQuery->where(function ($q) use ($mStart, $mEnd, $mStartDt, $mEndDt) {
+                    $q->where(function ($sub) use ($mStart, $mEnd) {
+                        $sub->whereDate('leave_requests.start_date', '<=', $mEnd)
+                            ->whereDate('leave_requests.end_date', '>=', $mStart);
+                    })->orWhereBetween('leave_requests.created_at', [$mStartDt, $mEndDt]);
+                });
+            } elseif ($selectedYear !== '' && $selectedYear !== 'all' && is_numeric($selectedYear)) {
+                $yStart = "{$selectedYear}-01-01";
+                $yEnd = "{$selectedYear}-12-31";
+                $yStartDt = "{$selectedYear}-01-01 00:00:00";
+                $yEndDt = "{$selectedYear}-12-31 23:59:59";
+                $exitedLeaveEmpQuery->where(function ($q) use ($yStart, $yEnd, $yStartDt, $yEndDt) {
+                    $q->where(function ($sub) use ($yStart, $yEnd) {
+                        $sub->whereDate('leave_requests.start_date', '<=', $yEnd)
+                            ->whereDate('leave_requests.end_date', '>=', $yStart);
+                    })->orWhereBetween('leave_requests.created_at', [$yStartDt, $yEndDt]);
+                });
+            }
+        }
+        $exitedLeaveEmpIds = $exitedLeaveEmpQuery->distinct()->pluck('leave_requests.employee_id')->filter()->diff($activeEmpIds)->values()->all();
+        if (!empty($exitedLeaveEmpIds)) {
+            $exitedEmps = EmployeeM::with(['user'])
+                ->whereIn('id', $exitedLeaveEmpIds)
+                ->get()
+                ->each(function ($emp) {
+                    $emp->is_exited_in_period = true;
+                });
+            $employees = $employees->concat($exitedEmps);
+        }
         $teamEmployees = $employees;
 
         $leaveTypes = LeaveTypeM::orderBy('name')->get();
         $reportingManagers = EmployeeM::whereIn('id', function ($q) {
             $q->select('reporting_manager_employee_id')->from('employees_new')->whereNotNull('reporting_manager_employee_id');
         })->with(['user'])->get();
+
+        $dbLeaveYears = DB::table('leave_requests')
+            ->whereNotNull('start_date')
+            ->selectRaw('DISTINCT YEAR(start_date) as yr')
+            ->orderByDesc('yr')
+            ->pluck('yr')
+            ->map(fn ($y) => (string) $y)
+            ->filter()
+            ->values()
+            ->all();
+        $currLeaveYr = (string) date('Y');
+        if (!in_array($currLeaveYr, $dbLeaveYears, true)) {
+            array_unshift($dbLeaveYears, $currLeaveYr);
+        }
+        rsort($dbLeaveYears);
+        $availableYears = $dbLeaveYears;
 
         return view('hrms.reporting.leave', compact(
             'leaveRequests',
@@ -1006,7 +1113,10 @@ class ReportingC extends Controller
             'employees',
             'leaveTypes',
             'reportingManagers',
-            'supervisorEmpId'
+            'supervisorEmpId',
+            'selectedYear',
+            'selectedMonth',
+            'availableYears'
         ));
     }
 
@@ -1042,13 +1152,24 @@ class ReportingC extends Controller
             }
         }
 
-        // 5. Month & Year Scope Handling
-        $filterYears = function_exists('get_filter_years') ? get_filter_years(1, 4) : [];
-        if (empty($filterYears)) {
-            $currY = (int) date('Y');
-            for ($y = $currY + 1; $y >= $currY - 4; $y--) {
-                $filterYears[(string)$y] = (string)$y;
-            }
+        // 5. Month & Year Scope Handling (real DB years + current year)
+        $dbYears = DB::table('attendance_work_logs')
+            ->whereNotNull('work_date')
+            ->selectRaw('DISTINCT YEAR(work_date) as yr')
+            ->orderByDesc('yr')
+            ->pluck('yr')
+            ->map(fn ($y) => (string) $y)
+            ->filter()
+            ->values()
+            ->all();
+        $currYStr = (string) date('Y');
+        if (!in_array($currYStr, $dbYears, true)) {
+            array_unshift($dbYears, $currYStr);
+        }
+        rsort($dbYears);
+        $filterYears = [];
+        foreach ($dbYears as $y) {
+            $filterYears[$y] = $y;
         }
 
         $filterMonths = function_exists('get_filter_months') ? get_filter_months(true) : [];
@@ -1265,7 +1386,57 @@ class ReportingC extends Controller
         $teamEmployees = EmployeeM::with(['user', 'department', 'designation', 'position'])
             ->active()
             ->whereIn('id', $accessibleEmpIds)
-            ->get()
+            ->get();
+
+        // Include exited employees who have work logs in the selected period
+        $activeWorkEmpIds = $teamEmployees->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $todayWorkStr = date('Y-m-d');
+        $exitedWorkEmpQuery = DB::table('attendance_work_logs as awl')
+            ->join('employees_new as e', 'e.id', '=', 'awl.employee_id')
+            ->where(function ($q) use ($todayWorkStr) {
+                $q->where('e.is_active', 0)
+                  ->orWhere('e.employment_status', '!=', 'active')
+                  ->orWhereNull('e.employment_status')
+                  ->orWhere(function ($rq) use ($todayWorkStr) {
+                      $rq->whereNotNull('e.relieving_date')
+                         ->where('e.relieving_date', '<=', $todayWorkStr);
+                  });
+            });
+
+        if (!$isSuperAdminOrGlobal) {
+            $exitedWorkEmpQuery->whereIn('awl.employee_id', !empty($supervisedEmpIds) ? $supervisedEmpIds : [-1]);
+        }
+
+        if ($hasSingleDate) {
+            $exitedWorkEmpQuery->whereDate('awl.work_date', $request->date);
+        } elseif ($isCustomDate) {
+            if ($request->filled('from_date')) {
+                $exitedWorkEmpQuery->whereDate('awl.work_date', '>=', $request->from_date);
+            }
+            if ($request->filled('to_date')) {
+                $exitedWorkEmpQuery->whereDate('awl.work_date', '<=', $request->to_date);
+            }
+        } else {
+            if ($selectedYear && $selectedYear !== 'all') {
+                $exitedWorkEmpQuery->whereYear('awl.work_date', $selectedYear);
+            }
+            if ($selectedMonth && $selectedMonth !== 'all' && $selectedMonth !== 'custom') {
+                $exitedWorkEmpQuery->whereMonth('awl.work_date', (int) $selectedMonth);
+            }
+        }
+
+        $exitedWorkEmpIds = $exitedWorkEmpQuery->distinct()->pluck('awl.employee_id')->filter()->diff($activeWorkEmpIds)->values()->all();
+        if (!empty($exitedWorkEmpIds)) {
+            $exitedWorkEmps = EmployeeM::with(['user', 'department', 'designation', 'position'])
+                ->whereIn('id', $exitedWorkEmpIds)
+                ->get()
+                ->each(function ($emp) {
+                    $emp->is_exited_in_period = true;
+                });
+            $teamEmployees = $teamEmployees->concat($exitedWorkEmps);
+        }
+
+        $teamEmployees = $teamEmployees
             ->sortBy(function ($emp) {
                 return strtolower($emp->display_name ?? $emp->employee_code);
             })

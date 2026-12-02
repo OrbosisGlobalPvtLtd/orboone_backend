@@ -461,7 +461,7 @@ $selectedExtensions = is_array($type->allowed_extensions)
 @endphp
 
 <div class="modal fade" id="editDocumentTypeModal{{ $type->id }}" tabindex="-1" role="dialog" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg" role="document">
         <form method="POST" action="{{ route('documents.types.update', $type) }}" class="modal-content" style="border: none; border-radius: 24px; overflow: hidden; box-shadow: var(--dm-shadow);">
             @csrf
             @method('PUT')
@@ -496,7 +496,7 @@ $selectedExtensions = is_array($type->allowed_extensions)
                         <div class="col-md-6 mb-3">
                             <div class="dm-form-group">
                                 <label>Scope <span class="text-danger">*</span></label>
-                                <select name="scope" class="form-control" required>
+                                <select name="scope" class="form-control select2-searchable" required>
                                     <option value="employee" {{ old('scope', $type->scope) === 'employee' ? 'selected' : '' }}>Employee Document</option>
                                     <option value="policy" {{ old('scope', $type->scope) === 'policy' ? 'selected' : '' }}>Company Policy</option>
                                 </select>
@@ -506,7 +506,7 @@ $selectedExtensions = is_array($type->allowed_extensions)
                         <div class="col-md-6 mb-3">
                             <div class="dm-form-group">
                                 <label>Applies To <span class="text-danger">*</span></label>
-                                <select name="applies_to" class="form-control" required>
+                                <select name="applies_to" class="form-control select2-searchable" required>
                                     <option value="all" {{ old('applies_to', $type->applies_to ?? 'all') === 'all' ? 'selected' : '' }}>All Employees</option>
                                     <option value="fresher" {{ old('applies_to', $type->applies_to) === 'fresher' ? 'selected' : '' }}>Fresher Only</option>
                                     <option value="experienced" {{ old('applies_to', $type->applies_to) === 'experienced' ? 'selected' : '' }}>Experienced Only</option>
@@ -616,7 +616,7 @@ $selectedExtensions = is_array($type->allowed_extensions)
 
 {{-- Create Modal Outside Table --}}
 <div class="modal fade" id="createDocumentTypeModal" tabindex="-1" role="dialog" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg" role="document">
         <form method="POST" action="{{ route('documents.types.store') }}" class="modal-content" style="border: none; border-radius: 24px; overflow: hidden; box-shadow: var(--dm-shadow);">
             @csrf
 
@@ -650,7 +650,7 @@ $selectedExtensions = is_array($type->allowed_extensions)
                         <div class="col-md-6 mb-3">
                             <div class="dm-form-group">
                                 <label>Scope <span class="text-danger">*</span></label>
-                                <select name="scope" class="form-control" required>
+                                <select name="scope" class="form-control select2-searchable" required>
                                     <option value="employee" {{ old('scope') === 'employee' ? 'selected' : '' }}>Employee Document</option>
                                     <option value="policy" {{ old('scope') === 'policy' ? 'selected' : '' }}>Company Policy</option>
                                 </select>
@@ -660,7 +660,7 @@ $selectedExtensions = is_array($type->allowed_extensions)
                         <div class="col-md-6 mb-3">
                             <div class="dm-form-group">
                                 <label>Applies To <span class="text-danger">*</span></label>
-                                <select name="applies_to" class="form-control" required>
+                                <select name="applies_to" class="form-control select2-searchable" required>
                                     <option value="all" {{ old('applies_to', 'all') === 'all' ? 'selected' : '' }}>All Employees</option>
                                     <option value="fresher" {{ old('applies_to') === 'fresher' ? 'selected' : '' }}>Fresher Only</option>
                                     <option value="experienced" {{ old('applies_to') === 'experienced' ? 'selected' : '' }}>Experienced Only</option>

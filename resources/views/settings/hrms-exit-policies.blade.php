@@ -346,6 +346,8 @@
         </div>
     </div>
 
+    @include('settings.partials.hub-tabs', ['hub' => 'policies'])
+
     <!-- Feedback Alerts -->
     @if(session('success'))
     <div class="alert alert-success border-0 shadow-sm mb-4" style="border-radius: 14px; font-weight: 800;">
@@ -491,7 +493,7 @@
                         <div class="col-md-6 mb-3">
                             <div class="exit-field">
                                 <label>Applies To</label>
-                                <select name="applies_to" class="exit-control" required>
+                                <select name="applies_to" class="exit-control select2-searchable" required>
                                     <option value="all">All</option>
                                     <option value="internship">Internship</option>
                                     <option value="probation">Probation</option>
@@ -503,7 +505,7 @@
                         <div class="col-md-6 mb-3">
                             <div class="exit-field">
                                 <label>Exit Type</label>
-                                <select name="exit_type" class="exit-control">
+                                <select name="exit_type" class="exit-control select2-searchable">
                                     <option value="">All Exit Types</option>
                                     <option value="resignation">Resignation</option>
                                     <option value="termination">Termination</option>
@@ -598,7 +600,7 @@
                         <div class="col-md-6 mb-3">
                             <div class="exit-field">
                                 <label>Applies To</label>
-                                <select name="applies_to" class="exit-control" required>
+                                <select name="applies_to" class="exit-control select2-searchable" required>
                                     @foreach(['all' => 'All', 'internship' => 'Internship', 'probation' => 'Probation', 'permanent' => 'Permanent', 'contract' => 'Contract'] as $key => $label)
                                     <option value="{{ $key }}" {{ $policy->applies_to === $key ? 'selected' : '' }}>{{ $label }}</option>
                                     @endforeach
@@ -608,7 +610,7 @@
                         <div class="col-md-6 mb-3">
                             <div class="exit-field">
                                 <label>Exit Type</label>
-                                <select name="exit_type" class="exit-control">
+                                <select name="exit_type" class="exit-control select2-searchable">
                                     <option value="" {{ empty($policy->exit_type) ? 'selected' : '' }}>All Exit Types</option>
                                     @foreach(['resignation', 'termination', 'retirement', 'contract_end', 'mutual_separation', 'layoff_redundancy', 'absconding', 'deceased', 'other', 'internship_exit', 'internship_completed'] as $type)
                                     <option value="{{ $type }}" {{ $policy->exit_type === $type ? 'selected' : '' }}>{{ ucwords(str_replace('_', ' ', $type)) }}</option>

@@ -9,7 +9,7 @@
 @section('_content')
 @php
     if (!isset($employees)) {
-        $employees = \App\Models\HRMS\Employee\EmployeeM::with(['user', 'employeeDetail'])->get();
+        $employees = \App\Models\HRMS\Employee\EmployeeM::active()->with(['user', 'employeeDetail'])->get();
     }
 @endphp
 @include('hrms.employee.partials.styles')
@@ -130,13 +130,13 @@
     .asset-filters-attached {
         background: #F8FAFC !important;
         border-bottom: 1px solid var(--orb-border) !important;
-        padding: 20px 26px 12px !important;
+        padding: 18px 26px !important;
     }
 
     .asset-filter-grid {
         display: grid !important;
-        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)) !important;
-        gap: 12px !important;
+        grid-template-columns: 1.4fr 1fr 1fr auto !important;
+        gap: 14px !important;
         align-items: flex-end !important;
     }
 
@@ -150,11 +150,12 @@
         display: block !important;
     }
 
-    .asset-filter-grid .form-control {
-        height: 44px !important;
+    .asset-filter-grid .form-control,
+    .asset-filter-grid select.form-control {
+        height: 42px !important;
         border-radius: 9px !important;
-        border: 1px solid var(--orb-border) !important;
-        background: #fff !important;
+        border: 1px solid #D0D5DD !important;
+        background-color: #fff !important;
         padding: 8px 12px !important;
         font-size: 13px !important;
         font-weight: 600 !important;
@@ -162,6 +163,13 @@
         width: 100% !important;
         outline: none !important;
         transition: all 0.2s ease !important;
+    }
+
+    .asset-filter-grid .select2-container--default .select2-selection--single {
+        height: 42px !important;
+        min-height: 42px !important;
+        border-radius: 9px !important;
+        border: 1px solid #D0D5DD !important;
     }
 
     .asset-filter-grid .form-control:focus {
@@ -185,6 +193,24 @@
     .status-badge-returned { background: #F1F5F9 !important; color: #475569 !important; }
 
     /* Modal Styling */
+    .modal-dialog-scrollable {
+        max-height: calc(100vh - 3.5rem) !important;
+    }
+
+    .modal-dialog-scrollable .modal-content {
+        max-height: calc(100vh - 3.5rem) !important;
+        display: flex !important;
+        flex-direction: column !important;
+        overflow: hidden !important;
+    }
+
+    @media (max-width: 575.98px) {
+        .modal-dialog-scrollable,
+        .modal-dialog-scrollable .modal-content {
+            max-height: calc(100vh - 1rem) !important;
+        }
+    }
+
     .modal-content {
         border-radius: 24px !important;
         border: none !important;
@@ -196,23 +222,107 @@
         background: linear-gradient(135deg, var(--orb-primary) 0%, var(--orb-secondary) 100%) !important;
         color: #fff !important;
         border-bottom: none !important;
-        padding: 24px !important;
+        padding: 22px 24px !important;
+        flex-shrink: 0 !important;
+        position: relative !important;
     }
 
     .modal-header .modal-title {
         font-weight: 900 !important;
-        font-size: 20px !important;
+        font-size: 18px !important;
+    }
+
+    .modal-header .close {
+        color: #fff !important;
+        opacity: 0.85 !important;
+        text-shadow: none !important;
+        background: rgba(255, 255, 255, 0.18) !important;
+        width: 32px !important;
+        height: 32px !important;
+        border-radius: 50% !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+        outline: none !important;
+        transition: all 0.2s ease !important;
+    }
+
+    .modal-header .close:hover {
+        opacity: 1 !important;
+        background: rgba(255, 255, 255, 0.28) !important;
     }
 
     .modal-body {
-        padding: 28px !important;
+        padding: 22px 24px !important;
         background: #fff !important;
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        overflow-y: auto !important;
+        overscroll-behavior: contain;
     }
 
     .modal-footer {
-        padding: 16px 28px !important;
+        padding: 16px 24px !important;
         background: #F8FAFC !important;
         border-top: 1px solid var(--orb-border) !important;
+        flex-shrink: 0 !important;
+        gap: 10px !important;
+    }
+
+    .asset-modal-section {
+        border: 1px solid var(--orb-border) !important;
+        background: #FAFBFF !important;
+        border-radius: 16px !important;
+        padding: 18px !important;
+        margin-bottom: 16px !important;
+    }
+
+    .asset-modal-section-title {
+        font-size: 13px !important;
+        font-weight: 800 !important;
+        color: var(--orb-text) !important;
+        margin-bottom: 14px !important;
+        display: flex !important;
+        align-items: center !important;
+        gap: 8px !important;
+    }
+
+    .asset-modal-section-title i {
+        color: var(--orb-primary) !important;
+    }
+
+    .asset-toggle-grid {
+        display: grid !important;
+        grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)) !important;
+        gap: 10px !important;
+    }
+
+    .asset-toggle-card {
+        background: #fff !important;
+        border: 1px solid var(--orb-border) !important;
+        border-radius: 12px !important;
+        padding: 10px 14px !important;
+        display: flex !important;
+        align-items: center !important;
+        transition: all 0.2s ease !important;
+    }
+
+    .asset-toggle-card:hover {
+        border-color: var(--orb-primary) !important;
+        background: var(--orb-soft) !important;
+    }
+
+    .asset-toggle-card label {
+        margin: 0 !important;
+        cursor: pointer !important;
+        font-size: 12px !important;
+        font-weight: 700 !important;
+        color: var(--orb-text) !important;
+        text-transform: none !important;
+        letter-spacing: 0 !important;
     }
 
     .modal-body label {
@@ -225,20 +335,29 @@
         display: block !important;
     }
 
-    .modal-body .form-control {
-        height: 40px !important;
+    .modal-body .form-control,
+    .modal-body .select2-container--default .select2-selection--single {
+        height: 42px !important;
+        min-height: 42px !important;
         border-radius: 9px !important;
         border: 1px solid var(--orb-border) !important;
-        background: #fff !important;
-        padding: 8px 12px !important;
+        background-color: #fff !important;
         font-size: 13px !important;
         font-weight: 600 !important;
         color: var(--orb-text) !important;
     }
 
+    .modal-body .form-control {
+        padding: 8px 12px !important;
+    }
+
     .modal-body .form-control:focus {
         border-color: var(--orb-primary) !important;
         box-shadow: 0 0 0 3px rgba(75, 0, 232, 0.08) !important;
+    }
+
+    .flatpickr-calendar {
+        z-index: 99999 !important;
     }
 
     /* Entries Dropdown CSS */
@@ -254,13 +373,29 @@
         color: var(--orb-muted) !important;
     }
 
-    .dataTables_length select {
+    .dataTables_length select:not(.select2-hidden-accessible) {
         width: 72px !important;
         height: 34px !important;
         padding: 4px 10px !important;
         border-radius: 8px !important;
         border: 1px solid var(--orb-border) !important;
         outline: none !important;
+    }
+
+    .dataTables_length select.select2-hidden-accessible {
+        display: none !important;
+        visibility: hidden !important;
+        position: absolute !important;
+        width: 1px !important;
+        height: 1px !important;
+        padding: 0 !important;
+        margin: -1px !important;
+        overflow: hidden !important;
+        clip: rect(0, 0, 0, 0) !important;
+        white-space: nowrap !important;
+        border: 0 !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
     }
 
     /* Export button CSS */
@@ -319,12 +454,12 @@
 
     .asset-table-scroll table thead th {
         background: #F8FAFC !important;
-        color: #101828 !important;
-        font-size: 12px !important;
-        font-weight: 700 !important;
+        color: var(--orb-muted) !important;
+        font-size: 11px !important;
+        font-weight: 800 !important;
         text-transform: uppercase !important;
-        letter-spacing: 0.05em !important;
-        padding: 16px 18px !important;
+        letter-spacing: 0.06em !important;
+        padding: 14px 20px !important;
         border-top: none !important;
         border-bottom: 1px solid var(--orb-border) !important;
         vertical-align: middle !important;
@@ -332,7 +467,7 @@
     }
 
     .asset-table-scroll table tbody td {
-        padding: 16px 18px !important;
+        padding: 15px 20px !important;
         font-size: 13px !important;
         font-weight: 600 !important;
         color: var(--orb-text) !important;
@@ -345,12 +480,42 @@
         background: #FAFBFF !important;
     }
 
+    .asset-action-btn {
+        width: 34px !important;
+        height: 34px !important;
+        border-radius: 10px !important;
+        border: none !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        font-size: 13px !important;
+        transition: all 0.2s ease !important;
+        cursor: pointer !important;
+    }
+
+    .asset-action-btn:hover {
+        transform: translateY(-1px) !important;
+    }
+
+    .asset-action-edit {
+        background: var(--orb-soft) !important;
+        color: var(--orb-primary) !important;
+    }
+
+    .asset-action-delete {
+        background: #FEF3F2 !important;
+        color: #DC2626 !important;
+    }
+
     .asset-dt-toolbar,
     .asset-dt-footer,
-    .asset-filter-wrap,
     .asset-table-head {
         overflow: visible !important;
         background: #fff !important;
+    }
+
+    .asset-filter-wrap {
+        overflow: visible !important;
     }
 
     .asset-dt-toolbar {
@@ -475,12 +640,12 @@
 
                 <div class="d-flex align-items-center" style="gap: 12px;">
                     <!-- Reset Filters Button -->
-                    <button type="button" class="btn btn-undo btn-outline-secondary btn-sm d-flex align-items-center" style="height: 40px !important; border-radius: 10px !important; padding: 0 16px !important; font-size: 13px !important; font-weight: 700 !important; border: 1px solid #e2e8f0 !important; color: #475467 !important; background: #fff !important; transition: all 0.2s ease !important; cursor: pointer;">
+                    <a href="{{ route('hrms.assets.index') }}" class="btn btn-undo btn-outline-secondary btn-sm d-flex align-items-center" style="height: 40px !important; border-radius: 10px !important; padding: 0 16px !important; font-size: 13px !important; font-weight: 700 !important; border: 1px solid #e2e8f0 !important; color: #475467 !important; background: #fff !important; transition: all 0.2s ease !important; text-decoration: none;">
                         <i class="fas fa-undo mr-2" style="font-size: 11px;"></i> Reset Filters
-                    </button>
+                    </a>
 
                     <!-- Assign Asset Button -->
-                    <button type="button" class="btn btn-primary btn-sm d-flex align-items-center" data-toggle="modal" data-target="#assignAssetModal" style="height: 40px !important; border-radius: 10px !important; padding: 0 16px !important; font-size: 13px !important; font-weight: 700 !important; background: var(--orb-primary) !important; border-color: var(--orb-primary) !important; color: #fff !important; transition: all 0.2s ease !important; cursor: pointer; box-shadow: 0 4px 12px rgba(75, 0, 232, 0.15) !important;">
+                    <button type="button" class="btn btn-sm d-flex align-items-center" data-toggle="modal" data-target="#assignAssetModal" style="height: 40px !important; border-radius: 12px !important; padding: 0 18px !important; font-size: 13px !important; font-weight: 800 !important; background: linear-gradient(135deg, var(--orb-primary, #4B00E8) 0%, var(--orb-secondary, #FF5252) 100%) !important; border: none !important; color: #fff !important; transition: all 0.2s ease !important; cursor: pointer; box-shadow: 0 8px 20px rgba(75, 0, 232, 0.22) !important;">
                         <i class="fas fa-plus-circle mr-2" style="font-size: 13px;"></i> Assign Asset
                     </button>
                 </div>
@@ -488,7 +653,8 @@
 
             <!-- Attached Filters inside table card -->
             <div class="asset-filters-attached asset-filter-wrap">
-                <form id="assetFilterForm" onsubmit="return false;">
+                <form id="assetFilterForm" method="GET" action="{{ route('hrms.assets.index') }}">
+                    <input type="hidden" name="per_page" value="{{ request('per_page', 25) }}">
                     <div class="asset-filter-grid">
                         
                         <div>
@@ -498,17 +664,19 @@
 
                         <div>
                             <label>Asset Type</label>
-                            <select name="asset_type" class="form-control">
+                            <select name="asset_type" class="form-control select2-searchable">
                                 <option value="">All Asset Types</option>
                                 <option value="Laptop" {{ request('asset_type') == 'Laptop' ? 'selected' : '' }}>Laptop</option>
                                 <option value="Mobile" {{ request('asset_type') == 'Mobile' ? 'selected' : '' }}>Mobile</option>
+                                <option value="SIM Card" {{ request('asset_type') == 'SIM Card' ? 'selected' : '' }}>SIM Card</option>
                                 <option value="ID Card" {{ request('asset_type') == 'ID Card' ? 'selected' : '' }}>ID Card</option>
+                                <option value="Other" {{ request('asset_type') == 'Other' ? 'selected' : '' }}>Other</option>
                             </select>
                         </div>
 
                         <div>
                             <label>Status</label>
-                            <select name="status" class="form-control">
+                            <select name="status" class="form-control select2-searchable">
                                 <option value="">All Statuses</option>
                                 <option value="Active" {{ request('status') == 'Active' ? 'selected' : '' }}>Active</option>
                                 <option value="Returned" {{ request('status') == 'Returned' ? 'selected' : '' }}>Returned</option>
@@ -516,22 +684,37 @@
                         </div>
 
                         <div class="d-flex align-items-end" style="gap: 8px;">
-                            <button type="button" id="btnAssetFilterSubmit" class="btn text-white font-weight-bold shadow-sm" style="height: 44px; border-radius: 9px; background: var(--orb-primary); border: none; padding: 0 16px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; flex: 1;">
+                            <button type="submit" id="btnAssetFilterSubmit" class="btn text-white font-weight-bold shadow-sm" style="height: 42px; border-radius: 10px; background: linear-gradient(135deg, var(--orb-primary, #4B00E8) 0%, var(--orb-secondary, #FF5252) 100%); border: none; padding: 0 22px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 800; white-space: nowrap;">
                                 <i class="fas fa-search"></i> Search
                             </button>
-                            <button type="button" class="btn btn-light btn-undo border" style="height: 44px; width: 44px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;" title="Reset Filters">
+                            <a href="{{ route('hrms.assets.index') }}" class="btn btn-light btn-undo border" style="height: 42px; width: 42px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; text-decoration: none;" title="Reset Filters">
                                 <i class="fas fa-undo"></i>
-                            </button>
+                            </a>
                         </div>
 
                     </div>
                 </form>
             </div>
 
-            <!-- Custom DataTables Toolbar Row -->
-            <div class="asset-dt-toolbar">
-                <div class="toolbar-left"></div>
-                <div class="toolbar-right"></div>
+            <!-- Theme Table Action Toolbar with Show Entries & Export Tools -->
+            <div class="orb-table-tools-bar eo-toolbar px-4 py-3 d-flex align-items-center justify-content-between flex-wrap" style="gap: 12px; border-bottom: 1px solid #F1F5F9; background: #fff;">
+                <div class="orb-table-length-box eo-toolbar-left">
+                    <div class="dataTables_length d-flex align-items-center">
+                        <label class="eo-entries-label mb-0 d-flex align-items-center font-weight-bold text-muted" style="font-size: 13px; gap: 8px;">
+                            <span>Show</span>
+                            <select id="recordsPerPageSelect" name="per_page" class="table-per-page-select orb-per-page-select" style="width: 75px;">
+                                @foreach([10, 25, 50, 100, 250] as $size)
+                                    <option value="{{ $size }}" {{ (int) request('per_page', 25) === $size ? 'selected' : '' }}>{{ $size }}</option>
+                                @endforeach
+                                <option value="all" {{ (request('per_page') === 'all' || request('per_page') == -1) ? 'selected' : '' }}>All</option>
+                            </select>
+                            <span>entries</span>
+                        </label>
+                    </div>
+                </div>
+                <div class="orb-table-export-buttons eo-toolbar-right">
+                    <x-ui.export-buttons table="assetAllocationsTable" />
+                </div>
             </div>
             
             <!-- Table Section -->
@@ -539,7 +722,8 @@
                     <table class="table mb-0" id="assetAllocationsTable">
                         <thead>
                             <tr>
-                                <th class="pl-4">Employee</th>
+                                <th class="text-center pl-4" style="width: 65px;">S.No</th>
+                                <th>Employee</th>
                                 <th>Asset Type</th>
                                 <th>Assigned Date</th>
                                 <th class="text-center">Status</th>
@@ -549,21 +733,33 @@
                         <tbody>
                             @forelse ($assetAllocations as $allocation)
                             <tr>
-                                <td class="pl-4">
-                                    <div class="d-flex align-items-center">
-                                        <div class="mr-3 p-2 rounded bg-light" style="width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center;">
-                                            <i class="fas fa-user-circle text-primary" style="font-size: 1.25rem;"></i>
+                                <td class="text-center pl-4 font-weight-bold text-muted">
+                                    {{ ($assetAllocations->firstItem() ?? 1) + $loop->index }}
+                                </td>
+                                <td>
+                                    <div style="line-height: 1.35;">
+                                        <div style="font-weight: 800; color: var(--orb-text); font-size: 13.5px; white-space: nowrap;">
+                                            {{ $allocation->employee->user->name ?? ($allocation->employee->employeeDetail->name ?? 'Unknown Employee') }}
                                         </div>
-                                        <div>
-                                            <span class="font-weight-bold text-dark mb-1 d-block" style="font-size: 14px;">
-                                                {{ $allocation->employee->user->name ?? ($allocation->employee->employeeDetail->name ?? 'Unknown Employee') }}
-                                            </span>
-                                        </div>
+                                        @if(!empty($allocation->employee->employee_code))
+                                            <div style="font-size: 11px; color: var(--orb-primary); font-weight: 700; margin-top: 2px;">
+                                                {{ $allocation->employee->employee_code }}
+                                            </div>
+                                        @endif
                                     </div>
                                 </td>
                                 <td>
+                                    @php
+                                        $assetIcon = match($allocation->asset_type) {
+                                            'Laptop' => 'fa-laptop',
+                                            'Mobile' => 'fa-mobile-alt',
+                                            'SIM Card' => 'fa-sim-card',
+                                            'ID Card' => 'fa-id-badge',
+                                            default => 'fa-box',
+                                        };
+                                    @endphp
                                     <span class="font-weight-bold text-dark">
-                                        <i class="fas {{ $allocation->asset_type == 'Laptop' ? 'fa-laptop' : ($allocation->asset_type == 'Mobile' ? 'fa-mobile-alt' : 'fa-id-badge') }} mr-2 text-muted"></i>
+                                        <i class="fas {{ $assetIcon }} mr-2 text-muted"></i>
                                         {{ $allocation->asset_type }}
                                     </span>
                                 </td>
@@ -585,11 +781,11 @@
                                     @endif
                                 </td>
                                 <td class="text-right pr-4">
-                                    <div class="btn-group">
-                                        <button type="button" class="btn btn-sm btn-light text-primary hover-shadow" data-toggle="modal" data-target="#editAssetModal{{ $allocation->id }}" title="Edit Allocation" style="border-radius: 50% !important; width: 32px; height: 32px; padding: 0 !important; display: inline-flex; align-items: center; justify-content: center; background: #f8f9fc;">
+                                    <div class="d-inline-flex align-items-center" style="gap: 8px;">
+                                        <button type="button" class="asset-action-btn asset-action-edit" data-toggle="modal" data-target="#editAssetModal{{ $allocation->id }}" title="Edit Allocation">
                                             <i class="fas fa-edit"></i>
                                         </button>
-                                        <button type="button" class="btn btn-sm btn-light text-danger hover-shadow ml-1" title="Delete Allocation" onclick="openDeleteModal({{ $allocation->id }})" style="border-radius: 50% !important; width: 32px; height: 32px; padding: 0 !important; display: inline-flex; align-items: center; justify-content: center; background: #f8f9fc;">
+                                        <button type="button" class="asset-action-btn asset-action-delete" title="Delete Allocation" onclick="openDeleteModal({{ $allocation->id }})">
                                             <i class="fas fa-trash"></i>
                                         </button>
                                     </div>
@@ -607,11 +803,12 @@
                     </table>
                 </div>
 
-                <!-- Footer for Pagination & Info -->
-                <div class="asset-dt-footer">
-                    <div class="footer-left"></div>
-                    <div class="footer-right"></div>
+                <!-- Server-Side Orbo Theme Pagination -->
+                @if($assetAllocations instanceof \Illuminate\Pagination\AbstractPaginator)
+                <div class="border-top bg-white" style="border-bottom-left-radius: 24px; border-bottom-right-radius: 24px;">
+                    {{ $assetAllocations->appends(request()->query())->links('vendor.pagination.orbo') }}
                 </div>
+                @endif
 
             </div>
     </div>
@@ -621,7 +818,7 @@
      ASSIGN ASSET MODAL (CREATE)
      ================================================== -->
 <div class="modal fade" id="assignAssetModal" tabindex="-1" role="dialog" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg" role="document">
         <div class="modal-content">
             <div class="modal-header">
                 <div>
@@ -632,41 +829,48 @@
                     <span aria-hidden="true">&times;</span>
                 </button>
             </div>
-            <form action="{{ route('hrms.assets.store') }}" method="POST">
+            <form action="{{ route('hrms.assets.store') }}" method="POST" style="display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto;">
                 @csrf
                 <div class="modal-body">
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <div class="form-group">
-                                <label>Select Employee <span class="text-danger">*</span></label>
-                                <select name="employee_id" class="form-control" required>
-                                    <option value="" disabled selected>-- Select an Employee --</option>
-                                    @foreach($employees as $emp)
-                                        <option value="{{ $emp->id }}">
-                                            {{ $emp->user->name ?? ($emp->employeeDetail->name ?? 'Employee #'.$emp->id) }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
+                    <div class="asset-modal-section">
+                        <div class="asset-modal-section-title">
+                            <i class="fas fa-user-tag"></i> Assignment Details
                         </div>
-                        <div class="col-md-6 mb-3">
-                            <div class="form-group">
-                                <label>Asset Type <span class="text-danger">*</span></label>
-                                <select name="asset_type" class="form-control asset-type-select" required>
-                                    <option value="" disabled selected>-- Select Asset Type --</option>
-                                    <option value="Laptop">Laptop</option>
-                                    <option value="Mobile">Mobile</option>
-                                    <option value="SIM Card">SIM Card</option>
-                                    <option value="ID Card">ID Card</option>
-                                    <option value="Other">Other</option>
-                                </select>
+                        <div class="row">
+                            <div class="col-md-6 mb-3 mb-md-0">
+                                <div class="form-group mb-0">
+                                    <label>Select Employee <span class="text-danger">*</span></label>
+                                    <select name="employee_id" class="form-control select2-searchable" required>
+                                        <option value="" disabled selected>-- Select an Employee --</option>
+                                        @foreach($employees as $emp)
+                                            <option value="{{ $emp->id }}">
+                                                {{ $emp->user->name ?? ($emp->employeeDetail->name ?? 'Employee #'.$emp->id) }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group mb-0">
+                                    <label>Asset Type <span class="text-danger">*</span></label>
+                                    <select name="asset_type" class="form-control asset-type-select select2-searchable" required>
+                                        <option value="" disabled selected>-- Select Asset Type --</option>
+                                        <option value="Laptop">Laptop</option>
+                                        <option value="Mobile">Mobile</option>
+                                        <option value="SIM Card">SIM Card</option>
+                                        <option value="ID Card">ID Card</option>
+                                        <option value="Other">Other</option>
+                                    </select>
+                                </div>
                             </div>
                         </div>
                     </div>
 
                     <!-- Dynamic fields wrapper -->
-                    <div class="dynamic-section mb-4 p-4 bg-light rounded" style="display:none; border: 1px solid #e3e6f0;">
-                        <h6 class="font-weight-bold text-primary mb-3"><i class="fas fa-cogs mr-1"></i> Asset Setup Details</h6>
+                    <div class="dynamic-section asset-modal-section" style="display:none;">
+                        <div class="asset-modal-section-title">
+                            <i class="fas fa-cogs"></i> Asset Setup Details
+                        </div>
                         <div class="row">
                             <div class="col-md-4 mb-3 asset-brand-field">
                                 <label>Brand / Model <span class="text-danger">*</span></label>
@@ -678,7 +882,7 @@
                             </div>
                             <div class="col-md-4 mb-3 asset-condition-field">
                                 <label>Condition <span class="text-danger">*</span></label>
-                                <select name="condition" class="form-control">
+                                <select name="condition" class="form-control select2-searchable">
                                     <option value="New">New</option>
                                     <option value="Used">Used</option>
                                     <option value="Refurbished">Refurbished</option>
@@ -697,63 +901,80 @@
                             </div>
 
                             <!-- ID Card Options -->
-                            <div class="col-md-12 mb-3 id-card-field" style="display:none;">
+                            <div class="col-md-12 mb-2 id-card-field" style="display:none;">
                                 <label>ID Card Options <span class="text-danger">*</span></label>
-                                <div class="d-flex gap-3 flex-wrap bg-white p-3 border rounded">
-                                    <div class="form-check mr-4">
-                                        <input class="form-check-input" type="checkbox" name="id_card_options[]" value="RFID Access" id="rfid_access_new">
-                                        <label class="form-check-label font-weight-bold ml-1" for="rfid_access_new">RFID Access Room</label>
+                                <div class="asset-toggle-grid">
+                                    <div class="asset-toggle-card">
+                                        <div class="custom-control custom-checkbox">
+                                            <input class="custom-control-input" type="checkbox" name="id_card_options[]" value="RFID Access" id="rfid_access_new">
+                                            <label class="custom-control-label" for="rfid_access_new">RFID Access Room</label>
+                                        </div>
                                     </div>
-                                    <div class="form-check mr-4">
-                                        <input class="form-check-input" type="checkbox" name="id_card_options[]" value="Biometric" id="biometric_new">
-                                        <label class="form-check-label font-weight-bold ml-1" for="biometric_new">Biometric Sync</label>
+                                    <div class="asset-toggle-card">
+                                        <div class="custom-control custom-checkbox">
+                                            <input class="custom-control-input" type="checkbox" name="id_card_options[]" value="Biometric" id="biometric_new">
+                                            <label class="custom-control-label" for="biometric_new">Biometric Sync</label>
+                                        </div>
                                     </div>
-                                    <div class="form-check">
-                                        <input class="form-check-input" type="checkbox" name="id_card_options[]" value="Visual ID Only" id="visual_id_new">
-                                        <label class="form-check-label font-weight-bold ml-1" for="visual_id_new">Visual Print Only</label>
+                                    <div class="asset-toggle-card">
+                                        <div class="custom-control custom-checkbox">
+                                            <input class="custom-control-input" type="checkbox" name="id_card_options[]" value="Visual ID Only" id="visual_id_new">
+                                            <label class="custom-control-label" for="visual_id_new">Visual Print Only</label>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
 
                             <!-- Accessories -->
-                            <div class="col-md-12 mb-3 accessories-field">
+                            <div class="col-md-12 accessories-field">
                                 <label>Accessories Included</label>
-                                <div class="d-flex align-items-center mt-2">
-                                    <div class="custom-control custom-switch mr-4">
-                                        <input type="checkbox" class="custom-control-input" id="has_charger_new" name="has_charger" value="1">
-                                        <label class="custom-control-label font-weight-bold" for="has_charger_new">Charger</label>
+                                <div class="asset-toggle-grid">
+                                    <div class="asset-toggle-card">
+                                        <div class="custom-control custom-switch">
+                                            <input type="checkbox" class="custom-control-input" id="has_charger_new" name="has_charger" value="1">
+                                            <label class="custom-control-label" for="has_charger_new">Charger</label>
+                                        </div>
                                     </div>
-                                    <div class="custom-control custom-switch">
-                                        <input type="checkbox" class="custom-control-input" id="has_bag_new" name="has_bag" value="1">
-                                        <label class="custom-control-label font-weight-bold" for="has_bag_new">Laptop Bag</label>
+                                    <div class="asset-toggle-card">
+                                        <div class="custom-control custom-switch">
+                                            <input type="checkbox" class="custom-control-input" id="has_bag_new" name="has_bag" value="1">
+                                            <label class="custom-control-label" for="has_bag_new">Laptop Bag</label>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
                         </div>
                     </div>
 
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <div class="form-group">
-                                <label>Issue Date <span class="text-danger">*</span></label>
-                                <input type="date" name="issue_date" class="form-control" value="{{ date('Y-m-d') }}" required>
-                            </div>
+                    <div class="asset-modal-section mb-0">
+                        <div class="asset-modal-section-title">
+                            <i class="fas fa-calendar-check"></i> Issue &amp; Status
                         </div>
-                        <div class="col-md-6 mb-3">
-                            <div class="form-group">
-                                <label>Asset Status <span class="text-danger">*</span></label>
-                                <select name="status" class="form-control" required>
-                                    <option value="Active" selected>Assigned (Active)</option>
-                                    <option value="Returned">Returned</option>
-                                </select>
+                        <div class="row">
+                            <div class="col-md-6 mb-3 mb-md-0">
+                                <div class="form-group mb-0">
+                                    <label>Issue Date <span class="text-danger">*</span></label>
+                                    <x-form.date-picker name="issue_date" id="create_issue_date" :value="date('Y-m-d')" required />
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group mb-0">
+                                    <label>Asset Status <span class="text-danger">*</span></label>
+                                    <select name="status" class="form-control select2-searchable" required>
+                                        <option value="Active" selected>Assigned (Active)</option>
+                                        <option value="Returned">Returned</option>
+                                    </select>
+                                </div>
                             </div>
                         </div>
                     </div>
 
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary">Save Record</button>
+                    <button type="button" class="btn btn-light border" style="border-radius: 10px; font-weight: 700; height: 38px; padding: 0 18px;" data-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn" style="height: 38px; border-radius: 10px; padding: 0 20px; background: linear-gradient(135deg, var(--orb-primary, #4B00E8) 0%, var(--orb-secondary, #FF5252) 100%) !important; border: none !important; color: #fff !important; font-weight: 700 !important;">
+                        <i class="fas fa-save mr-1"></i> Save Record
+                    </button>
                 </div>
             </form>
         </div>
@@ -765,7 +986,7 @@
      ================================================== -->
 @foreach ($assetAllocations as $allocation)
 <div class="modal fade" id="editAssetModal{{ $allocation->id }}" tabindex="-1" role="dialog" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg" role="document">
         <div class="modal-content">
             <div class="modal-header">
                 <div>
@@ -776,42 +997,49 @@
                     <span aria-hidden="true">&times;</span>
                 </button>
             </div>
-            <form action="{{ route('hrms.assets.update', $allocation->id) }}" method="POST">
+            <form action="{{ route('hrms.assets.update', $allocation->id) }}" method="POST" style="display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto;">
                 @csrf
                 @method('PUT')
                 <div class="modal-body">
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <div class="form-group">
-                                <label>Select Employee <span class="text-danger">*</span></label>
-                                <select name="employee_id" class="form-control" required>
-                                    <option value="" disabled>-- Select an Employee --</option>
-                                    @foreach($employees as $emp)
-                                        <option value="{{ $emp->id }}" {{ $allocation->employee_id == $emp->id ? 'selected' : '' }}>
-                                            {{ $emp->user->name ?? ($emp->employeeDetail->name ?? 'Employee #'.$emp->id) }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
+                    <div class="asset-modal-section">
+                        <div class="asset-modal-section-title">
+                            <i class="fas fa-user-tag"></i> Assignment Details
                         </div>
-                        <div class="col-md-6 mb-3">
-                            <div class="form-group">
-                                <label>Asset Type <span class="text-danger">*</span></label>
-                                <select name="asset_type" class="form-control asset-type-select" required>
-                                    <option value="" disabled>-- Select Asset Type --</option>
-                                    <option value="Laptop" {{ $allocation->asset_type == 'Laptop' ? 'selected' : '' }}>Laptop</option>
-                                    <option value="Mobile" {{ $allocation->asset_type == 'Mobile' ? 'selected' : '' }}>Mobile</option>
-                                    <option value="SIM Card" {{ $allocation->asset_type == 'SIM Card' ? 'selected' : '' }}>SIM Card</option>
-                                    <option value="ID Card" {{ $allocation->asset_type == 'ID Card' ? 'selected' : '' }}>ID Card</option>
-                                    <option value="Other" {{ $allocation->asset_type == 'Other' ? 'selected' : '' }}>Other</option>
-                                </select>
+                        <div class="row">
+                            <div class="col-md-6 mb-3 mb-md-0">
+                                <div class="form-group mb-0">
+                                    <label>Select Employee <span class="text-danger">*</span></label>
+                                    <select name="employee_id" class="form-control select2-searchable" required>
+                                        <option value="" disabled>-- Select an Employee --</option>
+                                        @foreach($employees as $emp)
+                                            <option value="{{ $emp->id }}" {{ $allocation->employee_id == $emp->id ? 'selected' : '' }}>
+                                                {{ $emp->user->name ?? ($emp->employeeDetail->name ?? 'Employee #'.$emp->id) }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group mb-0">
+                                    <label>Asset Type <span class="text-danger">*</span></label>
+                                    <select name="asset_type" class="form-control asset-type-select select2-searchable" required>
+                                        <option value="" disabled>-- Select Asset Type --</option>
+                                        <option value="Laptop" {{ $allocation->asset_type == 'Laptop' ? 'selected' : '' }}>Laptop</option>
+                                        <option value="Mobile" {{ $allocation->asset_type == 'Mobile' ? 'selected' : '' }}>Mobile</option>
+                                        <option value="SIM Card" {{ $allocation->asset_type == 'SIM Card' ? 'selected' : '' }}>SIM Card</option>
+                                        <option value="ID Card" {{ $allocation->asset_type == 'ID Card' ? 'selected' : '' }}>ID Card</option>
+                                        <option value="Other" {{ $allocation->asset_type == 'Other' ? 'selected' : '' }}>Other</option>
+                                    </select>
+                                </div>
                             </div>
                         </div>
                     </div>
 
                     <!-- Dynamic fields wrapper -->
-                    <div class="dynamic-section mb-4 p-4 bg-light rounded" style="display:none; border: 1px solid #e3e6f0;">
-                        <h6 class="font-weight-bold text-primary mb-3"><i class="fas fa-cogs mr-1"></i> Asset Setup Details</h6>
+                    <div class="dynamic-section asset-modal-section" style="display:none;">
+                        <div class="asset-modal-section-title">
+                            <i class="fas fa-cogs"></i> Asset Setup Details
+                        </div>
                         <div class="row">
                             <div class="col-md-4 mb-3 asset-brand-field">
                                 <label>Brand / Model <span class="text-danger">*</span></label>
@@ -823,7 +1051,7 @@
                             </div>
                             <div class="col-md-4 mb-3 asset-condition-field">
                                 <label>Condition <span class="text-danger">*</span></label>
-                                <select name="condition" class="form-control">
+                                <select name="condition" class="form-control select2-searchable">
                                     <option value="New" {{ $allocation->condition == 'New' ? 'selected' : '' }}>New</option>
                                     <option value="Used" {{ $allocation->condition == 'Used' ? 'selected' : '' }}>Used</option>
                                     <option value="Refurbished" {{ $allocation->condition == 'Refurbished' ? 'selected' : '' }}>Refurbished</option>
@@ -846,63 +1074,80 @@
                                 if(!is_array($idOptions)) $idOptions = [];
                             @endphp
                             <!-- ID Card Options -->
-                            <div class="col-md-12 mb-3 id-card-field" style="display:none;">
+                            <div class="col-md-12 mb-2 id-card-field" style="display:none;">
                                 <label>ID Card Options <span class="text-danger">*</span></label>
-                                <div class="d-flex gap-3 flex-wrap bg-white p-3 border rounded">
-                                    <div class="form-check mr-4">
-                                        <input class="form-check-input" type="checkbox" name="id_card_options[]" value="RFID Access" id="rfid_access_{{ $allocation->id }}" {{ in_array('RFID Access', $idOptions) ? 'checked' : '' }}>
-                                        <label class="form-check-label font-weight-bold ml-1" for="rfid_access_{{ $allocation->id }}">RFID Access Room</label>
+                                <div class="asset-toggle-grid">
+                                    <div class="asset-toggle-card">
+                                        <div class="custom-control custom-checkbox">
+                                            <input class="custom-control-input" type="checkbox" name="id_card_options[]" value="RFID Access" id="rfid_access_{{ $allocation->id }}" {{ in_array('RFID Access', $idOptions) ? 'checked' : '' }}>
+                                            <label class="custom-control-label" for="rfid_access_{{ $allocation->id }}">RFID Access Room</label>
+                                        </div>
                                     </div>
-                                    <div class="form-check mr-4">
-                                        <input class="form-check-input" type="checkbox" name="id_card_options[]" value="Biometric" id="biometric_{{ $allocation->id }}" {{ in_array('Biometric', $idOptions) ? 'checked' : '' }}>
-                                        <label class="form-check-label font-weight-bold ml-1" for="biometric_{{ $allocation->id }}">Biometric Sync</label>
+                                    <div class="asset-toggle-card">
+                                        <div class="custom-control custom-checkbox">
+                                            <input class="custom-control-input" type="checkbox" name="id_card_options[]" value="Biometric" id="biometric_{{ $allocation->id }}" {{ in_array('Biometric', $idOptions) ? 'checked' : '' }}>
+                                            <label class="custom-control-label" for="biometric_{{ $allocation->id }}">Biometric Sync</label>
+                                        </div>
                                     </div>
-                                    <div class="form-check">
-                                        <input class="form-check-input" type="checkbox" name="id_card_options[]" value="Visual ID Only" id="visual_id_{{ $allocation->id }}" {{ in_array('Visual ID Only', $idOptions) ? 'checked' : '' }}>
-                                        <label class="form-check-label font-weight-bold ml-1" for="visual_id_{{ $allocation->id }}">Visual Print Only</label>
+                                    <div class="asset-toggle-card">
+                                        <div class="custom-control custom-checkbox">
+                                            <input class="custom-control-input" type="checkbox" name="id_card_options[]" value="Visual ID Only" id="visual_id_{{ $allocation->id }}" {{ in_array('Visual ID Only', $idOptions) ? 'checked' : '' }}>
+                                            <label class="custom-control-label" for="visual_id_{{ $allocation->id }}">Visual Print Only</label>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
 
                             <!-- Accessories -->
-                            <div class="col-md-12 mb-3 accessories-field">
+                            <div class="col-md-12 accessories-field">
                                 <label>Accessories Included</label>
-                                <div class="d-flex align-items-center mt-2">
-                                    <div class="custom-control custom-switch mr-4">
-                                        <input type="checkbox" class="custom-control-input" id="has_charger_{{ $allocation->id }}" name="has_charger" value="1" {{ $allocation->has_charger ? 'checked' : '' }}>
-                                        <label class="custom-control-label font-weight-bold" for="has_charger_{{ $allocation->id }}">Charger</label>
+                                <div class="asset-toggle-grid">
+                                    <div class="asset-toggle-card">
+                                        <div class="custom-control custom-switch">
+                                            <input type="checkbox" class="custom-control-input" id="has_charger_{{ $allocation->id }}" name="has_charger" value="1" {{ $allocation->has_charger ? 'checked' : '' }}>
+                                            <label class="custom-control-label" for="has_charger_{{ $allocation->id }}">Charger</label>
+                                        </div>
                                     </div>
-                                    <div class="custom-control custom-switch">
-                                        <input type="checkbox" class="custom-control-input" id="has_bag_{{ $allocation->id }}" name="has_bag" value="1" {{ $allocation->has_bag ? 'checked' : '' }}>
-                                        <label class="custom-control-label font-weight-bold" for="has_bag_{{ $allocation->id }}">Laptop Bag</label>
+                                    <div class="asset-toggle-card">
+                                        <div class="custom-control custom-switch">
+                                            <input type="checkbox" class="custom-control-input" id="has_bag_{{ $allocation->id }}" name="has_bag" value="1" {{ $allocation->has_bag ? 'checked' : '' }}>
+                                            <label class="custom-control-label" for="has_bag_{{ $allocation->id }}">Laptop Bag</label>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
                         </div>
                     </div>
 
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <div class="form-group">
-                                <label>Issue Date <span class="text-danger">*</span></label>
-                                <input type="date" name="issue_date" class="form-control" value="{{ \Carbon\Carbon::parse($allocation->issue_date ?? $allocation->assigned_date ?? now())->format('Y-m-d') }}" required>
-                            </div>
+                    <div class="asset-modal-section mb-0">
+                        <div class="asset-modal-section-title">
+                            <i class="fas fa-calendar-check"></i> Issue &amp; Status
                         </div>
-                        <div class="col-md-6 mb-3">
-                            <div class="form-group">
-                                <label>Asset Status <span class="text-danger">*</span></label>
-                                <select name="status" class="form-control" required>
-                                    <option value="Active" {{ $allocation->status == 'Active' ? 'selected' : '' }}>Assigned (Active)</option>
-                                    <option value="Returned" {{ $allocation->status == 'Returned' ? 'selected' : '' }}>Returned</option>
-                                </select>
+                        <div class="row">
+                            <div class="col-md-6 mb-3 mb-md-0">
+                                <div class="form-group mb-0">
+                                    <label>Issue Date <span class="text-danger">*</span></label>
+                                    <x-form.date-picker name="issue_date" :id="'edit_issue_date_' . $allocation->id" :value="\Carbon\Carbon::parse($allocation->issue_date ?? $allocation->assigned_date ?? now())->format('Y-m-d')" required />
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group mb-0">
+                                    <label>Asset Status <span class="text-danger">*</span></label>
+                                    <select name="status" class="form-control select2-searchable" required>
+                                        <option value="Active" {{ $allocation->status == 'Active' ? 'selected' : '' }}>Assigned (Active)</option>
+                                        <option value="Returned" {{ $allocation->status == 'Returned' ? 'selected' : '' }}>Returned</option>
+                                    </select>
+                                </div>
                             </div>
                         </div>
                     </div>
 
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary">Update Record</button>
+                    <button type="button" class="btn btn-light border" style="border-radius: 10px; font-weight: 700; height: 38px; padding: 0 18px;" data-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn" style="height: 38px; border-radius: 10px; padding: 0 20px; background: linear-gradient(135deg, var(--orb-primary, #4B00E8) 0%, var(--orb-secondary, #FF5252) 100%) !important; border: none !important; color: #fff !important; font-weight: 700 !important;">
+                        <i class="fas fa-save mr-1"></i> Update Record
+                    </button>
                 </div>
             </form>
         </div>
@@ -942,6 +1187,7 @@
 @endsection
 
 @section('_script')
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
 <script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap4.min.js"></script>
 <script src="https://cdn.datatables.net/buttons/2.4.2/js/dataTables.buttons.min.js"></script>
@@ -969,37 +1215,75 @@
     });
 
     $(document).ready(function() {
-        // Safe DataTable Initialization
+        function initAssetSelect2(context) {
+            if (typeof $.fn.select2 === 'undefined') return;
+            const $targets = context ? $(context).find('select.select2-searchable') : $('select.select2-searchable');
+            $targets.each(function() {
+                const $el = $(this);
+                if ($el.hasClass('select2-hidden-accessible')) {
+                    $el.select2('destroy');
+                }
+                const $modal = $el.closest('.modal');
+                $el.select2({
+                    placeholder: $el.find('option:first').text() || 'Select...',
+                    allowClear: !$el.prop('required'),
+                    width: '100%',
+                    dropdownParent: $modal.length ? $modal : undefined
+                });
+            });
+        }
+
+        initAssetSelect2();
+        $(document).on('shown.bs.modal', '.modal', function() {
+            initAssetSelect2(this);
+        });
+
+        if (typeof $.fn.select2 !== 'undefined') {
+            $('#recordsPerPageSelect').select2({
+                minimumResultsForSearch: Infinity,
+                width: '75px',
+                dropdownCssClass: 'select2-dropdown-per-page',
+                containerCssClass: 'select2-container--per-page'
+            });
+        }
+
+        $('#recordsPerPageSelect').on('change', function() {
+            let val = $(this).val();
+            let url = new URL(window.location.href);
+            if (val === '-1') val = 'all';
+            url.searchParams.set('per_page', val);
+            url.searchParams.delete('page');
+            window.location.href = url.toString();
+        });
+
+        // Safe DataTable Initialization (Export & Sorting only, pagination handled server-side)
         if ($.fn.DataTable.isDataTable('#assetAllocationsTable')) {
             $('#assetAllocationsTable').DataTable().destroy();
         }
 
         var table = $('#assetAllocationsTable').DataTable({
-            pageLength: 25,
+            paging: false,
+            info: false,
+            searching: false,
             ordering: true,
             responsive: false,
             autoWidth: false,
             scrollX: false,
-            dom: "<'row align-items-center mb-3'<'col-md-6'l><'col-md-6 text-md-right'B>>" +
-                "<'row'<'col-md-12 orb-table-scroll't>>" +
-                "<'row align-items-center mt-3 px-4 pb-4'<'col-md-5'i><'col-md-7'p>>",
+            dom: "<'d-none'B>t",
             buttons: [
                 {
                     extend: 'csvHtml5',
-                    text: '<i class="fas fa-file-csv text-info"></i> CSV',
-                    className: 'orb-export-btn',
+                    text: 'CSV',
                     exportOptions: { columns: ':not(.no-export)' }
                 },
                 {
                     extend: 'excelHtml5',
-                    text: '<i class="fas fa-file-excel text-success"></i> Excel',
-                    className: 'orb-export-btn',
+                    text: 'Excel',
                     exportOptions: { columns: ':not(.no-export)' }
                 },
                 {
                     extend: 'pdfHtml5',
-                    text: '<i class="fas fa-file-pdf text-danger"></i> PDF',
-                    className: 'orb-export-btn',
+                    text: 'PDF',
                     orientation: 'landscape',
                     pageSize: 'A4',
                     title: 'Asset Allocation Records',
@@ -1007,56 +1291,27 @@
                 },
                 {
                     extend: 'print',
-                    text: '<i class="fas fa-print text-primary"></i> Print',
-                    className: 'orb-export-btn',
+                    text: 'Print',
                     title: 'Asset Allocation Records',
                     exportOptions: { columns: ':not(.no-export)' }
                 }
             ],
             language: {
                 emptyTable: 'No records found.',
-                zeroRecords: 'No matching records found.',
-                paginate: {
-                    previous: '<i class="fas fa-angle-left"></i>',
-                    next: '<i class="fas fa-angle-right"></i>'
+                zeroRecords: 'No matching records found.'
+            }
+        });
+
+        // Trigger DataTable export from theme export-buttons component
+        $(document).on('click', '.orb-table-export-buttons [data-export]', function(e) {
+            e.preventDefault();
+            var type = $(this).attr('data-export');
+            if (table && typeof table.button === 'function') {
+                var btn = table.button('.buttons-' + type);
+                if (btn && btn.length) {
+                    btn.trigger();
                 }
             }
-        });
-
-        // Relocate the generated controls to the custom asset-dt-toolbar and asset-dt-footer containers!
-        $('.asset-dt-toolbar .toolbar-left').append($('.dataTables_length'));
-        $('.asset-dt-toolbar .toolbar-right').append($('.dt-buttons'));
-        $('.asset-dt-footer .footer-left').append($('.dataTables_info'));
-        $('.asset-dt-footer .footer-right').append($('.dataTables_paginate'));
-
-        // Manual filter application via Search Button or Enter
-        function applyAssetFilters() {
-            var empName = $('input[name="employee_name"]').val();
-            var assetType = $('select[name="asset_type"]').val();
-            var status = $('select[name="status"]').val();
-
-            table.column(0).search(empName || '');
-            table.column(1).search(assetType ? '^' + assetType + '$' : '', true, false);
-            table.column(3).search(status ? '^' + status + '$' : '', true, false);
-            table.draw();
-        }
-
-        $('#btnAssetFilterSubmit').on('click', applyAssetFilters);
-
-        $('input[name="employee_name"]').on('keydown', function(e) {
-            if (e.key === 'Enter') {
-                e.preventDefault();
-                applyAssetFilters();
-            }
-        });
-
-        // Reset Filters Action
-        $('.btn-undo').on('click', function(e) {
-            e.preventDefault();
-            $('input[name="employee_name"]').val('');
-            $('select[name="asset_type"]').val('');
-            $('select[name="status"]').val('');
-            table.search('').columns().search('').draw();
         });
 
         // Dynamic Field Toggling across modals

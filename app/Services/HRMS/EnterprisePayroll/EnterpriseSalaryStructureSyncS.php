@@ -73,7 +73,7 @@ class EnterpriseSalaryStructureSyncS
                             'hra_annual' => round($breakdown['hra'] * 12, 2),
                             'special_allowance_monthly' => $breakdown['special_allowance'],
                             'special_allowance_annual' => round($breakdown['special_allowance'] * 12, 2),
-                            'component_rules_snapshot' => $breakdown['component_rules_snapshot'],
+                            'component_rules_snapshot' => $breakdown['component_rules_snapshot'] ?? null,
                             'professional_tax_monthly' => $breakdown['professional_tax'],
                             'stage' => $stage,
                             'source' => $source,
@@ -128,7 +128,7 @@ class EnterpriseSalaryStructureSyncS
 
                 'special_allowance_monthly' => $breakdown['special_allowance'],
                 'special_allowance_annual' => round($breakdown['special_allowance'] * 12, 2),
-                'component_rules_snapshot' => $breakdown['component_rules_snapshot'],
+                'component_rules_snapshot' => $breakdown['component_rules_snapshot'] ?? null,
 
                 'professional_tax_monthly' => $breakdown['professional_tax'],
 
@@ -188,6 +188,7 @@ class EnterpriseSalaryStructureSyncS
                 'basic' => 0,
                 'hra' => 0,
                 'special_allowance' => 0,
+                'component_rules_snapshot' => null,
                 'professional_tax' => 0,
                 'tds' => 0,
             ];

@@ -21,19 +21,25 @@ class WeekoffHolidayService
                 'is_working_day' => true,
                 'is_weekoff' => false,
                 'is_holiday' => false,
+                'is_half_day_holiday' => false,
+                'holiday_day_mode' => null,
                 'holiday' => $holiday,
             ];
         }
 
         $weekoff = $this->weekoffRuleFor($date);
-        $isHoliday = (bool) $holiday;
         $isWeekoff = $weekoff ? (bool) $weekoff->is_off : false;
+        $dayMode = $holiday ? (string) ($holiday->day_mode ?? 'full_day') : null;
+        $isHalfDayHoliday = $holiday && in_array($dayMode, ['first_half_off', 'second_half_off'], true);
+        $isHoliday = (bool) $holiday && ! $isHalfDayHoliday;
 
         return [
             'date' => $date->toDateString(),
             'is_working_day' => ! $isHoliday && ! $isWeekoff,
             'is_weekoff' => $isWeekoff,
             'is_holiday' => $isHoliday,
+            'is_half_day_holiday' => $isHalfDayHoliday,
+            'holiday_day_mode' => $isHalfDayHoliday ? $dayMode : null,
             'holiday' => $holiday,
             'weekoff_rule' => $weekoff,
         ];

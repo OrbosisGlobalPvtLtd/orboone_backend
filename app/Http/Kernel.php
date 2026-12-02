@@ -5,12 +5,13 @@ namespace App\Http;
 use App\Http\Middleware\CheckAccess;
 use Illuminate\Foundation\Http\Kernel as HttpKernel;
 use App\Http\Middleware\TrustHosts;
-use App\Http\Middleware\TrustProxies;
+use App\Http\Middleware\TrustProxies;       
 use Illuminate\Http\Middleware\HandleCors;
 use App\Http\Middleware\PreventRequestsDuringMaintenance;
 use Illuminate\Foundation\Http\Middleware\ValidatePostSize;
 use App\Http\Middleware\TrimStrings;
 use Illuminate\Foundation\Http\Middleware\ConvertEmptyStringsToNull;
+use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\EncryptCookies;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Session\Middleware\StartSession;
@@ -20,6 +21,8 @@ use App\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use App\Http\Middleware\ForcePasswordChange;
 use App\Http\Middleware\CheckEmployeeProfileCompletion;
+use App\Http\Middleware\RequireEmployeeTermsAcceptance;
+use App\Http\Middleware\RequireEmployeeTermsAcceptanceApi;
 use App\Http\Middleware\Authenticate;
 use Illuminate\Auth\Middleware\AuthenticateWithBasicAuth;
 use Illuminate\Http\Middleware\SetCacheHeaders;
@@ -52,6 +55,7 @@ class Kernel extends HttpKernel
         ValidatePostSize::class,
         TrimStrings::class,
         ConvertEmptyStringsToNull::class,
+        SecurityHeaders::class,
     ];
 
     /**
@@ -68,6 +72,7 @@ class Kernel extends HttpKernel
             ShareErrorsFromSession::class,
             VerifyCsrfToken::class,
             SubstituteBindings::class,
+            RequireEmployeeTermsAcceptance::class,
             ForcePasswordChange::class,
             CheckEmployeeProfileCompletion::class,
         ],
@@ -75,6 +80,7 @@ class Kernel extends HttpKernel
         'api' => [
             'throttle:api',
             SubstituteBindings::class,
+            RequireEmployeeTermsAcceptanceApi::class,
         ],
     ];
 
@@ -103,6 +109,8 @@ class Kernel extends HttpKernel
         'module' => CheckModuleAccess::class,
         'check.profile.complete' => CheckProfileComplete::class,
         'employee.user' => EnsureUserIsEmployee::class,
+        'employee.terms' => RequireEmployeeTermsAcceptance::class,
+        'employee.terms.api' => RequireEmployeeTermsAcceptanceApi::class,
         'force.password.change' => ForcePasswordChange::class,
     ];
 }

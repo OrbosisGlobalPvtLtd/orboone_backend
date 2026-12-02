@@ -47,11 +47,28 @@ class ReimbursementC extends Controller
             $query->whereDate('enterprise_reimbursements.claim_date', '<=', $request->input('to_date'));
         }
 
+        $employees = $this->employeeOptions();
+        $filterEmployees = $this->userHasPermission('enterprise_reimbursement.manage')
+            ? $this->mergeExitedEmployeesForTable(
+                $employees,
+                'enterprise_reimbursements',
+                function ($q) use ($request) {
+                    if ($request->filled('from_date')) {
+                        $q->whereDate('rec.claim_date', '>=', $request->input('from_date'));
+                    }
+                    if ($request->filled('to_date')) {
+                        $q->whereDate('rec.claim_date', '<=', $request->input('to_date'));
+                    }
+                }
+            )
+            : $employees;
+
         return view('hrms.enterprise-payroll.reimbursements.index', [
             'accesses' => $this->accesses(),
             'active' => 'enterprise_payroll',
             'rows' => $query->orderByDesc('enterprise_reimbursements.created_at')->get(),
-            'employees' => $this->employeeOptions(),
+            'employees' => $employees,
+            'filterEmployees' => $filterEmployees,
             'canManage' => $this->userHasPermission('enterprise_reimbursement.manage'),
             'self' => false,
         ]);

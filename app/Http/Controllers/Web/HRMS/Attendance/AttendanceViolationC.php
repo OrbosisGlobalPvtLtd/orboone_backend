@@ -274,13 +274,34 @@ class AttendanceViolationC extends Controller
             'resolved' => 'Resolved',
         ];
 
-        // Year and Month options
-        $years = get_filter_years(1, 4);
+        // Year and Month options (real DB years + current year)
+        $dbYearsQuery = DB::table('attendance_violations')->whereNotNull('violation_date');
+        if (Schema::hasColumn('attendance_violations', 'deleted_at')) {
+            $dbYearsQuery->whereNull('deleted_at');
+        }
+        $dbYears = $dbYearsQuery
+            ->selectRaw('DISTINCT YEAR(violation_date) as yr')
+            ->orderByDesc('yr')
+            ->pluck('yr')
+            ->map(fn ($y) => (string) $y)
+            ->filter()
+            ->values()
+            ->all();
+        if (!in_array((string) $currentYear, $dbYears, true)) {
+            array_unshift($dbYears, (string) $currentYear);
+        }
+        rsort($dbYears);
+        $years = [];
+        foreach ($dbYears as $y) {
+            $years[$y] = $y;
+        }
         $months = get_filter_months(true);
 
         $employeeOptions = [];
+        $today = Carbon::now(AttendanceViolationService::TIMEZONE)->toDateString();
+        $teamIds = [];
+
         if ($canViewAll) {
-            $today = Carbon::now(AttendanceViolationService::TIMEZONE)->toDateString();
             $empQuery = DB::table('employees_new')
                 ->leftJoin('users', 'users.id', '=', 'employees_new.user_id')
                 ->join('employee_profiles', 'employee_profiles.employee_id', '=', 'employees_new.id')
@@ -308,12 +329,68 @@ class AttendanceViolationC extends Controller
             $teamIds = $this->teamEmployeeIds(true);
             $empQuery = DB::table('employees_new')
                 ->leftJoin('users', 'users.id', '=', 'employees_new.user_id')
-                ->whereIn('employees_new.id', $teamIds)
+                ->whereIn('employees_new.id', !empty($teamIds) ? $teamIds : [-1])
+                ->where(function ($q) {
+                    $q->whereNull('employees_new.is_active')->orWhere('employees_new.is_active', 1);
+                })
+                ->where(function ($q) {
+                    $q->whereNull('employees_new.employment_status')
+                      ->orWhereNotIn('employees_new.employment_status', ['terminated', 'exit', 'resigned', 'relieved', 'inactive']);
+                })
+                ->where(function ($q) use ($today) {
+                    $q->whereNull('employees_new.relieving_date')->orWhere('employees_new.relieving_date', '>', $today);
+                })
                 ->select('employees_new.id', DB::raw("{$empNameExpr} as name"), 'employees_new.employee_code');
 
             $employeeOptions = $empQuery->orderBy('name')->get()->mapWithKeys(function ($e) {
                 return [$e->id => "{$e->name} ({$e->employee_code})"];
             })->toArray();
+        }
+
+        // Include exited employees in filter only if they have violations in the selected period
+        if ($canViewAll || $canViewTeam) {
+            $exitedQuery = DB::table('attendance_violations as av')
+                ->join('employees_new', 'employees_new.id', '=', 'av.employee_id')
+                ->leftJoin('users', 'users.id', '=', 'employees_new.user_id')
+                ->where(function ($q) use ($today) {
+                    $q->where('employees_new.is_active', 0)
+                      ->orWhereIn('employees_new.employment_status', ['terminated', 'exit', 'resigned', 'relieved', 'inactive'])
+                      ->orWhere(function ($rq) use ($today) {
+                          $rq->whereNotNull('employees_new.relieving_date')
+                             ->where('employees_new.relieving_date', '<=', $today);
+                      });
+                });
+
+            if (Schema::hasColumn('attendance_violations', 'deleted_at')) {
+                $exitedQuery->whereNull('av.deleted_at');
+            }
+
+            if (!$canViewAll && $canViewTeam) {
+                $exitedQuery->whereIn('av.employee_id', !empty($teamIds) ? $teamIds : [-1]);
+            }
+
+            if (!$isCustomRange && isset($mStart, $mEnd)) {
+                $exitedQuery->whereBetween('av.violation_date', [$mStart, $mEnd]);
+            } elseif ($isCustomRange) {
+                if (!empty($parsedFrom)) {
+                    $exitedQuery->whereDate('av.violation_date', '>=', $parsedFrom);
+                }
+                if (!empty($parsedTo)) {
+                    $exitedQuery->whereDate('av.violation_date', '<=', $parsedTo);
+                }
+            }
+
+            $exitedEmployees = $exitedQuery
+                ->select('employees_new.id', DB::raw("{$empNameExpr} as name"), 'employees_new.employee_code')
+                ->distinct()
+                ->orderBy('name')
+                ->get();
+
+            foreach ($exitedEmployees as $e) {
+                if (!isset($employeeOptions[$e->id])) {
+                    $employeeOptions[$e->id] = "{$e->name} ({$e->employee_code}) [Exited]";
+                }
+            }
         }
 
         return view('hrms.attendance.violations.index', [

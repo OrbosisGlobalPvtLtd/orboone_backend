@@ -60,9 +60,15 @@ class AuthController extends Controller
             ? (bool) ($user->must_change_password ?? false)
             : false;
 
-        $nextRoute = $mustChangePassword
-            ? 'change_password'
-            : ($mustCompleteProfile ? 'profile_completion' : 'dashboard');
+        $termsService = app(\App\Services\HRMS\Terms\EmployeeTermsS::class);
+        $termsRequired = $isEmployee && $termsService->acceptanceRequired($user);
+
+        // Terms acceptance is the first mandatory gate after login
+        $nextRoute = $termsRequired
+            ? 'terms_acceptance'
+            : ($mustChangePassword
+                ? 'change_password'
+                : ($mustCompleteProfile ? 'profile_completion' : 'dashboard'));
 
         // HRMS mobile rule:
         // One user = one active mobile token.
@@ -155,6 +161,7 @@ class AuthController extends Controller
                     'is_profile_completed' => $isProfileCompleted,
                     'must_change_password' => $mustChangePassword,
                     'must_complete_profile' => $mustCompleteProfile,
+                    'terms_acceptance_required' => $termsRequired,
                     'next_route' => $nextRoute,
                 ],
             ],
@@ -174,6 +181,10 @@ class AuthController extends Controller
             ], 401);
         }
 
+        $termsService = app(\App\Services\HRMS\Terms\EmployeeTermsS::class);
+        $isEmployee = method_exists($user, 'isEmployee') ? (bool) $user->isEmployee() : false;
+        $termsRequired = $isEmployee && $termsService->acceptanceRequired($user);
+
         return response()->json([
             'success' => true,
             'message' => 'Token is valid.',
@@ -184,6 +195,7 @@ class AuthController extends Controller
                     'name'  => $user->name,
                     'email' => $user->email,
                 ],
+                'terms_acceptance_required' => $termsRequired,
             ],
         ]);
     }

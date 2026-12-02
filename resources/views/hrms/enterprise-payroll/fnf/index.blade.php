@@ -38,16 +38,16 @@
             <form method="GET" action="{{ route('enterprise-payroll.fnf.index') }}" class="row align-items-end ep-form" id="filterForm">
                 <div class="col-md-3 mb-2 mb-md-0">
                     <label>Employee</label>
-                    <select name="employee_id" class="form-control select2-searchable" onchange="this.form.submit()">
+                    <select name="employee_id" class="form-control select2-searchable">
                         <option value="">All Employees</option>
-                        @foreach($employees ?? [] as $employee)
+                        @foreach($filterEmployees ?? $employees ?? [] as $employee)
                         <option value="{{ $employee->id }}" {{ request('employee_id') == $employee->id ? 'selected' : '' }}>{{ $employee->display_name }}</option>
                         @endforeach
                     </select>
                 </div>
-                <div class="col-md-3 mb-2 mb-md-0">
+                <div class="col-md-2 mb-2 mb-md-0">
                     <label>Status</label>
-                    <select name="status" class="form-control select2-searchable" onchange="this.form.submit()">
+                    <select name="status" class="form-control select2-searchable">
                         <option value="">All Status</option>
                         <option value="draft" {{ request('status') == 'draft' ? 'selected' : '' }}>Draft</option>
                         <option value="approved" {{ request('status') == 'approved' ? 'selected' : '' }}>Approved</option>
@@ -56,19 +56,23 @@
                 </div>
                 <div class="col-md-2 mb-2 mb-md-0">
                     <label>Month</label>
-                    <select name="month" class="form-control select2-searchable" onchange="this.form.submit()">
-                        <option value="">All Months</option>
+                    @php
+                        $activeMonth = $selectedMonth ?? (request()->has('month') ? request('month') : (string) now('Asia/Kolkata')->month);
+                    @endphp
+                    <select name="month" class="form-control select2-searchable">
+                        <option value="" {{ ($activeMonth === '' || $activeMonth === null) ? 'selected' : '' }}>All Months</option>
                         @for($i=1; $i<=12; $i++)
-                            <option value="{{ $i }}" {{ request('month') == $i ? 'selected' : '' }}>{{ \Carbon\Carbon::create()->month($i)->format('F') }}</option>
+                            <option value="{{ $i }}" {{ (string) $activeMonth === (string) $i ? 'selected' : '' }}>{{ \Carbon\Carbon::create()->month($i)->format('F') }}</option>
                             @endfor
                     </select>
                 </div>
                 <div class="col-md-2 mb-2 mb-md-0">
                     <label>Year</label>
-                    <input type="number" name="year" class="form-control" value="{{ request('year') }}" onkeyup="if(event.keyCode === 13) this.form.submit()" placeholder="Year">
+                    <input type="number" name="year" class="form-control" value="{{ $selectedYear ?? (request()->has('year') ? request('year') : now('Asia/Kolkata')->year) }}" placeholder="Year">
                 </div>
-                <div class="col-md-2 text-right">
-                    <a href="{{ route('enterprise-payroll.fnf.index') }}" class="ep-btn ep-btn-light w-100"><i class="fas fa-sync-alt"></i> Reset</a>
+                <div class="col-md-3 d-flex align-items-center" style="gap: 8px;">
+                    <button type="submit" class="ep-btn ep-btn-gradient flex-fill"><i class="fas fa-search"></i> Search</button>
+                    <a href="{{ route('enterprise-payroll.fnf.index') }}" class="ep-btn ep-btn-light"><i class="fas fa-sync-alt"></i> Reset</a>
                 </div>
             </form>
         </div>

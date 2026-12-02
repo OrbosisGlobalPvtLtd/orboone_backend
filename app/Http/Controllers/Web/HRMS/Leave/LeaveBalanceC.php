@@ -77,7 +77,13 @@ class LeaveBalanceC extends Controller
             $employees = collect([$currentEmpOption]);
         } else {
             $employees = $canViewOthers
-                ? $this->scopedEmployeeOptions('leave.balance.view_all', 'leave.balance.view_team')
+                ? $this->mergeExitedEmployeesForTable(
+                    $this->scopedEmployeeOptions('leave.balance.view_all', 'leave.balance.view_team'),
+                    'leave_allocations',
+                    fn ($q) => $q->where('rec.year', $year),
+                    'leave.balance.view_all',
+                    'leave.balance.view_team'
+                )
                 : collect();
 
             if ($canViewOthers && $request->filled('employee_id')) {

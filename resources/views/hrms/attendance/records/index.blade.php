@@ -990,26 +990,45 @@
 
         .att-filter-panel {
             overflow-x: visible;
+            padding: 14px 16px;
         }
 
         .att-filter-grid {
-            flex-direction: column;
-            align-items: stretch;
+            display: grid !important;
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+            align-items: end !important;
             min-width: 0 !important;
-            gap: 10px;
+            gap: 12px !important;
         }
 
-        .att-filter-group {
+        .att-filter-group,
+        .att-filter-group[class*="att-filter-"] {
+            flex: none !important;
             width: 100% !important;
-            min-width: 100% !important;
+            min-width: 0 !important;
         }
 
         .att-filter-group.att-filter-actions {
+            grid-column: 1 / -1 !important;
             width: 100% !important;
+            display: flex !important;
+            gap: 8px !important;
         }
 
-        .att-filter-group.att-filter-actions button {
-            flex: 1;
+        .att-filter-group.att-filter-actions button[type="submit"] {
+            flex: 1 !important;
+        }
+
+        .att-filter-group.att-filter-actions a {
+            flex: 0 0 42px !important;
+            width: 42px !important;
+        }
+    }
+
+    @media(max-width:575px) {
+        .att-filter-grid {
+            grid-template-columns: 1fr !important;
+            gap: 10px !important;
         }
     }
 </style>
@@ -1158,9 +1177,10 @@
                                     $empId = optional($emp->employee)->id ?? $emp->id; 
                                     $empName = $emp->name ?? optional($emp->user)->name ?? 'Employee';
                                     $empCode = optional($emp->employee)->employee_code ?? $emp->employee_code ?? '';
+                                    $isExitedEmp = $emp->employee && ! (bool) ($emp->employee->is_active ?? true);
                                 @endphp
                                 <option value="{{ $empId }}" {{ ((string)($selectedEmployeeId ?? request('employee_id')) === (string)$empId) ? 'selected' : '' }}>
-                                    {{ $empName }}{{ $empCode ? " ({$empCode})" : '' }}
+                                    {{ $empName }}{{ $empCode ? " ({$empCode})" : '' }}{{ $isExitedEmp ? ' [Exited]' : '' }}
                                 </option>
                                 @endforeach
                             </select>
@@ -1183,7 +1203,7 @@
                         <div class="att-filter-group att-filter-year">
                             <label><i class="fas fa-calendar text-primary mr-1"></i> Year</label>
                             <select name="year" class="form-control select2-searchable" id="yearSelect" data-allow-clear="false">
-                                @foreach(get_filter_years(1, 4) as $y)
+                                @foreach(($availableYears ?? get_filter_years(0, 1)) as $y)
                                     <option value="{{ $y }}" {{ ((string)$activeYear === (string)$y) ? 'selected' : '' }}>
                                         {{ $y }}
                                     </option>

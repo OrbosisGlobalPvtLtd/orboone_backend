@@ -29,9 +29,6 @@ class SystemSettingsController extends Controller
             'app_name' => ['required', 'string', 'max:150'],
             'timezone' => ['required', 'string', 'max:100'],
             'date_format' => ['required', 'string', 'max:50'],
-            'attendance_start_time' => ['nullable', 'date_format:H:i'],
-            'attendance_end_time' => ['nullable', 'date_format:H:i'],
-            'late_mark_after_minutes' => ['nullable', 'integer', 'min:0', 'max:240'],
             'hrms_support_email' => ['nullable', 'email', 'max:150'],
         ]);
 
@@ -59,9 +56,6 @@ class SystemSettingsController extends Controller
             'app_name' => config('app.name', 'OrboOne HRMS'),
             'timezone' => config('app.timezone', 'Asia/Kolkata'),
             'date_format' => 'd M Y',
-            'attendance_start_time' => '09:30',
-            'attendance_end_time' => '18:30',
-            'late_mark_after_minutes' => '15',
             'hrms_support_email' => config('mail.from.address'),
         ];
 

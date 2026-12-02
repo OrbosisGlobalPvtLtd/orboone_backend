@@ -1067,7 +1067,7 @@ input[data-date-picker]:focus {
                                 <option value="">All Employees ({{ $teamEmployees->count() }})</option>
                                 @foreach($teamEmployees as $emp)
                                     <option value="{{ $emp->id }}" {{ (string)$currEmpId === (string)$emp->id ? 'selected' : '' }}>
-                                        {{ $emp->display_name }} ({{ $emp->employee_code }}){{ $emp->designation ? ' • ' . $emp->designation->name : '' }}
+                                        {{ $emp->display_name }} ({{ $emp->employee_code }}){{ $emp->designation ? ' • ' . $emp->designation->name : '' }}{{ !empty($emp->is_exited_in_period) ? ' [Exited]' : '' }}
                                     </option>
                                 @endforeach
                             </select>

@@ -12,6 +12,9 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 use Throwable;
 use App\Services\Shared\MobileApiMessageS;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Http\Request;
+use Illuminate\Session\TokenMismatchException;
+use Illuminate\Support\Facades\Auth;
 
 class Handler extends ExceptionHandler
 {
@@ -62,6 +65,11 @@ class Handler extends ExceptionHandler
                         'sql_code' => $exception->getCode(),
                     ];
                 }
+            }
+
+            elseif ($exception instanceof TokenMismatchException) {
+                $statusCode = 419;
+                $message = 'Session expired, please refresh and try again.';
             }
 
             elseif ($exception instanceof HttpException) {
@@ -118,6 +126,45 @@ class Handler extends ExceptionHandler
             ], $statusCode);
         }
 
+        if ($exception instanceof TokenMismatchException) {
+            return $this->handleTokenMismatch($request);
+        }
+
         return parent::render($request, $exception);
+    }
+
+    /**
+     * Gracefully redirect or render the custom 419 page when CSRF verification fails.
+     */
+    protected function handleTokenMismatch(Request $request)
+    {
+        if ($request->hasSession()) {
+            $request->session()->regenerateToken();
+        }
+
+        $message = 'Session expired, please try again.';
+
+        if (!Auth::check() || $request->is('login')) {
+            return redirect()
+                ->route('login')
+                ->withInput($request->except('_token', 'password'))
+                ->with('fail', $message)
+                ->with('error', $message);
+        }
+
+        $previousUrl = url()->previous();
+        $previousHost = $previousUrl ? parse_url($previousUrl, PHP_URL_HOST) : null;
+        $isSafePrevious = $previousUrl
+            && $previousUrl !== $request->fullUrl()
+            && ($previousHost === null || strcasecmp($previousHost, $request->getHost()) === 0);
+
+        if ($isSafePrevious) {
+            return redirect($previousUrl)
+                ->withInput($request->except('_token', 'password'))
+                ->with('fail', $message)
+                ->with('error', $message);
+        }
+
+        return response()->view('errors.419', [], 419);
     }
 }

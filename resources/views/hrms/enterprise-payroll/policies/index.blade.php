@@ -310,6 +310,49 @@
                 </div>
             </div>
 
+            {{-- Payslip Authorized Signatory Card --}}
+            <div class="ep-section-card mb-4" id="payslip-signatory-card">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <div class="ep-section-title mb-0">
+                        <i class="fas fa-signature text-primary"></i> Payslip Authorized Signatory
+                    </div>
+                    <div class="d-flex align-items-center">
+                        @if(!empty($policy->payslip_signature_path))
+                            <span class="badge badge-success px-2 py-1"><i class="fas fa-check-circle"></i> Signature Uploaded</span>
+                        @else
+                            <span class="badge badge-warning px-2 py-1"><i class="fas fa-exclamation-circle"></i> Not Uploaded</span>
+                        @endif
+                        @if($canUpdate)
+                        <button type="button" class="btn btn-sm btn-outline-primary ml-2 font-weight-bold" data-toggle="modal" data-target="#policyModal">
+                            <i class="fas fa-edit"></i> Edit / Upload
+                        </button>
+                        @endif
+                    </div>
+                </div>
+                <div class="row align-items-center mt-2">
+                    <div class="col-md-4 mb-2">
+                        <small class="text-muted d-block">Signatory Name</small>
+                        <strong>{{ $policy->payslip_signatory_name ?: 'Not Set' }}</strong>
+                    </div>
+                    <div class="col-md-4 mb-2">
+                        <small class="text-muted d-block">Designation</small>
+                        <strong>{{ $policy->payslip_signatory_designation ?: 'Not Set' }}</strong>
+                    </div>
+                    <div class="col-md-4 mb-2">
+                        <small class="text-muted d-block mb-1">Uploaded Signature</small>
+                        @if(!empty($policy->payslip_signature_path))
+                            <img src="{{ asset('storage/' . $policy->payslip_signature_path) }}" alt="Payslip Signature" style="max-height: 48px; border: 1px solid #e2e8f0; border-radius: 6px; padding: 4px; background: #fff;">
+                        @else
+                            <span class="text-muted small">No signature image uploaded</span>
+                        @endif
+                    </div>
+                </div>
+                <div class="alert alert-light border mt-2 mb-0 py-2 px-3 small text-muted">
+                    <i class="fas fa-info-circle text-primary mr-1"></i>
+                    <strong>Note (Where it is used):</strong> This signatory name, designation, and signature image are displayed on <strong>Employee Salary Slips (Payslip Preview &amp; PDF Download)</strong>.
+                </div>
+            </div>
+
             {{-- Card 5: State Professional Tax (PT) Slabs Detail --}}
             <div class="ep-section-card mb-4" id="pt-slabs-card">
                 <div class="d-flex align-items-center justify-content-between mb-2">
@@ -398,7 +441,7 @@
 {{-- Edit Policy Modal --}}
 <div class="modal fade" id="policyModal" tabindex="-1">
     <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
-        <form method="POST" action="{{ route('enterprise-payroll.policies.update') }}" class="modal-content ep-form border-0 shadow-lg ep-modal-content-scrollable">
+        <form method="POST" action="{{ route('enterprise-payroll.policies.update') }}" enctype="multipart/form-data" class="modal-content ep-form border-0 shadow-lg ep-modal-content-scrollable">
             @csrf
             <div class="ep-modal-header">
                 <div>
@@ -581,7 +624,7 @@
                 </div>
 
                 {{-- Section 4: Salary Credit Window --}}
-                <div class="ep-section-card mb-0">
+                <div class="ep-section-card mb-3">
                     <div class="ep-section-title"><i class="fas fa-clock text-primary"></i> 4. Salary Credit Window</div>
                     <div class="row">
                         <div class="col-md-6 mb-2">
@@ -593,6 +636,34 @@
                             <label class="small font-weight-bold">Credit End Day (Day of month)</label>
                             <input type="number" min="1" max="31" name="salary_credit_end_day" value="{{ old('salary_credit_end_day', $policy->salary_credit_end_day ?? 10) }}" class="form-control" required placeholder="e.g. 10">
                             <small class="text-muted">Target salary disbursement completion day</small>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Section 5: Payslip Authorized Signatory --}}
+                <div class="ep-section-card mb-0">
+                    <div class="ep-section-title"><i class="fas fa-signature text-primary"></i> 5. Payslip Authorized Signatory</div>
+                    <div class="row">
+                        <div class="col-md-6 mb-2">
+                            <label class="small font-weight-bold">Signatory Name</label>
+                            <input type="text" name="payslip_signatory_name" maxlength="120" value="{{ old('payslip_signatory_name', $policy->payslip_signatory_name ?? '') }}" class="form-control" placeholder="e.g. Vanshika Dhunna">
+                        </div>
+                        <div class="col-md-6 mb-2">
+                            <label class="small font-weight-bold">Signatory Designation</label>
+                            <input type="text" name="payslip_signatory_designation" maxlength="120" value="{{ old('payslip_signatory_designation', $policy->payslip_signatory_designation ?? '') }}" class="form-control" placeholder="e.g. Human Resource Manager">
+                        </div>
+                        <div class="col-md-12 mt-2">
+                            <label class="small font-weight-bold">Signature Image (PNG / JPG / WEBP, max 2MB)</label>
+                            <input type="file" name="payslip_signature" accept="image/png,image/jpeg,image/webp" class="form-control-file">
+                            @if(!empty($policy->payslip_signature_path))
+                                <div class="mt-2 d-flex align-items-center" style="gap: 12px;">
+                                    <img src="{{ asset('storage/' . $policy->payslip_signature_path) }}" alt="Payslip Signature" style="max-height: 44px; border: 1px solid #e2e8f0; border-radius: 6px; padding: 3px; background: #fff;">
+                                    <div class="custom-control custom-checkbox">
+                                        <input type="checkbox" name="remove_payslip_signature" id="remove_payslip_signature" value="1" class="custom-control-input">
+                                        <label class="custom-control-label small text-danger font-weight-bold" for="remove_payslip_signature">Remove current signature</label>
+                                    </div>
+                                </div>
+                            @endif
                         </div>
                     </div>
                 </div>

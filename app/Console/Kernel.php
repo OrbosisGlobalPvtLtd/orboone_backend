@@ -20,6 +20,7 @@ use App\Console\Commands\HRMS\ProcessMissedPunches as HRMSProcessMissedPunches;
 use App\Console\Commands\HRMS\RepairAttendanceStatus;
 use App\Console\Commands\HRMS\RecalculateLeaveBalances;
 use App\Console\Commands\HRMS\AutoExpirePendingLeavesCommand;
+use App\Console\Commands\HRMS\SendTodayHolidayNotifications;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Console\Kernel as ConsoleKernel;
 
@@ -49,6 +50,7 @@ class Kernel extends ConsoleKernel
         ActivateScheduledProbationEmployees::class,
         ActivateScheduledPermanentEmployees::class,
         AutoExpirePendingLeavesCommand::class,
+        SendTodayHolidayNotifications::class,
     ];
 
     /**
@@ -61,6 +63,7 @@ class Kernel extends ConsoleKernel
     {
         $schedule->command('attendance:leave')->dailyAt('08:30')->timezone('Asia/Kolkata');
         $schedule->command('attendance:mark-holidays')->dailyAt('08:00')->timezone('Asia/Kolkata');
+        $schedule->command('hrms:send-today-holiday-notifications')->dailyAt('08:00')->timezone('Asia/Kolkata')->withoutOverlapping();
         $schedule->command('attendance:mark-weekoffs')->dailyAt('08:05')->timezone('Asia/Kolkata');
         $schedule->command('hrms:auto-block-missed-punchins')->everyMinute()->timezone('Asia/Kolkata')->withoutOverlapping();
         $schedule->command('attendance:process-late-marks')->dailyAt('11:30')->timezone('Asia/Kolkata');

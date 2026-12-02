@@ -22,21 +22,23 @@ body {
 }
 
 .ld-page {
-    padding: 24px 20px 48px;
+    padding: 24px 24px 48px;
+    font-family: 'Outfit', 'Inter', system-ui, -apple-system, sans-serif;
 }
 
 .ld-container {
-    max-width: 1550px;
+    width: 100%;
+    max-width: 100%;
     margin: 0 auto;
 }
 
 .ld-hero {
     background: radial-gradient(circle at top right, rgba(255, 255, 255, 0.22), transparent 35%),
-                linear-gradient(135deg, {{ $branding['primary_color'] ?? '#4B00E8' }} 0%, {{ $branding['secondary_color'] ?? '#8600EE' }} 100%);
+                linear-gradient(135deg, {{ $branding['primary_color'] ?? '#4B00E8' }} 0%, {{ $branding['secondary_color'] ?? '#FF5252' }} 100%);
     position: relative;
     overflow: hidden;
-    border-radius: 20px;
-    padding: 28px 32px;
+    border-radius: 26px;
+    padding: 30px 34px;
     margin-bottom: 24px;
     color: #fff;
     box-shadow: 0 14px 35px rgba(75, 0, 232, 0.18);
@@ -116,8 +118,80 @@ body {
 }
 
 .leave-metric-card:hover {
-    transform: translateY(-2px) !important;
-    box-shadow: 0 14px 30px rgba(16, 24, 40, .09) !important;
+    transform: translateY(-3px) !important;
+    box-shadow: 0 16px 32px rgba(75, 0, 232, .10) !important;
+    border-color: rgba(75, 0, 232, .22) !important;
+}
+
+.leave-metric-link {
+    text-decoration: none !important;
+    color: inherit !important;
+    display: block !important;
+}
+
+.ld-chart-wrap {
+    position: relative;
+    height: 255px;
+    width: 100%;
+}
+
+.ld-donut-wrap {
+    position: relative;
+    height: 205px;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.ld-donut-center {
+    position: absolute;
+    text-align: center;
+    pointer-events: none;
+}
+
+.ld-donut-center .val {
+    font-size: 24px;
+    font-weight: 950;
+    color: #101828;
+    line-height: 1;
+}
+
+.ld-donut-center .lbl {
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--orb-muted);
+    margin-top: 4px;
+}
+
+.ld-legend-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+    justify-content: center;
+}
+
+.ld-legend-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 50px;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    font-size: 11px;
+    font-weight: 700;
+    color: #334155;
+}
+
+.ld-legend-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
 }
 
 .leave-metric-card::after {
@@ -192,32 +266,126 @@ body {
 /* Dashboard Cards */
 .ld-card {
     background: #fff;
-    border-radius: 18px;
-    border: 1px solid var(--orb-border);
-    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.04);
+    border-radius: 22px;
+    border: 1px solid #E7EAF3;
+    box-shadow: 0 14px 35px rgba(16, 24, 40, 0.055);
     margin-bottom: 24px;
     overflow: hidden;
-    transition: box-shadow 0.2s ease, transform 0.2s ease;
+    transition: box-shadow 0.22s ease, transform 0.22s ease;
 }
 
 .ld-card-header {
-    padding: 16px 22px;
-    border-bottom: 1px solid var(--orb-border);
+    padding: 18px 22px;
+    border-bottom: 1px solid #E7EAF3;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    background: #FAF9FF;
+    gap: 12px;
+    background: #fff;
+}
+
+.ld-head-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.ld-icon-box {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: var(--orb-soft);
+    color: var(--orb-primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    flex-shrink: 0;
 }
 
 .ld-card-title {
-    font-size: 15px;
+    font-size: 15.5px;
     font-weight: 850;
     color: #101828;
     margin: 0;
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     letter-spacing: -0.01em;
+}
+
+.ld-card-subtitle {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--orb-muted);
+    margin: 2px 0 0;
+}
+
+.ld-pill-link {
+    height: 34px;
+    padding: 0 14px;
+    border-radius: 50px;
+    font-size: 12px;
+    font-weight: 800;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    color: var(--orb-text);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    text-decoration: none !important;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+}
+
+.ld-pill-link:hover {
+    background: var(--orb-soft);
+    border-color: var(--orb-primary);
+    color: var(--orb-primary);
+}
+
+.ld-hero-btn-white {
+    height: 40px;
+    padding: 0 20px;
+    border-radius: 50px;
+    background: #fff;
+    color: var(--orb-primary) !important;
+    font-size: 13px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    text-decoration: none !important;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
+    transition: all 0.2s ease;
+}
+
+.ld-hero-btn-white:hover {
+    transform: translateY(-1px);
+    background: #F4F2FF;
+}
+
+.ld-hero-btn-glass {
+    height: 40px;
+    padding: 0 18px;
+    border-radius: 50px;
+    background: rgba(255, 255, 255, 0.18);
+    border: 1px solid rgba(255, 255, 255, 0.32);
+    color: #fff !important;
+    font-size: 13px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    text-decoration: none !important;
+    backdrop-filter: blur(8px);
+    transition: all 0.2s ease;
+}
+
+.ld-hero-btn-glass:hover {
+    background: rgba(255, 255, 255, 0.28);
+    transform: translateY(-1px);
 }
 
 .ld-card-body {
@@ -398,9 +566,12 @@ body {
                 <p>Real-time overview of organization leave volume, pending approvals, employees on leave, and holidays.</p>
             </div>
             <div class="ld-hero-actions">
+                <a href="{{ route('hrms.leave.team_calendar.index') }}" class="ld-hero-btn-glass">
+                    <i class="fas fa-calendar-alt"></i> Team Calendar
+                </a>
                 @if(!$isEmployeeRole)
-                <a href="{{ route('leave-approvals.index') }}" class="btn font-weight-bold shadow-sm" style="background: rgba(255, 255, 255, 0.2); color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 12px; padding: 10px 22px; font-size: 13.5px; font-weight: 800; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);">
-                    <i class="fas fa-check-circle mr-1"></i> Approvals Workbench
+                <a href="{{ route('leave-approvals.index') }}" class="ld-hero-btn-white">
+                    <i class="fas fa-check-circle"></i> Approvals Workbench
                 </a>
                 @endif
             </div>
@@ -408,66 +579,135 @@ body {
 
         @include('hrms.leave.shared.flash')
 
-        <!-- Stat Cards Grid (Brand Theme Metric Cards) -->
+        <!-- Stat Cards Grid (Clickable Brand Theme Metric Cards) -->
         <div class="leave-metric-grid ld-stat-grid">
             <!-- 1. Pending Approvals -->
-            <div class="leave-metric-card" style="--metric-color:#F59E0B;--metric-soft:#FFFBEB;">
-                <div class="leave-metric-top">
-                    <div class="leave-metric-icon">
-                        <i class="fas fa-clock"></i>
+            <a href="{{ $isEmployeeRole ? route('employees-leave-request.index') : route('leave-approvals.index') }}" class="leave-metric-link">
+                <div class="leave-metric-card" style="--metric-color:#F59E0B;--metric-soft:#FFFBEB;">
+                    <div class="leave-metric-top">
+                        <div class="leave-metric-icon">
+                            <i class="fas fa-clock"></i>
+                        </div>
+                        <div class="leave-metric-value">{{ $stats['pending'] ?? 0 }}</div>
                     </div>
-                    <div class="leave-metric-value">{{ $stats['pending'] ?? 0 }}</div>
+                    <div class="leave-metric-label">Pending Approvals</div>
+                    <div class="leave-metric-line"></div>
                 </div>
-                <div class="leave-metric-label">Pending Approvals</div>
-                <div class="leave-metric-line"></div>
-            </div>
+            </a>
 
             <!-- 2. On Leave Today -->
-            <div class="leave-metric-card" style="--metric-color:#7C3AED;--metric-soft:#F4F2FF;">
-                <div class="leave-metric-top">
-                    <div class="leave-metric-icon">
-                        <i class="fas fa-calendar-plus"></i>
+            <a href="{{ route('hrms.leave.team_calendar.index') }}" class="leave-metric-link">
+                <div class="leave-metric-card" style="--metric-color:#7C3AED;--metric-soft:#F4F2FF;">
+                    <div class="leave-metric-top">
+                        <div class="leave-metric-icon">
+                            <i class="fas fa-calendar-plus"></i>
+                        </div>
+                        <div class="leave-metric-value">{{ $stats['on_leave_today'] ?? 0 }}</div>
                     </div>
-                    <div class="leave-metric-value">{{ $stats['on_leave_today'] ?? 0 }}</div>
+                    <div class="leave-metric-label">On Leave Today</div>
+                    <div class="leave-metric-line"></div>
                 </div>
-                <div class="leave-metric-label">On Leave Today</div>
-                <div class="leave-metric-line"></div>
-            </div>
+            </a>
 
             <!-- 3. Approved (This Month) -->
-            <div class="leave-metric-card" style="--metric-color:#10B981;--metric-soft:#ECFDF5;">
-                <div class="leave-metric-top">
-                    <div class="leave-metric-icon">
-                        <i class="fas fa-check-circle"></i>
+            <a href="{{ route('hrms.leave.history') }}" class="leave-metric-link">
+                <div class="leave-metric-card" style="--metric-color:#10B981;--metric-soft:#ECFDF5;">
+                    <div class="leave-metric-top">
+                        <div class="leave-metric-icon">
+                            <i class="fas fa-check-circle"></i>
+                        </div>
+                        <div class="leave-metric-value">{{ $stats['approved_this_month'] ?? 0 }}</div>
                     </div>
-                    <div class="leave-metric-value">{{ $stats['approved_this_month'] ?? 0 }}</div>
+                    <div class="leave-metric-label">Approved (This Month)</div>
+                    <div class="leave-metric-line"></div>
                 </div>
-                <div class="leave-metric-label">Approved (This Month)</div>
-                <div class="leave-metric-line"></div>
-            </div>
+            </a>
 
             <!-- 4. LWP Days -->
-            <div class="leave-metric-card" style="--metric-color:#EF4444;--metric-soft:#FEF2F2;">
-                <div class="leave-metric-top">
-                    <div class="leave-metric-icon">
-                        <i class="fas fa-file-invoice-dollar"></i>
+            <a href="{{ route('hrms.leave.history') }}" class="leave-metric-link">
+                <div class="leave-metric-card" style="--metric-color:#EF4444;--metric-soft:#FEF2F2;">
+                    <div class="leave-metric-top">
+                        <div class="leave-metric-icon">
+                            <i class="fas fa-file-invoice-dollar"></i>
+                        </div>
+                        <div class="leave-metric-value">{{ is_numeric($stats['lwp_this_month'] ?? 0) ? number_format((float) ($stats['lwp_this_month'] ?? 0), 2) : ($stats['lwp_this_month'] ?? 0) }}</div>
                     </div>
-                    <div class="leave-metric-value">{{ is_numeric($stats['lwp_this_month'] ?? 0) ? number_format((float) ($stats['lwp_this_month'] ?? 0), 2) : ($stats['lwp_this_month'] ?? 0) }}</div>
+                    <div class="leave-metric-label">LWP Days</div>
+                    <div class="leave-metric-line"></div>
                 </div>
-                <div class="leave-metric-label">LWP Days</div>
-                <div class="leave-metric-line"></div>
-            </div>
+            </a>
 
             <!-- 5. Allocated Staff -->
-            <div class="leave-metric-card" style="--metric-color:#2563EB;--metric-soft:#EFF6FF;">
-                <div class="leave-metric-top">
-                    <div class="leave-metric-icon">
-                        <i class="fas fa-users"></i>
+            <a href="{{ route('leave-allocations.index') }}" class="leave-metric-link">
+                <div class="leave-metric-card" style="--metric-color:#2563EB;--metric-soft:#EFF6FF;">
+                    <div class="leave-metric-top">
+                        <div class="leave-metric-icon">
+                            <i class="fas fa-users"></i>
+                        </div>
+                        <div class="leave-metric-value">{{ $stats['allocated_employees'] ?? 0 }}</div>
                     </div>
-                    <div class="leave-metric-value">{{ $stats['allocated_employees'] ?? 0 }}</div>
+                    <div class="leave-metric-label">Allocated Staff</div>
+                    <div class="leave-metric-line"></div>
                 </div>
-                <div class="leave-metric-label">Allocated Staff</div>
-                <div class="leave-metric-line"></div>
+            </a>
+        </div>
+
+        <!-- Analytics & Charts Row -->
+        <div class="row">
+            <div class="col-xl-8 col-lg-8 col-12">
+                <div class="ld-card">
+                    <div class="ld-card-header">
+                        <div class="ld-head-left">
+                            <div class="ld-icon-box"><i class="fas fa-chart-bar"></i></div>
+                            <div>
+                                <h5 class="ld-card-title">Leave Volume Trend</h5>
+                                <p class="ld-card-subtitle">6-month overview of approved, pending, and rejected requests</p>
+                            </div>
+                        </div>
+                        <span class="ld-pill-link" style="cursor: default;">
+                            <i class="fas fa-calendar-alt text-primary"></i> Last 6 Months
+                        </span>
+                    </div>
+                    <div class="ld-card-body">
+                        <div class="ld-chart-wrap">
+                            <canvas id="leaveTrendChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-xl-4 col-lg-4 col-12">
+                <div class="ld-card">
+                    <div class="ld-card-header">
+                        <div class="ld-head-left">
+                            <div class="ld-icon-box" style="background: #FFF1F2; color: var(--orb-secondary);"><i class="fas fa-chart-pie"></i></div>
+                            <div>
+                                <h5 class="ld-card-title">Leave Breakdown</h5>
+                                <p class="ld-card-subtitle">Distribution by leave category ({{ date('Y') }})</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="ld-card-body">
+                        @php
+                            $totalTypeRequests = collect($leaveTypeBreakdown ?? [])->sum('count');
+                        @endphp
+                        @if($totalTypeRequests > 0)
+                            <div class="ld-donut-wrap">
+                                <canvas id="leaveTypeChart"></canvas>
+                                <div class="ld-donut-center">
+                                    <div class="val">{{ $totalTypeRequests }}</div>
+                                    <div class="lbl">Requests</div>
+                                </div>
+                            </div>
+                            <div class="ld-legend-list" id="leaveTypeLegend"></div>
+                        @else
+                            <div class="text-center text-muted py-5" style="font-size: 13px; font-weight: 600;">
+                                <i class="fas fa-chart-pie fa-2x mb-2 d-block opacity-50"></i>
+                                No leave activity recorded for {{ date('Y') }} yet.
+                            </div>
+                        @endif
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -525,11 +765,15 @@ body {
                 <!-- Recent Leave Applications Table -->
                 <div class="ld-card">
                     <div class="ld-card-header">
-                        <h5 class="ld-card-title">
-                            <i class="fas fa-history text-primary"></i> Active Leave Applications
-                        </h5>
-                        <a href="{{ route('hrms.leave.history') }}" class="btn btn-sm btn-light border font-weight-bold" style="border-radius: 8px;">
-                            View Audit Log <i class="fas fa-arrow-right ml-1"></i>
+                        <div class="ld-head-left">
+                            <div class="ld-icon-box"><i class="fas fa-history"></i></div>
+                            <div>
+                                <h5 class="ld-card-title">Active Leave Applications</h5>
+                                <p class="ld-card-subtitle">Latest employee leave requests and approval statuses</p>
+                            </div>
+                        </div>
+                        <a href="{{ route('hrms.leave.history') }}" class="ld-pill-link">
+                            View Audit Log <i class="fas fa-arrow-right"></i>
                         </a>
                     </div>
                     <div class="ld-card-body p-0">
@@ -540,8 +784,8 @@ body {
                                         <th>Employee</th>
                                         <th>Leave Type</th>
                                         <th>Period</th>
-                                        <th>Days</th>
-                                        <th>Status</th>
+                                        <th class="text-center">Days</th>
+                                        <th class="text-center">Status</th>
                                         <th class="text-right">Action</th>
                                     </tr>
                                 </thead>
@@ -566,9 +810,12 @@ body {
                                         <td>
                                             <div class="d-flex align-items-center">
                                                 @if($photoUrl)
-                                                    <img src="{{ $photoUrl }}" class="rounded-circle mr-2" style="width:32px; height:32px; object-fit:cover;" alt="">
+                                                    <img src="{{ $photoUrl }}" class="rounded-circle mr-2" style="width:32px; height:32px; object-fit:cover; flex-shrink:0;" alt="{{ $empName }}" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-flex';">
+                                                    <div class="rounded-circle mr-2 align-items-center justify-content-center" style="display:none; width:32px; height:32px; background: var(--orb-soft); color: var(--orb-primary); font-weight: 900; font-size: 11px; flex-shrink:0;">
+                                                        {{ $initials }}
+                                                    </div>
                                                 @else
-                                                    <div class="rounded-circle mr-2 d-inline-flex align-items-center justify-content-center" style="width:32px; height:32px; background: var(--orb-soft); color: var(--orb-primary); font-weight: 900; font-size: 11px;">
+                                                    <div class="rounded-circle mr-2 d-inline-flex align-items-center justify-content-center" style="width:32px; height:32px; background: var(--orb-soft); color: var(--orb-primary); font-weight: 900; font-size: 11px; flex-shrink:0;">
                                                         {{ $initials }}
                                                     </div>
                                                 @endif
@@ -579,28 +826,38 @@ body {
                                             </div>
                                         </td>
                                         <td>
-                                            <span class="font-weight-bold text-primary">{{ optional($req->leaveType)->name ?? 'Paid Leave' }}</span>
+                                            <span class="orb-badge" style="background: #F0F9FF; color: #0369A1; border: 1px solid rgba(3, 105, 161, 0.14); border-radius: 50px; padding: 4px 11px;">
+                                                {{ optional($req->leaveType)->name ?? 'Paid Leave' }}
+                                            </span>
                                         </td>
-                                        <td>
-                                            <span class="font-weight-bold">{{ \Carbon\Carbon::parse($req->start_date)->format('d M') }}</span>
+                                        <td style="white-space: nowrap;">
+                                            <span class="font-weight-bold text-dark">{{ \Carbon\Carbon::parse($req->start_date)->format('d M') }}</span>
                                             <span class="text-muted small">&rarr;</span>
-                                            <span class="font-weight-bold">{{ \Carbon\Carbon::parse($req->end_date)->format('d M Y') }}</span>
+                                            <span class="font-weight-bold text-dark">{{ \Carbon\Carbon::parse($req->end_date)->format('d M Y') }}</span>
                                         </td>
-                                        <td>
-                                            <span class="badge badge-light border font-weight-bold px-2 py-1">{{ $days }} D</span>
+                                        <td class="text-center">
+                                            <span class="orb-badge" style="background: var(--orb-soft); color: var(--orb-primary); border-radius: 50px; padding: 4px 10px;">{{ $days }} D</span>
                                         </td>
-                                        <td>
-                                            <span class="orb-badge {{ $statusBadge }}">
+                                        <td class="text-center">
+                                            <span class="orb-badge {{ $statusBadge }}" style="border-radius: 50px; padding: 4px 11px;">
                                                 {{ ucfirst($req->status) }}
                                             </span>
                                         </td>
-                                        <td class="text-right">
+                                        <td class="text-right" style="white-space: nowrap;">
                                             @if($req->status === 'pending' && !$isEmployeeRole)
-                                            <a href="{{ route('leave-approvals.index') }}" class="btn btn-sm font-weight-bold" style="border-radius: 8px; font-size: 11.5px; background: #FEF3C7; color: #92400E; border: 1px solid #FCD34D; padding: 4px 11px; display: inline-flex; align-items: center; gap: 4px;">
+                                            <button type="button"
+                                                class="btn btn-sm font-weight-bold quick-review-btn"
+                                                data-id="{{ $req->id }}"
+                                                data-employee="{{ $empName }}"
+                                                data-type="{{ optional($req->leaveType)->name ?? 'Paid Leave' }}"
+                                                data-period="{{ \Carbon\Carbon::parse($req->start_date)->format('d M Y') }} → {{ \Carbon\Carbon::parse($req->end_date)->format('d M Y') }}"
+                                                data-days="{{ $days }}"
+                                                data-reason="{{ $req->reason ?? 'No reason provided.' }}"
+                                                style="border-radius: 50px; font-size: 11.5px; background: linear-gradient(135deg, var(--orb-primary), var(--orb-secondary)); color: #fff; border: none; padding: 5px 14px; display: inline-flex; align-items: center; gap: 5px; box-shadow: 0 4px 12px rgba(75, 0, 232, 0.18);">
                                                 <i class="fas fa-check-circle" style="font-size: 11px;"></i> Review
-                                            </a>
+                                            </button>
                                             @else
-                                            <a href="{{ route('hrms.leave.history') }}" class="btn btn-sm" style="border-radius: 8px; font-size: 11px; background: #F8FAFC; border: 1px solid var(--orb-border); color: var(--orb-primary); padding: 4px 9px;">
+                                            <a href="{{ route('hrms.leave.history') }}" class="btn btn-sm" style="border-radius: 50px; font-size: 11px; background: var(--orb-soft); color: var(--orb-primary); padding: 5px 11px;">
                                                 <i class="fas fa-eye"></i>
                                             </a>
                                             @endif
@@ -619,6 +876,59 @@ body {
                         </div>
                     </div>
                 </div>
+
+                <!-- Quick Navigation Shortcuts (3-Column Horizontal Strip) -->
+                <div class="ld-card">
+                    <div class="ld-card-header">
+                        <div class="ld-head-left">
+                            <div class="ld-icon-box"><i class="fas fa-compass"></i></div>
+                            <div>
+                                <h5 class="ld-card-title">Quick Navigation</h5>
+                                <p class="ld-card-subtitle">Jump to key leave workflows</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="ld-card-body">
+                        <div class="row" style="row-gap: 10px;">
+                            <div class="col-md-6 col-xl-3 col-12">
+                                <a href="{{ route('employees-leave-request.summary') }}" class="quick-nav-btn h-100">
+                                    <span class="d-flex align-items-center" style="gap: 10px;">
+                                        <span class="d-inline-flex align-items-center justify-content-center" style="width: 34px; height: 34px; border-radius: 10px; background: #FFF1F2; color: var(--orb-secondary); flex-shrink: 0;"><i class="fas fa-wallet"></i></span>
+                                        <span>Balance Tracker</span>
+                                    </span>
+                                    <i class="fas fa-chevron-right text-muted small"></i>
+                                </a>
+                            </div>
+                            <div class="col-md-6 col-xl-3 col-12">
+                                <a href="{{ route('leave-allocations.index') }}" class="quick-nav-btn h-100">
+                                    <span class="d-flex align-items-center" style="gap: 10px;">
+                                        <span class="d-inline-flex align-items-center justify-content-center" style="width: 34px; height: 34px; border-radius: 10px; background: #FFFBEB; color: #F59E0B; flex-shrink: 0;"><i class="fas fa-coins"></i></span>
+                                        <span>Leave Allocations</span>
+                                    </span>
+                                    <i class="fas fa-chevron-right text-muted small"></i>
+                                </a>
+                            </div>
+                            <div class="col-md-6 col-xl-3 col-12">
+                                <a href="{{ route('hrms.leave.team_calendar.index') }}" class="quick-nav-btn h-100">
+                                    <span class="d-flex align-items-center" style="gap: 10px;">
+                                        <span class="d-inline-flex align-items-center justify-content-center" style="width: 34px; height: 34px; border-radius: 10px; background: var(--orb-soft); color: var(--orb-primary); flex-shrink: 0;"><i class="fas fa-calendar-alt"></i></span>
+                                        <span>Team Calendar</span>
+                                    </span>
+                                    <i class="fas fa-chevron-right text-muted small"></i>
+                                </a>
+                            </div>
+                            <div class="col-md-6 col-xl-3 col-12">
+                                <a href="{{ route('hrms.comp_offs.index') }}" class="quick-nav-btn h-100">
+                                    <span class="d-flex align-items-center" style="gap: 10px;">
+                                        <span class="d-inline-flex align-items-center justify-content-center" style="width: 34px; height: 34px; border-radius: 10px; background: #ECFDF5; color: #10B981; flex-shrink: 0;"><i class="fas fa-exchange-alt"></i></span>
+                                        <span>Comp-Offs @if(($activeCompOffs ?? 0) > 0)<span class="badge ml-1" style="background: #ECFDF5; color: #047857; border-radius: 50px;">{{ $activeCompOffs }}</span>@endif</span>
+                                    </span>
+                                    <i class="fas fa-chevron-right text-muted small"></i>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <!-- Right 4 Columns: Widgets & Quick Actions -->
@@ -626,23 +936,27 @@ body {
                 <!-- Leave Categories Widget -->
                 <div class="ld-card">
                     <div class="ld-card-header">
-                        <h5 class="ld-card-title">
-                            <i class="fas fa-layer-group text-primary"></i> Leave Categories
-                        </h5>
+                        <div class="ld-head-left">
+                            <div class="ld-icon-box"><i class="fas fa-layer-group"></i></div>
+                            <div>
+                                <h5 class="ld-card-title">Leave Categories</h5>
+                                <p class="ld-card-subtitle">Configured annual allowances</p>
+                            </div>
+                        </div>
                         @if(!$isEmployeeRole)
-                        <a href="{{ route('hrms.leave.types.index') }}" class="small font-weight-bold" style="color: var(--orb-primary);">Manage</a>
+                        <a href="{{ route('hrms.leave.types.index') }}" class="ld-pill-link">Manage</a>
                         @endif
                     </div>
                     <div class="ld-card-body">
                         @forelse($leaveTypes as $lt)
                         <div class="leave-type-pill">
                             <div class="d-flex align-items-center">
-                                <span class="mr-2 d-inline-flex align-items-center justify-content-center" style="width: 28px; height: 28px; border-radius: 8px; background: var(--orb-soft); color: var(--orb-primary); font-size: 11px;">
+                                <span class="mr-2 d-inline-flex align-items-center justify-content-center" style="width: 30px; height: 30px; border-radius: 9px; background: var(--orb-soft); color: var(--orb-primary); font-size: 11px;">
                                     <i class="fas fa-tag"></i>
                                 </span>
-                                <span class="font-weight-bold text-dark">{{ $lt->name }}</span>
+                                <span class="font-weight-bold text-dark" style="font-size: 13px;">{{ $lt->name }}</span>
                             </div>
-                            <span class="badge badge-light border font-weight-bold" style="font-size: 11px; color: var(--orb-muted); padding: 5px 9px; border-radius: 6px;">
+                            <span class="badge font-weight-bold" style="font-size: 11px; background: #F8FAFC; border: 1px solid #E2E8F0; color: var(--orb-muted); padding: 5px 10px; border-radius: 50px;">
                                 {{ $lt->max_days_per_year ?? $lt->max_days ?? 'Flexible' }} Days/Yr
                             </span>
                         </div>
@@ -655,10 +969,14 @@ body {
                 <!-- Upcoming Holidays Widget -->
                 <div class="ld-card">
                     <div class="ld-card-header">
-                        <h5 class="ld-card-title">
-                            <i class="fas fa-umbrella-beach" style="color: #EF4444;"></i> Upcoming Holidays
-                        </h5>
-                        <a href="{{ route('hrms.holidays.index') }}" class="small font-weight-bold" style="color: var(--orb-primary);">View All</a>
+                        <div class="ld-head-left">
+                            <div class="ld-icon-box" style="background: #FEF2F2; color: #EF4444;"><i class="fas fa-umbrella-beach"></i></div>
+                            <div>
+                                <h5 class="ld-card-title">Upcoming Holidays</h5>
+                                <p class="ld-card-subtitle">Scheduled company holidays</p>
+                            </div>
+                        </div>
+                        <a href="{{ route('hrms.holidays.index') }}" class="ld-pill-link">View All</a>
                     </div>
                     <div class="ld-card-body">
                         @forelse($upcomingHolidays as $hol)
@@ -671,8 +989,8 @@ body {
                                 <span class="month">{{ $holDate->format('M') }}</span>
                             </div>
                             <div class="flex-grow-1">
-                                <div class="font-weight-bold text-dark" style="line-height: 1.2;">{{ $hol->name }}</div>
-                                <div class="text-muted small" style="font-size: 11.5px; margin-top: 2px;">{{ $holDate->format('l, Y') }}</div>
+                                <div class="font-weight-bold text-dark" style="line-height: 1.25; font-size: 13.5px;">{{ $hol->title ?? $hol->name ?? 'Holiday' }}</div>
+                                <div class="text-muted small" style="font-size: 11.5px; margin-top: 2px;">{{ $holDate->format('l, d M Y') }}</div>
                             </div>
                         </div>
                         @empty
@@ -680,42 +998,235 @@ body {
                         @endforelse
                     </div>
                 </div>
-
-                <!-- Quick Navigation Shortcuts -->
-                <div class="ld-card">
-                    <div class="ld-card-header">
-                        <h5 class="ld-card-title">
-                            <i class="fas fa-compass" style="color: var(--orb-primary);"></i> Quick Navigation
-                        </h5>
-                    </div>
-                    <div class="ld-card-body">
-                        <div class="d-grid gap-2" style="display: flex; flex-direction: column; gap: 8px;">
-                            <a href="{{ route('employees-leave-request.summary') }}" class="quick-nav-btn">
-                                <span><i class="fas fa-wallet mr-2" style="color: var(--orb-secondary);"></i> Leave Balance Tracker</span>
-                                <i class="fas fa-chevron-right text-muted small"></i>
-                            </a>
-                            <a href="{{ route('leave-allocations.index') }}" class="quick-nav-btn">
-                                <span><i class="fas fa-coins mr-2" style="color: #F59E0B;"></i> Leave Allocations</span>
-                                <i class="fas fa-chevron-right text-muted small"></i>
-                            </a>
-                            <a href="{{ route('hrms.leave.team_calendar.index') }}" class="quick-nav-btn">
-                                <span><i class="fas fa-calendar-alt mr-2" style="color: var(--orb-primary);"></i> Team Leave Calendar</span>
-                                <i class="fas fa-chevron-right text-muted small"></i>
-                            </a>
-                        </div>
-                    </div>
-                </div>
             </div>
         </div>
 
     </div>
 </div>
+
+<!-- Quick Leave Review Modal -->
+@if(!$isEmployeeRole)
+<div class="modal fade" id="quickLeaveReviewModal" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content" style="border: none; border-radius: 22px; overflow: hidden; box-shadow: 0 20px 50px rgba(15, 23, 42, 0.18);">
+            <div class="modal-header" style="background: linear-gradient(135deg, var(--orb-primary), var(--orb-secondary)); color: #fff; border: none; padding: 20px 24px;">
+                <div>
+                    <h5 class="modal-title font-weight-bold mb-0" style="font-size: 16px;"><i class="fas fa-clipboard-check mr-2"></i>Quick Leave Review</h5>
+                    <p class="mb-0" style="font-size: 11.5px; opacity: 0.85; margin-top: 3px;" id="qrEmployeeSubtitle">Review employee leave application</p>
+                </div>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close" style="width: 30px; height: 30px; border-radius: 50%; background: rgba(255,255,255,0.18); color: #fff; opacity: 1; border: none; display: inline-flex; align-items: center; justify-content: center; margin: 0; padding: 0;">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body" style="padding: 22px 24px; background: #fff;">
+                <div class="p-3 mb-3" style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 14px;">
+                    <div class="row" style="row-gap: 10px;">
+                        <div class="col-6">
+                            <div class="text-muted" style="font-size: 10px; font-weight: 800; text-transform: uppercase;">Leave Type</div>
+                            <div class="font-weight-bold text-dark" style="font-size: 13px;" id="qrLeaveType">-</div>
+                        </div>
+                        <div class="col-6">
+                            <div class="text-muted" style="font-size: 10px; font-weight: 800; text-transform: uppercase;">Duration</div>
+                            <div class="font-weight-bold text-primary" style="font-size: 13px;" id="qrDays">-</div>
+                        </div>
+                        <div class="col-12">
+                            <div class="text-muted" style="font-size: 10px; font-weight: 800; text-transform: uppercase;">Period</div>
+                            <div class="font-weight-bold text-dark" style="font-size: 13px;" id="qrPeriod">-</div>
+                        </div>
+                        <div class="col-12">
+                            <div class="text-muted" style="font-size: 10px; font-weight: 800; text-transform: uppercase;">Reason</div>
+                            <div class="text-dark" style="font-size: 12.5px; line-height: 1.45;" id="qrReason">-</div>
+                        </div>
+                    </div>
+                </div>
+
+                <form id="quickRejectForm" method="POST" action="">
+                    @csrf
+                    <div class="form-group mb-0">
+                        <label style="font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--orb-muted);">Rejection Reason (Required only if rejecting)</label>
+                        <textarea name="rejection_reason" id="qrRejectionReason" rows="2" class="form-control" style="border-radius: 10px; border: 1px solid #E2E8F0; font-size: 13px;" placeholder="Enter reason if rejecting..."></textarea>
+                    </div>
+                </form>
+                <form id="quickApproveForm" method="POST" action="" class="d-none">@csrf</form>
+            </div>
+            <div class="modal-footer" style="background: #F8FAFC; border-top: 1px solid #E2E8F0; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center;">
+                <a href="{{ route('leave-approvals.index') }}" class="small font-weight-bold" style="color: var(--orb-primary);">Open Full Workbench &rarr;</a>
+                <div class="d-flex" style="gap: 8px;">
+                    <button type="button" id="qrRejectBtn" class="btn btn-sm font-weight-bold" style="height: 36px; padding: 0 16px; border-radius: 50px; background: #FEF2F2; color: #DC2626; border: 1px solid #FECACA;">
+                        <i class="fas fa-times mr-1"></i> Reject
+                    </button>
+                    <button type="button" id="qrApproveBtn" class="btn btn-sm font-weight-bold" style="height: 36px; padding: 0 18px; border-radius: 50px; background: linear-gradient(135deg, #10B981, #059669); color: #fff; border: none;">
+                        <i class="fas fa-check mr-1"></i> Approve
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+@endif
 @endsection
 
 @section('_script')
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>
 $(document).ready(function() {
     $('[data-toggle="tooltip"]').tooltip();
+
+    const primaryColor = getComputedStyle(document.documentElement).getPropertyValue('--orb-primary').trim() || '#4B00E8';
+    const secondaryColor = getComputedStyle(document.documentElement).getPropertyValue('--orb-secondary').trim() || '#FF5252';
+
+    // 1. Monthly Leave Trend Chart
+    const trendCtx = document.getElementById('leaveTrendChart');
+    if (trendCtx && typeof Chart !== 'undefined') {
+        const trendData = {!! json_encode($monthlyTrend ?? ['labels' => [], 'approved' => [], 'pending' => [], 'rejected' => []]) !!};
+        new Chart(trendCtx, {
+            type: 'bar',
+            data: {
+                labels: trendData.labels,
+                datasets: [
+                    {
+                        label: 'Approved',
+                        data: trendData.approved,
+                        backgroundColor: '#10B981',
+                        borderRadius: 6,
+                        barPercentage: 0.65,
+                        categoryPercentage: 0.72
+                    },
+                    {
+                        label: 'Pending',
+                        data: trendData.pending,
+                        backgroundColor: '#F59E0B',
+                        borderRadius: 6,
+                        barPercentage: 0.65,
+                        categoryPercentage: 0.72
+                    },
+                    {
+                        label: 'Rejected',
+                        data: trendData.rejected,
+                        backgroundColor: secondaryColor,
+                        borderRadius: 6,
+                        barPercentage: 0.65,
+                        categoryPercentage: 0.72
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'top',
+                        align: 'end',
+                        labels: {
+                            usePointStyle: true,
+                            pointStyle: 'circle',
+                            boxWidth: 8,
+                            font: { size: 11.5, weight: '700' },
+                            color: '#475569'
+                        }
+                    },
+                    tooltip: {
+                        backgroundColor: '#0F172A',
+                        padding: 10,
+                        cornerRadius: 10,
+                        titleFont: { weight: '800' }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { display: false },
+                        ticks: { font: { size: 11, weight: '700' }, color: '#64748B' }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        ticks: { precision: 0, font: { size: 11, weight: '600' }, color: '#94A3B8' },
+                        grid: { color: '#F1F5F9', drawBorder: false }
+                    }
+                }
+            }
+        });
+    }
+
+    // 2. Leave Type Breakdown Doughnut Chart
+    const typeCtx = document.getElementById('leaveTypeChart');
+    if (typeCtx && typeof Chart !== 'undefined') {
+        const breakdown = @json($leaveTypeBreakdown ?? []);
+        const palette = [primaryColor, '#10B981', '#F59E0B', secondaryColor, '#3B82F6', '#8B5CF6', '#EC4899'];
+        if (breakdown.length > 0) {
+            new Chart(typeCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: breakdown.map(item => item.name),
+                    datasets: [{
+                        data: breakdown.map(item => item.count),
+                        backgroundColor: breakdown.map((_, idx) => palette[idx % palette.length]),
+                        borderWidth: 2,
+                        borderColor: '#FFFFFF',
+                        hoverOffset: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '70%',
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#0F172A',
+                            padding: 10,
+                            cornerRadius: 10,
+                            callbacks: {
+                                label: function(ctx) {
+                                    const item = breakdown[ctx.dataIndex];
+                                    return ` ${item.name}: ${item.count} req (${item.days} days)`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            const legendEl = document.getElementById('leaveTypeLegend');
+            if (legendEl) {
+                legendEl.innerHTML = breakdown.map((item, idx) => `
+                    <span class="ld-legend-pill">
+                        <span class="ld-legend-dot" style="background: ${palette[idx % palette.length]};"></span>
+                        <span>${item.name} (${item.count})</span>
+                    </span>
+                `).join('');
+            }
+        }
+    }
+
+    // 3. Quick Leave Review Modal Handlers
+    $(document).on('click', '.quick-review-btn', function() {
+        const $btn = $(this);
+        const id = $btn.data('id');
+        $('#qrEmployeeSubtitle').text($btn.data('employee'));
+        $('#qrLeaveType').text($btn.data('type'));
+        $('#qrPeriod').text($btn.data('period'));
+        $('#qrDays').text($btn.data('days') + ' Days');
+        $('#qrReason').text($btn.data('reason'));
+        $('#qrRejectionReason').val('');
+
+        $('#quickApproveForm').attr('action', "{{ url('/leave-approvals') }}/" + id + "/approve");
+        $('#quickRejectForm').attr('action', "{{ url('/leave-approvals') }}/" + id + "/reject");
+        $('#quickLeaveReviewModal').modal('show');
+    });
+
+    $('#qrApproveBtn').on('click', function() {
+        $('#quickApproveForm').submit();
+    });
+
+    $('#qrRejectBtn').on('click', function() {
+        const reason = $('#qrRejectionReason').val().trim();
+        if (!reason) {
+            alert('Please enter a rejection reason.');
+            $('#qrRejectionReason').focus();
+            return;
+        }
+        $('#quickRejectForm').submit();
+    });
 });
 </script>
 @endsection

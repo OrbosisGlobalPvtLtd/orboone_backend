@@ -25,6 +25,8 @@
             </div>
         </div>
 
+        @include('settings.partials.hub-tabs', ['hub' => 'general'])
+
         @if(session('success'))
             <div class="alert alert-success border-0 shadow-sm mb-4" style="border-radius: 16px; font-weight: 800; font-size: 13px;">
                 <i class="fas fa-check-circle mr-1"></i> {{ session('success') }}

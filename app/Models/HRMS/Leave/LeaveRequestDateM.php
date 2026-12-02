@@ -14,6 +14,13 @@ class LeaveRequestDateM extends Model
 
     protected $guarded = [];
 
+    protected static function booted(): void
+    {
+        static::saving(function (self $model): void {
+            unset($model->attributes['is_half_day_holiday'], $model->attributes['holiday_day_mode']);
+        });
+    }
+
     protected $casts = [
         'leave_date' => 'date',
         'is_working_day' => 'boolean',

@@ -26,11 +26,21 @@
     $basicSum = \App\Models\HRMS\EnterprisePayroll\EnterprisePayrollM::sum('basic_salary') ?? 0;
     $hraSum = \App\Models\HRMS\EnterprisePayroll\EnterprisePayrollM::sum('hra') ?? 0;
     $specialSum = \App\Models\HRMS\EnterprisePayroll\EnterprisePayrollM::sum('special_allowance') ?? 0;
+    $otherEarningsSum = max(0, round((float) $totalGross - ((float) $basicSum + (float) $hraSum + (float) $specialSum), 2));
     
     // 3. Payroll Deduction Analysis
     $ptSum = \App\Models\HRMS\EnterprisePayroll\EnterprisePayrollM::sum('professional_tax') ?? 0;
     $tdsSum = \App\Models\HRMS\EnterprisePayroll\EnterprisePayrollM::sum('tds') ?? 0;
     $otherDedSum = \App\Models\HRMS\EnterprisePayroll\EnterprisePayrollM::sum('other_deduction') ?? 0;
+    $statutorySum = round((float) $ptSum + (float) $tdsSum, 2);
+    $avgAttendanceDed = \App\Models\HRMS\EnterprisePayroll\EnterprisePayrollM::avg('attendance_deduction') ?? 0;
+
+    if (empty($latestRuns)) {
+        $latestRuns = \App\Models\HRMS\EnterprisePayroll\EnterprisePayrollRunM::orderBy('year', 'desc')
+            ->orderBy('month', 'desc')
+            ->limit(10)
+            ->get();
+    }
 
     // 4. Attendance Impact
     $lwpDays = \App\Models\HRMS\EnterprisePayroll\EnterprisePayrollM::sum('lwp_days') ?? 0;
@@ -282,8 +292,16 @@
                     <span class="font-weight-bold text-warning">{{ $pendingReimbursements }}</span>
                 </div>
                 <div class="ep-snapshot-row">
-                    <span class="text-muted font-weight-bold">Avg Attendance Ded.</span>
+                    <span class="text-muted font-weight-bold">Statutory (PT + TDS)</span>
+                    <span class="font-weight-bold">₹{{ number_format((float) $statutorySum, 2) }}</span>
+                </div>
+                <div class="ep-snapshot-row">
+                    <span class="text-muted font-weight-bold">Total Attendance Ded.</span>
                     <span class="font-weight-bold text-danger">₹{{ number_format((float) $attendanceImpact, 2) }}</span>
+                </div>
+                <div class="ep-snapshot-row">
+                    <span class="text-muted font-weight-bold">Avg Attendance Ded.</span>
+                    <span class="font-weight-bold text-danger">₹{{ number_format((float) $avgAttendanceDed, 2) }}</span>
                 </div>
             </div>
         </div>
@@ -417,20 +435,21 @@
             stroke: { curve: 'smooth', width: 3 },
             xaxis: { categories: {!! $trendCategories !!}, axisBorder: { show: false }, axisTicks: { show: false } },
             yaxis: { labels: { formatter: function (val) { return "₹" + (val/1000).toFixed(0) + "k" } } },
+            tooltip: { y: { formatter: function (val) { return "₹" + Number(val || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) } } },
             legend: { position: 'top', horizontalAlign: 'right' }
         };
         new ApexCharts(document.querySelector("#payrollTrendChart"), trendOptions).render();
 
         // Breakdown Chart
         var breakdownOptions = {
-            series: [{{ $basicSum }}, {{ $hraSum }}, {{ $specialSum }}, {{ $otherDedSum }}],
-            labels: ['Basic', 'HRA', 'Special', 'Other'],
+            series: [{{ (float) $basicSum }}, {{ (float) $hraSum }}, {{ (float) $specialSum }}, {{ (float) $otherEarningsSum }}],
+            labels: ['Basic', 'HRA', 'Special Allowance', 'Other Allowances'],
             chart: { type: 'donut', height: 320, fontFamily: 'inherit' },
             colors: ['#4B00E8', '#8600EE', '#027A48', '#B54708'],
             plotOptions: { donut: { size: '65%' } },
             dataLabels: { enabled: false },
             legend: { position: 'bottom' },
-            tooltip: { y: { formatter: function (val) { return "₹" + val.toLocaleString() } } }
+            tooltip: { y: { formatter: function (val) { return "₹" + Number(val || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) } } }
         };
         new ApexCharts(document.querySelector("#salaryBreakdownChart"), breakdownOptions).render();
     });

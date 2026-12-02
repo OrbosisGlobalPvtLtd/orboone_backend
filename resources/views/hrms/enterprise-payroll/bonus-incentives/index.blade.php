@@ -38,16 +38,16 @@
             <form method="GET" action="{{ route('enterprise-payroll.bonus-incentives.index') }}" class="row align-items-end ep-form" id="filterForm">
                 <div class="col-md-3 mb-2 mb-md-0">
                     <label>Employee</label>
-                    <select name="employee_id" class="form-control select2-searchable" onchange="this.form.submit()">
+                    <select name="employee_id" class="form-control select2-searchable">
                         <option value="">All Employees</option>
-                        @foreach($employees ?? [] as $employee)
+                        @foreach($filterEmployees ?? $employees ?? [] as $employee)
                         <option value="{{ $employee->id }}" {{ request('employee_id') == $employee->id ? 'selected' : '' }}>{{ $employee->display_name }}</option>
                         @endforeach
                     </select>
                 </div>
                 <div class="col-md-2 mb-2 mb-md-0">
                     <label>Type</label>
-                    <select name="type" class="form-control select2-searchable" onchange="this.form.submit()">
+                    <select name="type" class="form-control select2-searchable">
                         <option value="">All Types</option>
                         <option value="bonus" {{ request('type') == 'bonus' ? 'selected' : '' }}>Bonus</option>
                         <option value="incentive" {{ request('type') == 'incentive' ? 'selected' : '' }}>Incentive</option>
@@ -55,19 +55,23 @@
                 </div>
                 <div class="col-md-2 mb-2 mb-md-0">
                     <label>Month</label>
-                    <select name="month" class="form-control select2-searchable" onchange="this.form.submit()">
-                        <option value="">All Months</option>
+                    @php
+                        $activeMonth = $selectedMonth ?? (request()->has('month') ? request('month') : (string) now('Asia/Kolkata')->month);
+                    @endphp
+                    <select name="month" class="form-control select2-searchable">
+                        <option value="" {{ ($activeMonth === '' || $activeMonth === null) ? 'selected' : '' }}>All Months</option>
                         @for($i=1; $i<=12; $i++)
-                            <option value="{{ $i }}" {{ request('month') == $i ? 'selected' : '' }}>{{ \Carbon\Carbon::create()->month($i)->format('F') }}</option>
+                            <option value="{{ $i }}" {{ (string) $activeMonth === (string) $i ? 'selected' : '' }}>{{ \Carbon\Carbon::create()->month($i)->format('F') }}</option>
                             @endfor
                     </select>
                 </div>
                 <div class="col-md-2 mb-2 mb-md-0">
                     <label>Year</label>
-                    <input type="number" name="year" class="form-control" value="{{ request('year') }}" onkeyup="if(event.keyCode === 13) this.form.submit()" placeholder="Year">
+                    <input type="number" name="year" class="form-control" value="{{ $selectedYear ?? (request()->has('year') ? request('year') : now('Asia/Kolkata')->year) }}" placeholder="Year">
                 </div>
-                <div class="col-md-3 text-right">
-                    <a href="{{ route('enterprise-payroll.bonus-incentives.index') }}" class="ep-btn ep-btn-light w-100"><i class="fas fa-sync-alt"></i> Reset</a>
+                <div class="col-md-3 d-flex align-items-center" style="gap: 8px;">
+                    <button type="submit" class="ep-btn ep-btn-gradient flex-fill"><i class="fas fa-search"></i> Search</button>
+                    <a href="{{ route('enterprise-payroll.bonus-incentives.index') }}" class="ep-btn ep-btn-light"><i class="fas fa-sync-alt"></i> Reset</a>
                 </div>
             </form>
         </div>
@@ -98,9 +102,9 @@
                             <td>{{ $row->employee_display_name }}</td>
                             <td>{{ ucfirst($row->type) }}</td>
                             <td>{{ $row->title }}</td>
-                            <td>{{ $row->target_range }}</td>
-                            <td class="text-right">₹{{ number_format((float) $row->target_amount, 2) }}</td>
-                            <td class="text-right">₹{{ number_format((float) $row->achievement_amount, 2) }}</td>
+                            <td>{{ $row->target_range ?: '—' }}</td>
+                            <td class="text-right">{{ $row->target_amount !== null ? '₹' . number_format((float) $row->target_amount, 2) : '—' }}</td>
+                            <td class="text-right">{{ $row->achievement_amount !== null ? '₹' . number_format((float) $row->achievement_amount, 2) : '—' }}</td>
                             <td class="text-right font-weight-bold text-primary">₹{{ number_format((float) $row->amount, 2) }}</td>
                             <td>{{ \Carbon\Carbon::create()->month($row->month)->format('F') }} {{ $row->year }}</td>
                             <td>@include('hrms.enterprise-payroll.partials.status-badge', ['status' => $row->status])</td>
@@ -136,21 +140,21 @@
                         <div class="ep-section-title"><i class="fas fa-gift"></i> Employee & Incentive Details</div>
                         <div class="row">
                             <div class="col-xl-3 col-lg-3 col-md-6 col-12 mb-3">
-                                <div class="ep-form-group"><label>Employee</label><select name="employee_id" class="form-control select2-searchable" required>
+                                <div class="ep-form-group"><label>Employee <span class="text-danger">*</span></label><select name="employee_id" class="form-control select2-searchable" required>
                                         <option value="">Select</option>@foreach($employees as $employee)<option value="{{ $employee->id }}">{{ $employee->display_name }}</option>@endforeach
                                     </select></div>
                             </div>
                             <div class="col-xl-3 col-lg-3 col-md-6 col-12 mb-3">
-                                <div class="ep-form-group"><label>Type</label><select name="type" class="form-control select2-searchable">
+                                <div class="ep-form-group"><label>Type <span class="text-danger">*</span></label><select name="type" class="form-control select2-searchable" required>
                                         <option value="bonus">Bonus</option>
                                         <option value="incentive">Incentive</option>
                                     </select></div>
                             </div>
                             <div class="col-xl-3 col-lg-3 col-md-6 col-12 mb-3">
-                                <div class="ep-form-group"><label>Title</label><input name="title" class="form-control" placeholder="e.g. Diwali Bonus / Sales Incentive" required></div>
+                                <div class="ep-form-group"><label>Title <span class="text-danger">*</span></label><input name="title" class="form-control" placeholder="e.g. Diwali Bonus / Sales Incentive" required></div>
                             </div>
                             <div class="col-xl-3 col-lg-3 col-md-6 col-12 mb-3">
-                                <div class="ep-form-group"><label>Quarterly Target</label><select name="target_range" class="form-control select2-searchable">@for($i=1;$i<=10;$i++)<option value="{{ $i }} Lac">{{ $i }} Lac</option>@endfor</select></div>
+                                <div class="ep-form-group"><label>Target Range</label><select name="target_range" class="form-control select2-searchable"><option value="">Not Applicable / General</option><option value="Performance / Spot">Performance / Spot</option><option value="Festival / Annual">Festival / Annual</option><option value="Project Milestone">Project Milestone</option>@for($i=1;$i<=10;$i++)<option value="{{ $i }} Lac">{{ $i }} Lac</option>@endfor</select></div>
                             </div>
                         </div>
                     </div>
@@ -164,11 +168,11 @@
                                 <div class="ep-form-group"><label>Achievement Amount</label><input type="number" step="0.01" name="achievement_amount" class="form-control" placeholder="0.00"></div>
                             </div>
                             <div class="col-md-4 col-12 mb-3">
-                                <div class="ep-form-group"><label>Approved Amount</label><input type="number" step="0.01" name="amount" class="form-control" placeholder="0.00" required></div>
+                                <div class="ep-form-group"><label>Approved Amount <span class="text-danger">*</span></label><input type="number" step="0.01" name="amount" class="form-control" placeholder="0.00" required></div>
                             </div>
                             <div class="col-md-4 col-12 mb-3">
                                 <div class="ep-form-group">
-                                    <label>Month</label>
+                                    <label>Month <span class="text-danger">*</span></label>
                                     <select name="month" class="form-control select2-searchable" required>
                                         @for($i=1; $i<=12; $i++)
                                             <option value="{{ $i }}" {{ now('Asia/Kolkata')->month == $i ? 'selected' : '' }}>{{ \Carbon\Carbon::create()->month($i)->format('F') }}</option>
@@ -177,11 +181,11 @@
                                 </div>
                             </div>
                             <div class="col-md-4 col-12 mb-3">
-                                <div class="ep-form-group"><label>Year</label><input type="number" min="2020" name="year" value="{{ now('Asia/Kolkata')->year }}" class="form-control" required></div>
+                                <div class="ep-form-group"><label>Year <span class="text-danger">*</span></label><input type="number" min="2020" name="year" value="{{ now('Asia/Kolkata')->year }}" class="form-control" required></div>
                             </div>
                             <div class="col-md-4 col-12 mb-3">
                                 <div class="ep-form-group">
-                                    <label>Status</label>
+                                    <label>Status <span class="text-danger">*</span></label>
                                     <select name="status" class="form-control select2-searchable" required>
                                         <option value="approved" selected>Approved (Ready for Payroll)</option>
                                         <option value="pending">Pending</option>

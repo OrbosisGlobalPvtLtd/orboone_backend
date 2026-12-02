@@ -3053,6 +3053,7 @@ class DashboardResolverS
 
         $rows = DB::table('employees_new')
             ->select('employee_stage as label', DB::raw('COUNT(id) as total'))
+            ->where('is_active', 1)
             ->whereNotNull('employee_stage')
             ->groupBy('employee_stage')
             ->get();
@@ -3429,6 +3430,12 @@ class DashboardResolverS
                 'monthly_attendance' => $this->monthlyAttendanceTrend(),
                 'employee_lifecycle' => $this->employeeLifecycleDistributionChart(),
                 'leave_distribution' => $this->leaveDistributionChartData(),
+                'department_analytics' => $this->departmentAnalyticsChart(),
+                'workforce_status' => $this->workforceStatusTodayChart(),
+                'department_payroll' => $this->departmentPayrollChart(),
+                'hiring_vs_exit' => $this->hiringVsExitChart(),
+                'yearly_analysis' => $this->yearlyAnalysisChart(),
+                'work_mode_split' => $this->workModeSplitStats(),
             ];
         } catch (\Throwable $e) {
             Log::error('buildCharts failed: ' . $e->getMessage());
@@ -3436,8 +3443,416 @@ class DashboardResolverS
                 'monthly_attendance' => ['labels' => [], 'present' => [], 'late' => [], 'absent' => []],
                 'employee_lifecycle' => ['labels' => [], 'values' => []],
                 'leave_distribution' => ['labels' => [], 'values' => []],
+                'department_analytics' => ['labels' => [], 'headcount' => [], 'present' => [], 'rate' => []],
+                'workforce_status' => ['labels' => [], 'values' => []],
+                'department_payroll' => ['labels' => [], 'values' => []],
+                'hiring_vs_exit' => ['labels' => [], 'joined' => [], 'exited' => []],
+                'yearly_analysis' => ['year' => now()->year, 'available_years' => [now()->year], 'labels' => [], 'attendance' => [], 'leave' => [], 'payroll' => []],
             ];
         }
+    }
+
+    private function departmentAnalyticsChart(): array
+    {
+        try {
+            if (!$this->tableExists('employees_new')) {
+                return ['labels' => [], 'headcount' => [], 'present' => [], 'rate' => []];
+            }
+
+            $today = today()->toDateString();
+            $deptRows = DB::table('employees_new as e')
+                ->leftJoin('departments as d', 'd.id', '=', 'e.department_id')
+                ->where('e.is_active', 1)
+                ->selectRaw("e.department_id, COALESCE(d.name, 'Unassigned') as dept_name, COUNT(e.id) as headcount")
+                ->groupBy('e.department_id', 'd.name')
+                ->orderByDesc('headcount')
+                ->limit(10)
+                ->get();
+
+            $presentByDept = [];
+            if ($this->tableExists('attendances')) {
+                $presentByDept = DB::table('attendances as a')
+                    ->join('employees_new as e', 'e.id', '=', 'a.employee_id')
+                    ->where('e.is_active', 1)
+                    ->whereDate('a.attendance_date', $today)
+                    ->where(function ($q) {
+                        $q->whereNotNull('a.punch_in_time')
+                            ->orWhereIn('a.attendance_status', ['present', 'late', 'half_day', 'wfh']);
+                    })
+                    ->selectRaw('e.department_id, COUNT(DISTINCT a.employee_id) as present_count')
+                    ->groupBy('e.department_id')
+                    ->pluck('present_count', 'department_id')
+                    ->toArray();
+            }
+
+            $labels = [];
+            $headcount = [];
+            $present = [];
+            $rate = [];
+
+            foreach ($deptRows as $row) {
+                $hc = (int) $row->headcount;
+                $pr = (int) ($presentByDept[$row->department_id] ?? 0);
+                $labels[] = $row->dept_name;
+                $headcount[] = $hc;
+                $present[] = $pr;
+                $rate[] = $hc > 0 ? round(($pr / $hc) * 100, 1) : 0.0;
+            }
+
+            return compact('labels', 'headcount', 'present', 'rate');
+        } catch (\Throwable $e) {
+            return ['labels' => [], 'headcount' => [], 'present' => [], 'rate' => []];
+        }
+    }
+
+    private function workforceStatusTodayChart(): array
+    {
+        try {
+            if (!$this->tableExists('employees_new')) {
+                return ['labels' => [], 'values' => []];
+            }
+
+            $today = today()->toDateString();
+            $totalActive = (int) DB::table('employees_new')->where('is_active', 1)->count();
+
+            $wfh = 0;
+            $onSite = 0;
+            $punchedEmployeeIds = [];
+
+            if ($this->tableExists('attendances')) {
+                $todayAtt = DB::table('attendances as a')
+                    ->join('employees_new as e', 'e.id', '=', 'a.employee_id')
+                    ->where('e.is_active', 1)
+                    ->whereDate('a.attendance_date', $today)
+                    ->where(function ($q) {
+                        $q->whereNotNull('a.punch_in_time')
+                            ->orWhereIn('a.attendance_status', ['present', 'late', 'half_day', 'wfh']);
+                    })
+                    ->get(['a.employee_id', 'a.work_mode', 'a.attendance_status']);
+
+                foreach ($todayAtt as $att) {
+                    $punchedEmployeeIds[$att->employee_id] = true;
+                    $mode = strtolower((string) ($att->work_mode ?? ''));
+                    $status = strtolower((string) ($att->attendance_status ?? ''));
+                    if ($mode === 'wfh' || $status === 'wfh') {
+                        $wfh++;
+                    } else {
+                        $onSite++;
+                    }
+                }
+            }
+
+            $onLeave = 0;
+            if ($this->tableExists('leave_requests')) {
+                $leaveQuery = DB::table('leave_requests as lr')
+                    ->join('employees_new as e', 'e.id', '=', 'lr.employee_id')
+                    ->where('e.is_active', 1)
+                    ->where('lr.status', 'approved')
+                    ->whereDate('lr.start_date', '<=', $today)
+                    ->whereDate('lr.end_date', '>=', $today);
+                if (!empty($punchedEmployeeIds)) {
+                    $leaveQuery->whereNotIn('lr.employee_id', array_keys($punchedEmployeeIds));
+                }
+                $onLeave = (int) $leaveQuery->distinct('lr.employee_id')->count('lr.employee_id');
+            }
+
+            $notPunched = max(0, $totalActive - ($onSite + $wfh + $onLeave));
+
+            return [
+                'labels' => ['On-Site', 'Work From Home', 'On Leave', 'Not Punched'],
+                'values' => [$onSite, $wfh, $onLeave, $notPunched],
+            ];
+        } catch (\Throwable $e) {
+            return ['labels' => [], 'values' => []];
+        }
+    }
+
+    private function departmentPayrollChart(): array
+    {
+        try {
+            if (!$this->tableExists('employees_new')) {
+                return ['labels' => [], 'values' => []];
+            }
+
+            $rows = collect();
+            if ($this->tableExists('enterprise_salary_structures')) {
+                $rows = DB::table('enterprise_salary_structures as s')
+                    ->join('employees_new as e', 'e.id', '=', 's.employee_id')
+                    ->leftJoin('departments as d', 'd.id', '=', 'e.department_id')
+                    ->where('s.status', 'active')
+                    ->where('e.is_active', 1)
+                    ->selectRaw("COALESCE(d.name, 'Unassigned') as dept_name, ROUND(SUM(s.monthly_ctc), 2) as total_ctc")
+                    ->groupBy('d.name')
+                    ->orderByDesc('total_ctc')
+                    ->limit(8)
+                    ->get();
+            }
+
+            if ($rows->isEmpty() && $this->columnExists('employees_new', 'actual_salary')) {
+                $rows = DB::table('employees_new as e')
+                    ->leftJoin('departments as d', 'd.id', '=', 'e.department_id')
+                    ->where('e.is_active', 1)
+                    ->whereNotNull('e.actual_salary')
+                    ->where('e.actual_salary', '>', 0)
+                    ->selectRaw("COALESCE(d.name, 'Unassigned') as dept_name, ROUND(SUM(e.actual_salary), 2) as total_ctc")
+                    ->groupBy('d.name')
+                    ->orderByDesc('total_ctc')
+                    ->limit(8)
+                    ->get();
+            }
+
+            return [
+                'labels' => $rows->pluck('dept_name')->values()->all(),
+                'values' => $rows->pluck('total_ctc')->map(fn($v) => round((float) $v, 2))->values()->all(),
+            ];
+        } catch (\Throwable $e) {
+            return ['labels' => [], 'values' => []];
+        }
+    }
+
+    private function hiringVsExitChart(): array
+    {
+        try {
+            if (!$this->tableExists('employees_new')) {
+                return ['labels' => [], 'joined' => [], 'exited' => []];
+            }
+
+            $labels = [];
+            $joined = [];
+            $exited = [];
+            $now = Carbon::now(config('app.timezone', 'Asia/Kolkata'));
+
+            for ($i = 5; $i >= 0; $i--) {
+                $month = $now->copy()->subMonths($i);
+                $start = $month->copy()->startOfMonth()->toDateString();
+                $end = $month->copy()->endOfMonth()->toDateString();
+
+                $labels[] = $month->format('M Y');
+                $joined[] = (int) DB::table('employees_new')
+                    ->whereBetween('joining_date', [$start, $end])
+                    ->count();
+                $exited[] = (int) DB::table('employees_new')
+                    ->whereNotNull('relieving_date')
+                    ->whereBetween('relieving_date', [$start, $end])
+                    ->count();
+            }
+
+            return compact('labels', 'joined', 'exited');
+        } catch (\Throwable $e) {
+            return ['labels' => [], 'joined' => [], 'exited' => []];
+        }
+    }
+
+    private function workModeSplitStats(): array
+    {
+        try {
+            if (!$this->tableExists('employees_new') || !$this->columnExists('employees_new', 'work_mode')) {
+                return ['wfo' => 0, 'wfh' => 0, 'other' => 0];
+            }
+
+            $rows = DB::table('employees_new')
+                ->where('is_active', 1)
+                ->selectRaw("LOWER(COALESCE(work_mode, 'wfo')) as mode_key, COUNT(id) as total")
+                ->groupBy('mode_key')
+                ->pluck('total', 'mode_key')
+                ->toArray();
+
+            $wfh = (int) ($rows['wfh'] ?? 0);
+            $wfo = (int) (($rows['wfo'] ?? 0) + ($rows['office'] ?? 0) + ($rows['onsite'] ?? 0) + ($rows['on_site'] ?? 0));
+            $other = max(0, (int) array_sum($rows) - $wfh - $wfo);
+
+            return compact('wfo', 'wfh', 'other');
+        } catch (\Throwable $e) {
+            return ['wfo' => 0, 'wfh' => 0, 'other' => 0];
+        }
+    }
+
+    private function yearlyAnalysisChart(): array
+    {
+        $currentYear = (int) Carbon::now(config('app.timezone', 'Asia/Kolkata'))->year;
+        $year = (int) (request()->query('year') ?: $currentYear);
+        if ($year < 2020 || $year > $currentYear + 2) {
+            $year = $currentYear;
+        }
+
+        $labels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+        $attPresent = array_fill(0, 12, 0);
+        $attLate = array_fill(0, 12, 0);
+        $attAbsent = array_fill(0, 12, 0);
+
+        $leaveApproved = array_fill(0, 12, 0);
+        $leavePending = array_fill(0, 12, 0);
+        $leaveRejected = array_fill(0, 12, 0);
+        $leaveDaysTotal = 0.0;
+
+        $payGross = array_fill(0, 12, 0.0);
+        $payNet = array_fill(0, 12, 0.0);
+        $payDeductions = array_fill(0, 12, 0.0);
+        $payRunsCount = 0;
+
+        $empJoined = array_fill(0, 12, 0);
+        $empExited = array_fill(0, 12, 0);
+
+        try {
+            if ($this->tableExists('attendances')) {
+                $attRows = DB::table('attendances')
+                    ->whereYear('attendance_date', $year)
+                    ->selectRaw("
+                        MONTH(attendance_date) as m,
+                        SUM(CASE WHEN is_lwp = 1 OR attendance_status = 'absent' THEN 1 ELSE 0 END) as absent_cnt,
+                        SUM(CASE WHEN (is_late = 1 OR attendance_status = 'late') AND is_lwp = 0 AND attendance_status != 'absent' THEN 1 ELSE 0 END) as late_cnt,
+                        SUM(CASE WHEN (punch_in_time IS NOT NULL OR attendance_status IN ('present', 'wfh', 'half_day')) AND is_late = 0 AND is_lwp = 0 AND attendance_status NOT IN ('absent', 'late') THEN 1 ELSE 0 END) as present_cnt
+                    ")
+                    ->groupBy('m')
+                    ->get();
+
+                foreach ($attRows as $r) {
+                    $idx = ((int) $r->m) - 1;
+                    if ($idx >= 0 && $idx < 12) {
+                        $attPresent[$idx] = (int) $r->present_cnt;
+                        $attLate[$idx] = (int) $r->late_cnt;
+                        $attAbsent[$idx] = (int) $r->absent_cnt;
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            Log::warning('yearlyAnalysisChart attendance failed: ' . $e->getMessage());
+        }
+
+        try {
+            if ($this->tableExists('leave_requests')) {
+                $daysCol = $this->columnExists('leave_requests', 'total_days')
+                    ? 'total_days'
+                    : ($this->columnExists('leave_requests', 'deducted_days')
+                        ? 'deducted_days'
+                        : ($this->columnExists('leave_requests', 'requested_days') ? 'requested_days' : '1'));
+
+                $leaveRows = DB::table('leave_requests')
+                    ->whereYear('start_date', $year)
+                    ->selectRaw("
+                        MONTH(start_date) as m,
+                        SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) as approved_cnt,
+                        SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending_cnt,
+                        SUM(CASE WHEN status IN ('rejected', 'cancelled') THEN 1 ELSE 0 END) as rejected_cnt,
+                        COALESCE(SUM(CASE WHEN status = 'approved' THEN {$daysCol} ELSE 0 END), 0) as approved_days
+                    ")
+                    ->groupBy('m')
+                    ->get();
+
+                foreach ($leaveRows as $r) {
+                    $idx = ((int) $r->m) - 1;
+                    if ($idx >= 0 && $idx < 12) {
+                        $leaveApproved[$idx] = (int) $r->approved_cnt;
+                        $leavePending[$idx] = (int) $r->pending_cnt;
+                        $leaveRejected[$idx] = (int) $r->rejected_cnt;
+                        $leaveDaysTotal += (float) $r->approved_days;
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            Log::warning('yearlyAnalysisChart leave failed: ' . $e->getMessage());
+        }
+
+        try {
+            if ($this->tableExists('enterprise_payroll_runs')) {
+                $payRows = DB::table('enterprise_payroll_runs')
+                    ->where('year', $year)
+                    ->selectRaw('month, SUM(total_gross) as gross_sum, SUM(total_net) as net_sum, SUM(total_deductions) as ded_sum, COUNT(id) as runs_cnt')
+                    ->groupBy('month')
+                    ->get();
+
+                foreach ($payRows as $r) {
+                    $idx = ((int) $r->month) - 1;
+                    if ($idx >= 0 && $idx < 12) {
+                        $payGross[$idx] = round((float) $r->gross_sum, 2);
+                        $payNet[$idx] = round((float) $r->net_sum, 2);
+                        $payDeductions[$idx] = round((float) $r->ded_sum, 2);
+                        $payRunsCount += (int) $r->runs_cnt;
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            Log::warning('yearlyAnalysisChart payroll failed: ' . $e->getMessage());
+        }
+
+        try {
+            if ($this->tableExists('employees_new')) {
+                $joinRows = DB::table('employees_new')
+                    ->whereNotNull('joining_date')
+                    ->whereYear('joining_date', $year)
+                    ->selectRaw('MONTH(joining_date) as m, COUNT(id) as cnt')
+                    ->groupBy('m')
+                    ->get();
+                foreach ($joinRows as $r) {
+                    $idx = ((int) $r->m) - 1;
+                    if ($idx >= 0 && $idx < 12) {
+                        $empJoined[$idx] = (int) $r->cnt;
+                    }
+                }
+
+                $exitRows = DB::table('employees_new')
+                    ->whereNotNull('relieving_date')
+                    ->whereYear('relieving_date', $year)
+                    ->selectRaw('MONTH(relieving_date) as m, COUNT(id) as cnt')
+                    ->groupBy('m')
+                    ->get();
+                foreach ($exitRows as $r) {
+                    $idx = ((int) $r->m) - 1;
+                    if ($idx >= 0 && $idx < 12) {
+                        $empExited[$idx] = (int) $r->cnt;
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            Log::warning('yearlyAnalysisChart workforce failed: ' . $e->getMessage());
+        }
+
+        return [
+            'year' => $year,
+            'available_years' => range($currentYear, max(2024, $currentYear - 3)),
+            'labels' => $labels,
+            'attendance' => [
+                'present' => $attPresent,
+                'late' => $attLate,
+                'absent' => $attAbsent,
+                'totals' => [
+                    'present' => array_sum($attPresent),
+                    'late' => array_sum($attLate),
+                    'absent' => array_sum($attAbsent),
+                ],
+            ],
+            'leave' => [
+                'approved' => $leaveApproved,
+                'pending' => $leavePending,
+                'rejected' => $leaveRejected,
+                'totals' => [
+                    'approved' => array_sum($leaveApproved),
+                    'pending' => array_sum($leavePending),
+                    'rejected' => array_sum($leaveRejected),
+                    'approved_days' => round($leaveDaysTotal, 1),
+                ],
+            ],
+            'payroll' => [
+                'gross' => $payGross,
+                'net' => $payNet,
+                'deductions' => $payDeductions,
+                'totals' => [
+                    'gross' => round(array_sum($payGross), 2),
+                    'net' => round(array_sum($payNet), 2),
+                    'deductions' => round(array_sum($payDeductions), 2),
+                    'runs' => $payRunsCount,
+                ],
+            ],
+            'workforce' => [
+                'joined' => $empJoined,
+                'exited' => $empExited,
+                'totals' => [
+                    'joined' => array_sum($empJoined),
+                    'exited' => array_sum($empExited),
+                ],
+            ],
+        ];
     }
 
     private function leaveDistributionChartData(): array

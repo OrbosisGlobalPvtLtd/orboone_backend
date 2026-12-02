@@ -208,7 +208,7 @@
         white-space: nowrap !important;
     }
 
-    .dataTables_length select {
+    .dataTables_length select:not(.select2-hidden-accessible) {
         width: 70px !important;
         height: 34px !important;
         border-radius: 9px !important;
@@ -216,6 +216,30 @@
         padding: 4px 8px !important;
         outline: none !important;
         font-weight: 700 !important;
+    }
+
+    .dataTables_length select.select2-hidden-accessible {
+        display: none !important;
+        visibility: hidden !important;
+        position: absolute !important;
+        width: 1px !important;
+        height: 1px !important;
+        overflow: hidden !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+    }
+
+    .ann-filters-wrapper .select2-container--default .select2-selection--single,
+    .orb-modal-body .select2-container--default .select2-selection--single {
+        height: 40px !important;
+        min-height: 40px !important;
+        border-radius: 12px !important;
+        border: 1px solid var(--orb-border) !important;
+        background-color: #fff !important;
+    }
+
+    .flatpickr-calendar {
+        z-index: 99999 !important;
     }
 
     .dt-buttons {
@@ -548,19 +572,7 @@
             <h1 class="ann-title">Notice &amp; Announcements</h1>
             <p class="ann-subtitle">Publish HR notices, holidays, policies, emergency alerts and employee updates.</p>
         </div>
-        <div class="d-flex align-items-center gap-2 flex-wrap">
-            @if($permissions['canPrint'] ?? false)
-            <a href="{{ route('announcements.print') }}" target="_blank" class="ann-hero-btn ann-hero-btn-outline">
-                <i class="fas fa-print"></i> Print Records
-            </a>
-            @endif
-
-            @if(($permissions['canCreate'] ?? false) || ($permissions['canManage'] ?? false))
-            <button type="button" class="ann-hero-btn" data-toggle="modal" data-target="#announcementModal" data-bs-toggle="modal" data-bs-target="#announcementModal">
-                <i class="fas fa-plus"></i> Publish Announcement
-            </button>
-            @endif
-        </div>
+        
     </div>
 
     @include('components.alerts')
@@ -624,7 +636,7 @@
     <!-- Table Card section -->
     <div class="ann-card mt-4">
         <!-- Table Card Header -->
-        <div class="ann-card-header">
+        <div class="ann-card-header" style="flex-wrap: wrap;">
             <div class="ann-head-left">
                 <div class="ann-icon-box">
                     <i class="fas fa-bullhorn text-primary"></i>
@@ -634,6 +646,13 @@
                     <p class="ann-card-subtitle">Manage notices, priorities, targets, attachments and publish status.</p>
                 </div>
             </div>
+            @if(($permissions['canCreate'] ?? false) || ($permissions['canManage'] ?? false))
+            <div>
+                <button type="button" class="orb-btn-primary" data-toggle="modal" data-target="#announcementModal" data-bs-toggle="modal" data-bs-target="#announcementModal">
+                    <i class="fas fa-plus-circle"></i> Publish Announcement
+                </button>
+            </div>
+            @endif
         </div>
 
         <!-- Filters Attached Inside Card -->
@@ -641,7 +660,7 @@
             <div class="row align-items-end g-2">
                 <div class="col-12 col-md-2">
                     <label style="font-size: 10px; font-weight: 850; color: var(--orb-muted); text-transform: uppercase; margin-bottom: 6px; display: block; letter-spacing: 0.5px;">Notice Type</label>
-                    <select id="filterType" class="form-select">
+                    <select id="filterType" class="form-select select2-searchable">
                         <option value="">All Types</option>
                         <option value="general">General</option>
                         <option value="holiday">Holiday</option>
@@ -652,7 +671,7 @@
                 </div>
                 <div class="col-12 col-md-2">
                     <label style="font-size: 10px; font-weight: 850; color: var(--orb-muted); text-transform: uppercase; margin-bottom: 6px; display: block; letter-spacing: 0.5px;">Priority</label>
-                    <select id="filterPriority" class="form-select">
+                    <select id="filterPriority" class="form-select select2-searchable">
                         <option value="">All Priorities</option>
                         <option value="low">Low</option>
                         <option value="normal">Normal</option>
@@ -662,7 +681,7 @@
                 </div>
                 <div class="col-12 col-md-2">
                     <label style="font-size: 10px; font-weight: 850; color: var(--orb-muted); text-transform: uppercase; margin-bottom: 6px; display: block; letter-spacing: 0.5px;">Target Audience</label>
-                    <select id="filterTarget" class="form-select">
+                    <select id="filterTarget" class="form-select select2-searchable">
                         <option value="">All Targets</option>
                         <option value="all">All</option>
                         <option value="employee">Employee</option>
@@ -672,7 +691,7 @@
                 </div>
                 <div class="col-12 col-md-2">
                     <label style="font-size: 10px; font-weight: 850; color: var(--orb-muted); text-transform: uppercase; margin-bottom: 6px; display: block; letter-spacing: 0.5px;">Status</label>
-                    <select id="filterStatus" class="form-select">
+                    <select id="filterStatus" class="form-select select2-searchable">
                         <option value="">All Statuses</option>
                         <option value="active">Active</option>
                         <option value="inactive">Inactive</option>
@@ -680,7 +699,7 @@
                 </div>
                 <div class="col-12 col-md-4">
                     <div class="d-flex align-items-center" style="gap: 8px;">
-                        <button type="button" id="btnSearchFilters" class="btn btn-primary font-weight-bold shadow-sm" style="height: 40px; border-radius: 12px; background: var(--orb-primary); border: none; font-size: 13px; flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
+                        <button type="button" id="btnSearchFilters" class="orb-btn-primary" style="flex: 1; justify-content: center;">
                             <i class="fas fa-search"></i> Search
                         </button>
                         <button type="button" id="btnResetFilters" class="btn btn-light" style="height: 40px; border-radius: 12px; border: 1px solid var(--orb-border); background: #fff; color: var(--orb-primary); font-weight: 800; font-size: 13px; padding: 0 16px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
@@ -691,10 +710,26 @@
             </div>
         </div>
 
-        <!-- DataTable Toolbar row -->
-        <div class="dm-table-toolbar-row">
-            <div id="entries-container"></div>
-            <div id="buttons-container"></div>
+        <!-- Theme Table Action Toolbar with Show Entries & Export Tools -->
+        <div class="orb-table-tools-bar eo-toolbar px-4 py-3 d-flex align-items-center justify-content-between flex-wrap" style="gap: 12px; border-bottom: 1px solid var(--orb-border); background: #fff;">
+            <div class="orb-table-length-box eo-toolbar-left">
+                <div class="dataTables_length d-flex align-items-center">
+                    <label class="eo-entries-label mb-0 d-flex align-items-center font-weight-bold text-muted" style="font-size: 13px; gap: 8px;">
+                        <span>Show</span>
+                        <select id="recordsPerPageSelect" name="announcementTable_length" class="table-per-page-select orb-per-page-select" style="width: 75px;">
+                            <option value="10" selected>10</option>
+                            <option value="25">25</option>
+                            <option value="50">50</option>
+                            <option value="100">100</option>
+                            <option value="-1">All</option>
+                        </select>
+                        <span>entries</span>
+                    </label>
+                </div>
+            </div>
+            <div class="orb-table-export-buttons eo-toolbar-right">
+                <x-ui.export-buttons table="announcementTable" />
+            </div>
         </div>
 
         <!-- Table Listing -->
@@ -716,29 +751,26 @@
             </table>
         </div>
 
-        <!-- DataTable Pagination/Footer row -->
-        <div class="dm-table-footer-row">
-            <div id="info-container"></div>
-            <div id="pagination-container"></div>
-        </div>
+        <!-- Theme Pagination/Footer row -->
+        <div id="pagination-wrapper" class="border-top bg-white"></div>
     </div>
 </div>
 
 <!-- Modal Publish/Edit Announcement -->
-<div class="modal fade" id="announcementModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade announcement-modal" id="announcementModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content orb-modal">
-            <div class="orb-modal-header">
+            <div class="orb-modal-header" style="display: flex; align-items: center; justify-content: space-between; padding: 22px 26px; background: linear-gradient(135deg, var(--orb-primary), var(--orb-secondary)); color: #fff; flex-shrink: 0;">
                 <div>
-                    <h5 class="modal-title text-white font-weight-bold" id="modalTitle">Publish Announcement</h5>
-                    <p class="orb-modal-subtitle mb-0 opacity-75" style="font-size: 12px; font-weight: 600; color: rgba(255,255,255,0.9);">Post general notices, holiday updates, emergency warnings or policy changes.</p>
+                    <h5 class="modal-title text-white font-weight-bold mb-0" id="modalTitle">Publish Announcement</h5>
+                    <p class="orb-modal-subtitle mb-0 opacity-75" style="font-size: 12px; font-weight: 600; color: rgba(255,255,255,0.88); margin-top: 4px;">Post general notices, holiday updates, emergency warnings or policy changes.</p>
                 </div>
-                <button type="button" class="close btn-close btn-close-white" data-dismiss="modal" data-bs-dismiss="modal" aria-label="Close" style="color:#fff; opacity:1; border:0; background:transparent; font-size:24px; padding:0; outline:none; line-height:1;">
+                <button type="button" class="close btn-close btn-close-white" data-dismiss="modal" data-bs-dismiss="modal" aria-label="Close" style="width: 32px; height: 32px; border-radius: 50%; background: rgba(255,255,255,0.18); color: #fff; opacity: 1; border: 0; font-size: 18px; padding: 0; outline: none; display: inline-flex; align-items: center; justify-content: center;">
                     <span aria-hidden="true">&times;</span>
                 </button>
             </div>
 
-            <form method="POST" action="{{ route('announcements.store') }}" enctype="multipart/form-data" id="announcementForm">
+            <form method="POST" action="{{ route('announcements.store') }}" enctype="multipart/form-data" id="announcementForm" style="display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto;">
                 @csrf
                 <input type="hidden" name="_method" id="formMethod" value="POST">
 
@@ -768,7 +800,7 @@
                         <div class="orb-form-grid-3">
                             <div>
                                 <label class="orb-form-label">Type <span class="text-danger">*</span></label>
-                                <select name="type" id="type" class="form-control" required style="height: 40px;">
+                                <select name="type" id="type" class="form-control select2-searchable" data-allow-clear="false" required style="height: 40px;">
                                     <option value="general">General</option>
                                     <option value="holiday">Holiday</option>
                                     <option value="emergency">Emergency</option>
@@ -778,7 +810,7 @@
                             </div>
                             <div>
                                 <label class="orb-form-label">Priority <span class="text-danger">*</span></label>
-                                <select name="priority" id="priority" class="form-control" required style="height: 40px;">
+                                <select name="priority" id="priority" class="form-control select2-searchable" data-allow-clear="false" required style="height: 40px;">
                                     <option value="low">Low</option>
                                     <option value="normal" selected>Normal</option>
                                     <option value="high">High</option>
@@ -787,7 +819,7 @@
                             </div>
                             <div>
                                 <label class="orb-form-label">Target Audience <span class="text-danger">*</span></label>
-                                <select name="target_type" id="target_type" class="form-control" required style="height: 40px;">
+                                <select name="target_type" id="target_type" class="form-control select2-searchable" data-allow-clear="false" required style="height: 40px;">
                                     <option value="all">All</option>
                                     <option value="employee">Employee</option>
                                     <option value="admin">Admin</option>
@@ -800,7 +832,7 @@
 
                             <div class="target-input d-none orb-col-span-3" id="target_role_div">
                                 <label class="orb-form-label">Select Role <span class="text-danger">*</span></label>
-                                <select name="target_role_id" id="target_role_id" class="form-control" style="height: 40px;">
+                                <select name="target_role_id" id="target_role_id" class="form-control select2-searchable" style="height: 40px;">
                                     <option value="">-- Choose Role --</option>
                                     @foreach($roles as $role)
                                         <option value="{{ $role->id }}">{{ $role->name }}</option>
@@ -810,7 +842,7 @@
 
                             <div class="target-input d-none orb-col-span-3" id="target_department_div">
                                 <label class="orb-form-label">Select Department <span class="text-danger">*</span></label>
-                                <select name="target_department_id" id="target_department_id" class="form-control" style="height: 40px;">
+                                <select name="target_department_id" id="target_department_id" class="form-control select2-searchable" style="height: 40px;">
                                     <option value="">-- Choose Dept --</option>
                                     @foreach($departments as $dept)
                                         <option value="{{ $dept->id }}">{{ $dept->name }}</option>
@@ -820,7 +852,7 @@
 
                             <div class="target-input d-none orb-col-span-3" id="target_user_div">
                                 <label class="orb-form-label">Select User <span class="text-danger">*</span></label>
-                                <select name="target_user_id" id="target_user_id" class="form-control" style="height: 40px;">
+                                <select name="target_user_id" id="target_user_id" class="form-control select2-searchable" style="height: 40px;">
                                     <option value="">-- Choose User --</option>
                                     @foreach($users as $targetUser)
                                         <option value="{{ $targetUser->id }}">{{ $targetUser->name }}</option>
@@ -830,11 +862,11 @@
 
                             <div>
                                 <label class="orb-form-label">Start Date</label>
-                                <input type="date" name="start_date" id="start_date" class="form-control" style="height: 40px;">
+                                <x-form.date-picker name="start_date" id="start_date" />
                             </div>
                             <div>
                                 <label class="orb-form-label">End Date</label>
-                                <input type="date" name="end_date" id="end_date" class="form-control" style="height: 40px;">
+                                <x-form.date-picker name="end_date" id="end_date" />
                             </div>
                             <div>
                                 <label class="orb-form-label">Attachment</label>
@@ -1031,109 +1063,116 @@
             }
         });
 
-        // Initialize Custom Controls & Exports In Custom Containers
+        // Initialize Hidden DataTables Export Buttons (triggered by theme export-buttons component)
         new $.fn.dataTable.Buttons(table, {
             buttons: [
                 {
                     extend: 'csvHtml5',
-                    text: '<i class="fas fa-file-csv mr-1"></i> CSV',
-                    className: 'btn btn-sm btn-light border',
+                    text: 'CSV',
                     exportOptions: { columns: [0, 1, 2, 3, 4, 6, 7] }
                 },
                 {
                     extend: 'excelHtml5',
-                    text: '<i class="fas fa-file-excel mr-1"></i> Excel',
-                    className: 'btn btn-sm btn-light border',
+                    text: 'Excel',
                     exportOptions: { columns: [0, 1, 2, 3, 4, 6, 7] }
                 },
                 {
                     extend: 'pdfHtml5',
-                    text: '<i class="fas fa-file-pdf mr-1"></i> PDF',
-                    className: 'btn btn-sm btn-light border',
+                    text: 'PDF',
+                    orientation: 'landscape',
+                    pageSize: 'A4',
+                    title: 'Notice & Announcements',
                     exportOptions: { columns: [0, 1, 2, 3, 4, 6, 7] }
                 },
                 {
                     extend: 'print',
-                    text: '<i class="fas fa-print mr-1"></i> Print',
-                    className: 'btn btn-sm btn-light border',
+                    text: 'Print',
+                    title: 'Notice & Announcements',
                     exportOptions: { columns: [0, 1, 2, 3, 4, 6, 7] }
                 }
             ]
         });
 
-        // Append custom DOM pieces
-        table.buttons().container().appendTo('#buttons-container');
-        
-        // Setup entries length menu manually
-        const lengthMenuHtml = `
-            <label>
-                Show 
-                <select name="announcementTable_length" class="form-select" style="width: auto; display: inline-block;">
-                    <option value="10">10</option>
-                    <option value="25">25</option>
-                    <option value="50">50</option>
-                    <option value="100">100</option>
-                </select>
-                entries
-            </label>
-        `;
-        $('#entries-container').html(lengthMenuHtml);
-        
-        $('#entries-container select').val(table.page.len()).on('change', function() {
-            table.page.len(parseInt($(this).val())).draw();
+        $('#recordsPerPageSelect').val(table.page.len()).on('change', function() {
+            table.page.len(parseInt($(this).val(), 10)).draw();
         });
 
-        // Trigger updates on info and pagination during draw
+        // Build Orbo Theme Pagination matching vendor.pagination.orbo
         table.on('draw', function() {
             const pageInfo = table.page.info();
-            
-            // Build visual pagination manually
-            let paginationHtml = '<ul class="pagination">';
-            
-            // Previous button
-            paginationHtml += `
-                <li class="page-item ${pageInfo.page === 0 ? 'disabled' : ''}">
-                    <a href="#" class="page-link prev-page-btn"><i class="fas fa-chevron-left"></i></a>
-                </li>
-            `;
-            
-            // Page buttons
-            const totalPages = pageInfo.pages;
-            for (let i = 0; i < totalPages; i++) {
-                paginationHtml += `
-                    <li class="page-item ${pageInfo.page === i ? 'active' : ''}">
-                        <a href="#" class="page-link num-page-btn" data-page="${i}">${i + 1}</a>
-                    </li>
-                `;
+            const currentPage = pageInfo.page + 1;
+            const totalPages = Math.max(pageInfo.pages, 1);
+
+            let pages = [];
+            if (totalPages <= 5) {
+                for (let i = 1; i <= totalPages; i++) pages.push(i);
+            } else if (currentPage <= 2) {
+                pages = [1, 2, 3, '...', totalPages];
+            } else if (currentPage >= totalPages - 1) {
+                pages = [1, '...', totalPages - 2, totalPages - 1, totalPages];
+            } else {
+                pages = [1, '...', currentPage, '...', totalPages];
             }
-            
-            // Next button
-            paginationHtml += `
-                <li class="page-item ${pageInfo.page === totalPages - 1 ? 'disabled' : ''}">
-                    <a href="#" class="page-link next-page-btn"><i class="fas fa-chevron-right"></i></a>
+
+            let paginationItems = `
+                <li class="orb-page-item ${pageInfo.page === 0 ? 'disabled' : ''}">
+                    <a href="#" class="orb-page-link orb-page-prev prev-page-btn">
+                        <span class="d-none d-sm-inline">Previous</span>
+                        <span class="d-inline d-sm-none">&lsaquo;</span>
+                    </a>
                 </li>
             `;
-            
-            paginationHtml += '</ul>';
-            
-            $('#pagination-container').html(paginationHtml);
-            $('#info-container').html(`Showing ${pageInfo.start + 1} to ${pageInfo.end} of ${pageInfo.recordsTotal} entries`);
+
+            pages.forEach(function(p) {
+                if (p === '...') {
+                    paginationItems += `<li class="orb-page-item disabled"><span class="orb-page-link orb-page-dots">&hellip;</span></li>`;
+                } else if (p === currentPage) {
+                    paginationItems += `<li class="orb-page-item active"><span class="orb-page-link">${p}</span></li>`;
+                } else {
+                    paginationItems += `<li class="orb-page-item"><a href="#" class="orb-page-link num-page-btn" data-page="${p - 1}">${p}</a></li>`;
+                }
+            });
+
+            paginationItems += `
+                <li class="orb-page-item ${pageInfo.page >= totalPages - 1 ? 'disabled' : ''}">
+                    <a href="#" class="orb-page-link orb-page-next next-page-btn">
+                        <span class="d-none d-sm-inline">Next</span>
+                        <span class="d-inline d-sm-none">&rsaquo;</span>
+                    </a>
+                </li>
+            `;
+
+            const startNum = pageInfo.recordsDisplay > 0 ? pageInfo.start + 1 : 0;
+            const infoText = `Showing ${startNum} to ${pageInfo.end} of ${pageInfo.recordsDisplay} entries`;
+
+            $('#pagination-wrapper').html(`
+                <div class="orb-pagination-wrapper">
+                    <div class="orb-pagination-info">${infoText}</div>
+                    <nav role="navigation" aria-label="Pagination Navigation">
+                        <ul class="orb-pagination">${paginationItems}</ul>
+                    </nav>
+                </div>
+            `);
         });
 
         // Bind custom pagination click events
         $(document).on('click', '.prev-page-btn', function(e) {
             e.preventDefault();
-            table.page('previous').draw('page');
+            if (!$(this).closest('.orb-page-item').hasClass('disabled')) {
+                table.page('previous').draw('page');
+            }
         });
 
         $(document).on('click', '.next-page-btn', function(e) {
             e.preventDefault();
-            table.page('next').draw('page');
+            if (!$(this).closest('.orb-page-item').hasClass('disabled')) {
+                table.page('next').draw('page');
+            }
         });
 
         $(document).on('click', '.num-page-btn', function(e) {
             e.preventDefault();
-            table.page(parseInt($(this).data('page'))).draw('page');
+            table.page(parseInt($(this).data('page'), 10)).draw('page');
         });
 
         $('#btnSearchFilters').on('click', function() {
@@ -1141,35 +1180,49 @@
         });
 
         $('#btnResetFilters').on('click', function() {
-            $('#filterType').val('');
-            $('#filterPriority').val('');
-            $('#filterTarget').val('');
-            $('#filterStatus').val('');
+            $('#filterType').val('').trigger('change');
+            $('#filterPriority').val('').trigger('change');
+            $('#filterTarget').val('').trigger('change');
+            $('#filterStatus').val('').trigger('change');
             table.ajax.reload();
         });
+
+        function setOrboDate(inputId, dateStr) {
+            const el = document.getElementById(inputId);
+            if (!el) return;
+            if (el._flatpickr) {
+                if (dateStr) {
+                    el._flatpickr.setDate(dateStr, false, 'Y-m-d');
+                } else {
+                    el._flatpickr.clear();
+                }
+            } else {
+                el.value = dateStr || '';
+            }
+        }
 
         $(document).on('click', '.editBtn', function() {
             const row = JSON.parse(decodeURIComponent($(this).attr('data-row')));
 
             $('#modalTitle').text('Edit Announcement');
-            $('#submitBtn').html('<i class="fas fa-savemr-1"></i> Update Announcement');
+            $('#submitBtn').html('<i class="fas fa-save mr-1"></i> Update Announcement');
 
             $('#announcementForm').attr('action', "{{ url('/announcements') }}/" + row.id);
             $('#formMethod').val('PUT');
 
             $('#title').val(row.title ?? '');
             $('#description').val(row.description ?? '');
-            $('#type').val(row.type ?? 'general');
-            $('#priority').val(row.priority ?? 'normal');
-            $('#target_type').val(row.target_type ?? 'all');
-            $('#target_role_id').val(row.target_role_id ?? '');
-            $('#target_department_id').val(row.target_department_id ?? '');
-            $('#target_user_id').val(row.target_user_id ?? '');
+            $('#type').val(row.type ?? 'general').trigger('change');
+            $('#priority').val(row.priority ?? 'normal').trigger('change');
+            $('#target_type').val(row.target_type ?? 'all').trigger('change');
+            $('#target_role_id').val(row.target_role_id ?? '').trigger('change');
+            $('#target_department_id').val(row.target_department_id ?? '').trigger('change');
+            $('#target_user_id').val(row.target_user_id ?? '').trigger('change');
 
             triggerTargetVisibility(row.target_type ?? 'all');
 
-            $('#start_date').val(row.start_date ? row.start_date.substring(0, 10) : '');
-            $('#end_date').val(row.end_date ? row.end_date.substring(0, 10) : '');
+            setOrboDate('start_date', row.start_date ? row.start_date.substring(0, 10) : '');
+            setOrboDate('end_date', row.end_date ? row.end_date.substring(0, 10) : '');
 
             $('#is_active').prop('checked', row.is_active == true);
 
@@ -1191,9 +1244,15 @@
             $('#announcementForm').attr('action', "{{ route('announcements.store') }}");
             $('#announcementForm')[0].reset();
             $('#formMethod').val('POST');
-            $('#priority').val('normal');
-            $('#type').val('general');
-            $('#target_type').val('all');
+            $('#priority').val('normal').trigger('change');
+            $('#type').val('general').trigger('change');
+            $('#target_type').val('all').trigger('change');
+            $('#target_role_id').val('').trigger('change');
+            $('#target_department_id').val('').trigger('change');
+            $('#target_user_id').val('').trigger('change');
+            triggerTargetVisibility('all');
+            setOrboDate('start_date', '');
+            setOrboDate('end_date', '');
             $('#is_active').prop('checked', true);
             $('#currentAttachment').addClass('d-none');
         });

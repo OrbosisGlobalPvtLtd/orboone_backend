@@ -535,15 +535,29 @@ class AttendancesC extends Controller
 
         abort_unless($hasAccess, 403);
 
-        $today = Carbon::now($this->attendanceService->attendanceTimezone())->toDateString();
-        $currentMonthYear = Carbon::now($this->attendanceService->attendanceTimezone())->format('Y-m');
+        $tz = $this->attendanceService->attendanceTimezone();
+        $now = Carbon::now($tz);
+        $today = $now->toDateString();
+        $currentYear = $now->format('Y');
+        $currentMonth = $now->format('m');
+        $currentMonthYear = $now->format('Y-m');
         $viewMode = $request->input('view_mode', 'today'); // 'today' or 'history'
 
-        // Date & Month filters
+        // Date, Year & Month filters (with backward compatibility for month_year)
         $date = $request->input('date');
         $fromDate = $request->input('from_date');
         $toDate = $request->input('to_date');
+        $yearInput = $request->input('year');
+        $monthInput = $request->input('month');
         $monthYear = $request->input('month_year');
+
+        if (empty($yearInput) && empty($monthInput) && !empty($monthYear)) {
+            if (in_array($monthYear, ['all', 'custom'], true)) {
+                $monthInput = 'custom';
+            } elseif (str_contains($monthYear, '-')) {
+                [$yearInput, $monthInput] = explode('-', $monthYear, 2);
+            }
+        }
 
         // Base Query
         $query = Attendance::with([
@@ -556,10 +570,13 @@ class AttendancesC extends Controller
             'workLogs',
         ]);
 
-        if (!empty($teamEmpIds)) {
-            $query->whereIn('employee_id', $teamEmpIds);
-        } else {
-            $query->whereRaw('1 = 0');
+        $isUnrestrictedGlobal = ($isGlobal || $teamScope->isSuperAdminOrGlobal()) && empty($supervisorEmpId ? $teamScope->getTeamEmployeeIds($supervisorEmpId) : []);
+        if (!$isUnrestrictedGlobal) {
+            if (!empty($teamEmpIds)) {
+                $query->whereIn('employee_id', $teamEmpIds);
+            } else {
+                $query->whereRaw('1 = 0');
+            }
         }
 
         // Apply filters
@@ -602,37 +619,72 @@ class AttendancesC extends Controller
             }
         }
 
+        $selectedYear = $yearInput ? (string) $yearInput : $currentYear;
+        $selectedMonth = $currentMonth;
+        $periodStart = null;
+        $periodEnd = null;
+
         if ($viewMode === 'today') {
             $date = $date ?: $today;
             $query->whereDate('attendance_date', $date);
             $selectedMonthYear = $currentMonthYear;
+            $periodStart = $date;
+            $periodEnd = $date;
         } else {
             $hasRange = !empty($fromDate) || !empty($toDate);
             $hasSingleDate = !empty($date);
 
             if ($fromDate && $toDate) {
                 $query->whereBetween('attendance_date', [$fromDate, $toDate]);
+                $selectedMonth = 'custom';
                 $selectedMonthYear = 'all';
+                $periodStart = $fromDate;
+                $periodEnd = $toDate;
             } elseif ($fromDate) {
                 $query->whereDate('attendance_date', '>=', $fromDate);
+                $selectedMonth = 'custom';
                 $selectedMonthYear = 'all';
+                $periodStart = $fromDate;
             } elseif ($toDate) {
                 $query->whereDate('attendance_date', '<=', $toDate);
+                $selectedMonth = 'custom';
                 $selectedMonthYear = 'all';
+                $periodEnd = $toDate;
             } elseif ($hasSingleDate) {
                 $query->whereDate('attendance_date', $date);
+                $periodStart = $date;
+                $periodEnd = $date;
                 try {
-                    $selectedMonthYear = Carbon::parse($date)->format('Y-m');
+                    $parsedD = Carbon::parse($date);
+                    $selectedYear = $parsedD->format('Y');
+                    $selectedMonth = $parsedD->format('m');
+                    $selectedMonthYear = $parsedD->format('Y-m');
                 } catch (\Throwable $e) {
                     $selectedMonthYear = $currentMonthYear;
                 }
-            } elseif (!empty($monthYear) && $monthYear !== 'all' && $monthYear !== 'custom') {
-                $query->where('attendance_date', 'LIKE', "{$monthYear}%");
-                $selectedMonthYear = $monthYear;
+            } elseif ($monthInput === 'custom') {
+                $selectedMonth = 'custom';
+                $selectedMonthYear = 'all';
+            } elseif ($monthInput === 'all') {
+                $selectedMonth = 'all';
+                if ($selectedYear !== 'all' && is_numeric($selectedYear)) {
+                    $periodStart = "{$selectedYear}-01-01";
+                    $periodEnd = "{$selectedYear}-12-31";
+                    $query->whereBetween('attendance_date', [$periodStart, $periodEnd]);
+                }
+                $selectedMonthYear = 'all';
             } else {
-                // Default to current month in History mode
-                $query->where('attendance_date', 'LIKE', "{$currentMonthYear}%");
-                $selectedMonthYear = $currentMonthYear;
+                $mNum = ($monthInput && is_numeric($monthInput))
+                    ? max(1, min(12, (int) $monthInput))
+                    : (int) $currentMonth;
+                $selectedMonth = str_pad((string) $mNum, 2, '0', STR_PAD_LEFT);
+                $yNum = is_numeric($selectedYear) ? (int) $selectedYear : (int) $currentYear;
+                $selectedYear = (string) $yNum;
+                $mDate = Carbon::createFromDate($yNum, $mNum, 1);
+                $periodStart = $mDate->copy()->startOfMonth()->toDateString();
+                $periodEnd = $mDate->copy()->endOfMonth()->toDateString();
+                $query->whereBetween('attendance_date', [$periodStart, $periodEnd]);
+                $selectedMonthYear = "{$selectedYear}-{$selectedMonth}";
             }
         }
 
@@ -649,6 +701,43 @@ class AttendancesC extends Controller
             ? EmployeeM::with(['user', 'department', 'designation'])->active()->whereIn('id', $teamEmpIds)->orderBy('id')->get()
             : collect();
         $totalTeamCount = $teamEmployees->count();
+
+        // Period-aware exited employees who have attendance in the selected period
+        $activeTeamIds = $teamEmployees->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $exitedAttendanceQuery = Attendance::query()
+            ->whereHas('employee', function ($eq) use ($today, $isUnrestrictedGlobal, $teamEmpIds) {
+                $eq->where(function ($q) use ($today) {
+                    $q->where('is_active', 0)
+                      ->orWhereIn('employment_status', ['terminated', 'exit', 'resigned', 'relieved', 'inactive'])
+                      ->orWhere(function ($rq) use ($today) {
+                          $rq->whereNotNull('relieving_date')
+                             ->whereDate('relieving_date', '<=', $today);
+                      });
+                });
+                if (!$isUnrestrictedGlobal && !empty($teamEmpIds)) {
+                    $eq->whereIn('id', $teamEmpIds);
+                }
+            });
+
+        if ($periodStart && $periodEnd) {
+            $exitedAttendanceQuery->whereBetween('attendance_date', [$periodStart, $periodEnd]);
+        } elseif ($periodStart) {
+            $exitedAttendanceQuery->whereDate('attendance_date', '>=', $periodStart);
+        } elseif ($periodEnd) {
+            $exitedAttendanceQuery->whereDate('attendance_date', '<=', $periodEnd);
+        }
+
+        $exitedTeamEmpIds = $exitedAttendanceQuery->distinct()->pluck('employee_id')->filter()->diff($activeTeamIds)->values()->all();
+        if (!empty($exitedTeamEmpIds)) {
+            $exitedEmployees = EmployeeM::with(['user', 'department', 'designation'])
+                ->whereIn('id', $exitedTeamEmpIds)
+                ->orderBy('id')
+                ->get()
+                ->each(function ($emp) {
+                    $emp->is_exited_in_period = true;
+                });
+            $teamEmployees = $teamEmployees->concat($exitedEmployees);
+        }
 
         $punchedInEmpIds = $todayAttendanceRows->whereNotNull('punch_in_time')->pluck('employee_id')->filter()->unique()->toArray();
         $currentlyWorkingCount = $todayAttendanceRows->whereNotNull('punch_in_time')->whereNull('punch_out_time')->where('is_blocked', 0)->count();
@@ -924,6 +1013,9 @@ class AttendancesC extends Controller
             'date' => $date,
             'fromDate' => $fromDate,
             'toDate' => $toDate,
+            'selectedYear' => $selectedYear,
+            'selectedMonth' => $selectedMonth,
+            'availableYears' => $this->availableAttendanceYears(),
             'selectedMonthYear' => $selectedMonthYear,
             'viewMode' => $viewMode,
             'accesses' => $this->accesses(),
@@ -1115,10 +1207,12 @@ class AttendancesC extends Controller
         $attendanceTimes = AttendanceTime::where('is_active', true)->orderByDesc('is_default')->orderBy('name')->get();
         $departments = DepartmentM::orderBy('name')->get();
         $canManageAttendance = $this->canManageAttendance();
+        $availableYears = $this->availableAttendanceYears();
 
         return view('hrms.attendance.records.index', compact(
             'attendances',
             'employees',
+            'availableYears',
             'attendanceTypes',
             'attendanceTimes',
             'departments',
@@ -1621,15 +1715,30 @@ class AttendancesC extends Controller
             || $request->filled('to_date')
             || $request->filled('month_year')
             || $request->filled('month')
+            || $request->filled('year')
             || $request->filled('from')
             || $request->filled('to');
 
-        $currentMonthYear = Carbon::now($this->attendanceService->attendanceTimezone())->format('Y-m');
+        $currNow = Carbon::now($this->attendanceService->attendanceTimezone());
+        $currentMonthYear = $currNow->format('Y-m');
+        $selectedYear = $request->input('year', $currNow->format('Y'));
+        $selectedMonth = $request->input('month', $currNow->format('m'));
+
+        if ($request->filled('month_year') && str_contains((string) $request->month_year, '-')) {
+            [$myYear, $myMonth] = explode('-', (string) $request->month_year, 2);
+            $selectedYear = $myYear;
+            $selectedMonth = $myMonth;
+        }
+
         $selectedMonthYear = $request->input('month_year', $hasDateFilter ? ($request->input('month_year') ?: '') : $currentMonthYear);
 
         $filterRequest = clone $request;
-        if (! $hasDateFilter && $currentMonthYear) {
-            $filterRequest->merge(['month_year' => $currentMonthYear]);
+        if (! $hasDateFilter) {
+            $filterRequest->merge([
+                'year' => $selectedYear,
+                'month' => $selectedMonth,
+                'month_year' => $currentMonthYear,
+            ]);
         }
 
         $vFrom = $filterRequest->input('from_date') ?: $filterRequest->input('from');
@@ -1752,7 +1861,8 @@ class AttendancesC extends Controller
 
         $this->normalizeAttendanceCollection($attendances->getCollection());
 
-        $employees = $this->attendanceEmployees();
+        $employees = $this->attendanceEmployees(true, $selectedYear, $selectedMonth);
+        $availableYears = $this->availableAttendanceYears();
         $attendanceTypes = $this->activeAttendanceTypes();
         $canManageAttendance = $this->canManageAttendance();
         $canUnlockAttendance = $this->canUnlockAttendance();
@@ -1787,7 +1897,10 @@ class AttendancesC extends Controller
             'canManageAttendance',
             'canUnlockAttendance',
             'today',
-            'selectedMonthYear'
+            'selectedMonthYear',
+            'availableYears',
+            'selectedYear',
+            'selectedMonth'
         ));
     }
 
@@ -2326,15 +2439,58 @@ class AttendancesC extends Controller
     }
 
     // Helper Methods
-    private function attendanceEmployees()
+    private function availableAttendanceYears(): array
+    {
+        $currY = (int) Carbon::now('Asia/Kolkata')->year;
+        $dbYears = Attendance::query()
+            ->whereNotNull('attendance_date')
+            ->selectRaw('DISTINCT YEAR(attendance_date) as yr')
+            ->pluck('yr')
+            ->map(fn ($y) => (int) $y)
+            ->filter(fn ($y) => $y >= 2024 && $y <= $currY + 1)
+            ->all();
+
+        $years = array_unique(array_merge([$currY], $dbYears));
+        rsort($years);
+
+        return array_map('strval', $years);
+    }
+
+    private function attendanceEmployees(bool $includeHistoricalWithAttendance = false, $selectedYear = null, $selectedMonth = null)
     {
         /** @var User|null $user */
         $user = Auth::user();
         $isEmployeeRole = ($user->role_id ?? null) == 7
             || ($user->system_role_id ?? null) == 7;
 
-        $query = User::whereHas('employee', function ($eq) {
-            $eq->activeEligible();
+        $query = User::whereHas('employee', function ($eq) use ($includeHistoricalWithAttendance, $selectedYear, $selectedMonth) {
+            if ($includeHistoricalWithAttendance) {
+                $eq->where(function ($sub) use ($selectedYear, $selectedMonth) {
+                    $sub->activeEligible()
+                        ->orWhereExists(function ($attQ) use ($selectedYear, $selectedMonth) {
+                            $attQ->select(DB::raw(1))
+                                ->from('attendances')
+                                ->whereColumn('attendances.employee_id', 'employees_new.id');
+
+                            if ($selectedYear && $selectedYear !== 'all' && is_numeric($selectedYear)) {
+                                $yr = (int) $selectedYear;
+                                if ($selectedMonth && $selectedMonth !== 'all' && $selectedMonth !== 'custom' && is_numeric($selectedMonth)) {
+                                    $mo = (int) $selectedMonth;
+                                    $start = Carbon::createFromDate($yr, $mo, 1)->startOfMonth()->toDateString();
+                                    $end = Carbon::createFromDate($yr, $mo, 1)->endOfMonth()->toDateString();
+                                } else {
+                                    $start = Carbon::createFromDate($yr, 1, 1)->startOfYear()->toDateString();
+                                    $end = Carbon::createFromDate($yr, 12, 31)->endOfYear()->toDateString();
+                                }
+                                $attQ->whereBetween('attendances.attendance_date', [$start, $end]);
+                            } elseif ($selectedMonth && $selectedMonth !== 'all' && $selectedMonth !== 'custom' && is_numeric($selectedMonth)) {
+                                $attQ->whereMonth('attendances.attendance_date', (int) $selectedMonth);
+                            }
+                        });
+                });
+            } else {
+                $eq->activeEligible();
+            }
         })->with(['employee.department', 'employee.designation'])->orderBy('name');
         if ($isEmployeeRole || (! $this->canViewAll('attendance.records.view_all') && ! $this->canViewAll('attendance.monthly_report.view_all'))) {
             $ids = ($this->userHasPermission('attendance.monthly_report.view_team') || $this->userHasPermission('attendance.regularization.view_team')) && ! $isEmployeeRole

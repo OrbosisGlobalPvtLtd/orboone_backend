@@ -26,12 +26,20 @@ class FnfSettlementC extends Controller
             $query->where('enterprise_fnf_settlements.status', $request->input('status'));
         }
 
-        if ($request->filled('month')) {
-            $query->where('enterprise_fnf_settlements.settlement_month', $request->input('month'));
+        $now = Carbon::now('Asia/Kolkata');
+        $selectedMonth = $request->has('month')
+            ? $request->input('month')
+            : (string) $now->month;
+        $selectedYear = $request->has('year')
+            ? $request->input('year')
+            : (string) $now->year;
+
+        if ($selectedMonth !== null && $selectedMonth !== '') {
+            $query->where('enterprise_fnf_settlements.settlement_month', (int) $selectedMonth);
         }
 
-        if ($request->filled('year')) {
-            $query->where('enterprise_fnf_settlements.settlement_year', $request->input('year'));
+        if ($selectedYear !== null && $selectedYear !== '') {
+            $query->where('enterprise_fnf_settlements.settlement_year', (int) $selectedYear);
         }
 
         $rows = $query->orderByDesc('enterprise_fnf_settlements.created_at')
@@ -41,7 +49,21 @@ class FnfSettlementC extends Controller
             'accesses' => $this->accesses(),
             'active' => 'enterprise_payroll',
             'rows' => $rows,
-            'employees' => $this->employeeOptions(),
+            'employees' => $this->employeeOptions(false),
+            'filterEmployees' => $this->mergeExitedEmployeesForTable(
+                $this->employeeOptions(),
+                'enterprise_fnf_settlements',
+                function ($q) use ($selectedMonth, $selectedYear) {
+                    if ($selectedMonth !== null && $selectedMonth !== '') {
+                        $q->where('rec.settlement_month', (int) $selectedMonth);
+                    }
+                    if ($selectedYear !== null && $selectedYear !== '') {
+                        $q->where('rec.settlement_year', (int) $selectedYear);
+                    }
+                }
+            ),
+            'selectedMonth' => $selectedMonth,
+            'selectedYear' => $selectedYear,
             'canManage' => $this->userHasPermission('enterprise_fnf.manage'),
         ]);
     }

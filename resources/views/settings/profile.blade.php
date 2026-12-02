@@ -526,7 +526,7 @@
                             </div>
                             <div class="col-md-6 mb-3">
                                 <label class="profile-label">Gender</label>
-                                <select name="gender" class="profile-control section-editable {{ $fieldStatusClass('gender') }}" {{ $fieldSelectStatusAttr('gender') }}>
+                                <select name="gender" class="profile-control section-editable select2-searchable {{ $fieldStatusClass('gender') }}" {{ $fieldSelectStatusAttr('gender') }}>
                                     <option value="">Select Gender</option>
                                     <option value="male" {{ $isGenderSelected('male') ? 'selected' : '' }}>Male</option>
                                     <option value="female" {{ $isGenderSelected('female') ? 'selected' : '' }}>Female</option>
@@ -547,7 +547,7 @@
                             </div>
                             <div class="col-md-6 mb-3">
                                 <label class="profile-label">Experience Type</label>
-                                <select name="experience_type" id="experience_type" class="profile-control section-editable {{ $fieldStatusClass('experience_type') }}" {{ $fieldSelectStatusAttr('experience_type') }}>
+                                <select name="experience_type" id="experience_type" class="profile-control section-editable select2-searchable {{ $fieldStatusClass('experience_type') }}" {{ $fieldSelectStatusAttr('experience_type') }}>
                                     <option value="fresher" {{ $isExpTypeSelected('fresher') ? 'selected' : '' }}>Fresher</option>
                                     <option value="experienced" {{ $isExpTypeSelected('experienced') ? 'selected' : '' }}>Experienced</option>
                                 </select>
@@ -637,7 +637,7 @@
                             </div>
                             <div class="col-md-6 mb-3">
                                 <label class="profile-label">Account Type</label>
-                                <select name="bank_account_type" class="profile-control section-editable {{ $fieldStatusClass('bank_account_type') }}" {{ $fieldSelectStatusAttr('bank_account_type') }}>
+                                <select name="bank_account_type" class="profile-control section-editable select2-searchable {{ $fieldStatusClass('bank_account_type') }}" {{ $fieldSelectStatusAttr('bank_account_type') }}>
                                     <option value="">Select Account Type</option>
                                     <option value="Savings" {{ $isBankTypeSelected('Savings') ? 'selected' : '' }}>Savings</option>
                                     <option value="Current" {{ $isBankTypeSelected('Current') ? 'selected' : '' }}>Current</option>

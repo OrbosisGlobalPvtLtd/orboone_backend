@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Web\AccessControl;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Web\AccessControl\StoreAdminUserRequest;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
@@ -22,7 +23,7 @@ class AdminUserC extends Controller
         'custom_admin',
     ];
 
-    public function index()
+    public function index(Request $request)
     {
         $adminRoleIds = $this->adminRoleIds();
         $select = [
@@ -43,7 +44,7 @@ class AdminUserC extends Controller
             ? 'users.is_app_access'
             : DB::raw('0 as is_app_access');
 
-        $users = DB::table('users')
+        $query = DB::table('users')
             ->leftJoin('roles as primary_roles', 'primary_roles.id', '=', 'users.system_role_id')
             ->select($select)
             ->where(function ($q) use ($adminRoleIds) {
@@ -63,13 +64,52 @@ class AdminUserC extends Controller
                         });
                     }
                 }
-            })
+            });
+
+        if ($request->filled('name')) {
+            $name = trim((string) $request->input('name'));
+            $query->where('users.name', 'like', "%{$name}%");
+        }
+
+        if ($request->filled('email')) {
+            $email = trim((string) $request->input('email'));
+            $query->where('users.email', 'like', "%{$email}%");
+        }
+
+        if ($request->filled('role_id')) {
+            $roleId = (int) $request->input('role_id');
+            $query->where(function ($q) use ($roleId) {
+                $q->where('users.system_role_id', $roleId);
+                if (Schema::hasTable('user_roles')) {
+                    $q->orWhereExists(function ($subQuery) use ($roleId) {
+                        $subQuery->select(DB::raw(1))
+                            ->from('user_roles')
+                            ->whereColumn('user_roles.user_id', 'users.id')
+                            ->where('user_roles.role_id', $roleId);
+                    });
+                }
+            });
+        }
+
+        if ($request->filled('status')) {
+            if ($request->input('status') === 'active') {
+                $query->where('users.is_active', 1);
+            } elseif ($request->input('status') === 'blocked') {
+                $query->where(function ($q) {
+                    $q->where('users.is_active', 0)->orWhereNull('users.is_active');
+                });
+            }
+        }
+
+        $users = $query
             ->orderBy('users.name')
-            ->paginate(15);
+            ->paginate(15)
+            ->withQueryString();
 
         $this->attachRoleSummaries($users);
+        $roles = $this->allRoles();
 
-        return view('access_control.admins.index', compact('users'));
+        return view('access_control.admins.index', compact('users', 'roles'));
     }
 
     public function create()

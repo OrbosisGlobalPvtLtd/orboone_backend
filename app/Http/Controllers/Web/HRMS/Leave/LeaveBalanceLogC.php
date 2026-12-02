@@ -179,10 +179,36 @@ class LeaveBalanceLogC extends Controller
         ];
 
         $currentYear = (int) Carbon::now('Asia/Kolkata')->year;
+        $dbYears = DB::table('leave_balance_logs')
+            ->whereNotNull('created_at')
+            ->selectRaw('DISTINCT YEAR(created_at) as yr')
+            ->orderByDesc('yr')
+            ->pluck('yr')
+            ->map(fn ($y) => (int) $y)
+            ->filter()
+            ->values()
+            ->all();
+        if (!in_array($currentYear, $dbYears, true)) {
+            array_unshift($dbYears, $currentYear);
+        }
+        rsort($dbYears);
         $years = [];
-        for ($y = 2024; $y <= 2030; $y++) {
+        foreach ($dbYears as $y) {
             $years[$y] = (string) $y;
         }
+
+        $filterEmployees = $this->mergeExitedEmployeesForTable(
+            $this->employeeOptions(),
+            'leave_balance_logs',
+            function ($q) use ($selectedMonth, $year) {
+                if ($selectedMonth !== 'all' && $selectedMonth !== '') {
+                    $q->whereMonth('rec.created_at', (int) $selectedMonth);
+                }
+                if ($year) {
+                    $q->whereYear('rec.created_at', (int) $year);
+                }
+            }
+        );
 
         return view('hrms.leave.balance_logs.index', [
             'accesses' => $this->accesses(),
@@ -193,7 +219,7 @@ class LeaveBalanceLogC extends Controller
             'columns' => $columns,
             'defaultMonth' => (string) $currentMonth,
             'filters' => [
-                ['name' => 'employee_id', 'label' => 'Employee', 'type' => 'select', 'options' => $this->employeeOptions()->pluck('display_name', 'id')->toArray()],
+                ['name' => 'employee_id', 'label' => 'Employee', 'type' => 'select', 'options' => $filterEmployees->pluck('display_name', 'id')->toArray()],
                 ['name' => 'action', 'label' => 'Action', 'type' => 'select', 'options' => $actions],
                 ['name' => 'month', 'label' => 'Month', 'type' => 'select', 'options' => $months, 'placeholder' => ''],
                 ['name' => 'year', 'label' => 'Year', 'type' => 'select', 'options' => $years, 'placeholder' => '', 'default' => (string) $year],

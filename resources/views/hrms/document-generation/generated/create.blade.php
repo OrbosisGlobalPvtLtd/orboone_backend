@@ -31,6 +31,34 @@
         font-weight: 500 !important;
     }
 
+    .smart-select-wrapper .smart-select-icon {
+        z-index: 3;
+        pointer-events: none;
+    }
+
+    .smart-select-wrapper .select2-container--default .select2-selection--single .select2-selection__rendered {
+        padding-left: 44px !important;
+    }
+
+    .smart-select-wrapper .select2-container ~ .smart-select-arrow {
+        display: none !important;
+    }
+
+    .smart-form-field .orbo-date-picker-display,
+    .smart-form-field input[data-date-picker] {
+        height: 48px !important;
+        border-radius: 12px !important;
+        border: 1.5px solid #E2E8F0 !important;
+        background-color: #FFFFFF !important;
+        font-size: 13.5px !important;
+        font-weight: 600 !important;
+        color: #1E293B !important;
+    }
+
+    .flatpickr-calendar {
+        z-index: 99999 !important;
+    }
+
     .select2-container--default .select2-selection--single .select2-selection__arrow {
         height: 46px !important;
         right: 14px !important;
@@ -727,7 +755,7 @@
                             <label class="smart-form-label">Choose Document Template <span class="text-danger">*</span></label>
                             <div class="smart-select-wrapper">
                                 <i class="fas fa-file-signature smart-select-icon" id="document_type_icon"></i>
-                                <select id="document_type_select" class="smart-select text-dark shadow-sm">
+                                <select id="document_type_select" class="smart-select select2-searchable text-dark shadow-sm" data-allow-clear="false" data-minimum-results-for-search="0">
                                     @foreach($documentTypes as $key => $label)
                                     <option value="{{ $key }}">{{ $label }}</option>
                                     @endforeach
@@ -827,6 +855,9 @@
 
     </div>
 </div>
+<div class="d-none">
+    <x-form.date-picker name="_orbo_dp_init" id="_orbo_dp_init" />
+</div>
 @endsection
 
 @push('scripts')
@@ -856,7 +887,7 @@
                 let val = input.value;
                 
                 // Format dates nicely
-                if (input.type === 'date' && val) {
+                if ((input.type === 'date' || input.hasAttribute('data-date-picker')) && val) {
                     try {
                         const dateObj = new Date(val);
                         if (!isNaN(dateObj.getTime())) {
@@ -1058,11 +1089,13 @@
                     inputHtml = `<textarea name="manual_fields[${field.name}]" id="field_${field.name}" data-template="${escapedTemplate}" class="smart-form-control" rows="4" ${autofillData} ${reqAttr} ${readonlyAttr} placeholder="${field.placeholder || ''}">${val}</textarea>`;
                 } else if (field.type === 'select') {
                     const opts = field.options || [];
-                    inputHtml = `<select name="manual_fields[${field.name}]" id="field_${field.name}" class="smart-select" ${autofillData} ${reqAttr}>`;
+                    inputHtml = `<select name="manual_fields[${field.name}]" id="field_${field.name}" class="smart-select select2-searchable" data-allow-clear="false" ${autofillData} ${reqAttr}>`;
                     opts.forEach(o => {
                         inputHtml += `<option value="${o}" ${o === val ? 'selected' : ''}>${o}</option>`;
                     });
                     inputHtml += `</select>`;
+                } else if (field.type === 'date') {
+                    inputHtml = `<input type="text" name="manual_fields[${field.name}]" id="field_${field.name}" class="smart-form-control orbo-date-picker" data-date-picker="true" placeholder="dd-mm-yyyy" autocomplete="off" value="${val}" ${autofillData} ${reqAttr} ${readonlyAttr}>`;
                 } else {
                     inputHtml = `<input type="${field.type}" name="manual_fields[${field.name}]" id="field_${field.name}" class="smart-form-control" value="${val}" ${autofillData} ${reqAttr} ${readonlyAttr}>`;
                 }
@@ -1148,6 +1181,15 @@
             });
         }
 
+        // Initialize Select2 searchable dropdowns & Orbo theme date pickers inside dynamic form
+        const dynamicContainer = document.getElementById('dynamic_form_container');
+        if (typeof window.initSearchableSelects === 'function') {
+            window.initSearchableSelects(dynamicContainer, true);
+        }
+        if (typeof window.initOrboDatePickers === 'function') {
+            window.initOrboDatePickers(dynamicContainer);
+        }
+
         // Attach pronoun & prefix change listeners for automatic synchronization
         const prefixEl = document.getElementById('field_employee_prefix');
         const subjectEl = document.getElementById('field_gender_pronoun_subject');
@@ -1155,11 +1197,24 @@
         const subjectCapEl = document.getElementById('field_gender_pronoun_subject_capitalized');
         const objectEl = document.getElementById('field_gender_pronoun_object');
 
-        if (prefixEl) prefixEl.addEventListener('change', function() { synchronizePronouns('prefix'); debouncedPreview(); });
-        if (subjectEl) subjectEl.addEventListener('change', function() { synchronizePronouns('subject'); debouncedPreview(); });
-        if (possessiveEl) possessiveEl.addEventListener('change', function() { synchronizePronouns('possessive'); debouncedPreview(); });
-        if (subjectCapEl) subjectCapEl.addEventListener('change', function() { synchronizePronouns('subject_cap'); debouncedPreview(); });
-        if (objectEl) objectEl.addEventListener('change', function() { synchronizePronouns('object'); debouncedPreview(); });
+        const bindPronounSync = function(el, source) {
+            if (!el) return;
+            const handler = function() {
+                synchronizePronouns(source);
+                debouncedPreview();
+            };
+            if (typeof window.jQuery !== 'undefined') {
+                window.jQuery(el).on('change', handler);
+            } else {
+                el.addEventListener('change', handler);
+            }
+        };
+
+        bindPronounSync(prefixEl, 'prefix');
+        bindPronounSync(subjectEl, 'subject');
+        bindPronounSync(possessiveEl, 'possessive');
+        bindPronounSync(subjectCapEl, 'subject_cap');
+        bindPronounSync(objectEl, 'object');
 
         // Trigger dynamic auto-fill if employee is already selected
         handleEmployeeAutofill();
@@ -1266,6 +1321,15 @@
             if (possessiveInput) possessiveInput.value = 'his';
             if (subjectCapInput) subjectCapInput.value = 'He';
             if (objectInput) objectInput.value = 'him';
+        }
+
+        // Sync Select2 UI for synchronized pronoun dropdowns
+        if (typeof window.jQuery !== 'undefined') {
+            [prefixInput, subjectInput, possessiveInput, subjectCapInput, objectInput].forEach(el => {
+                if (el && window.jQuery(el).hasClass('select2-hidden-accessible')) {
+                    window.jQuery(el).trigger('change.select2');
+                }
+            });
         }
 
         // Update all paragraph textareas
@@ -1546,6 +1610,12 @@
                     // Set value
                     if (val !== undefined && val !== null && val !== '') {
                         input.value = val;
+                        if (input._flatpickr) {
+                            input._flatpickr.setDate(val, false, 'Y-m-d');
+                        }
+                        if (typeof window.jQuery !== 'undefined' && window.jQuery(input).hasClass('select2-hidden-accessible')) {
+                            window.jQuery(input).trigger('change.select2');
+                        }
                         // Trigger input event to run calculation listeners automatically
                         input.dispatchEvent(new Event('input'));
                     }
@@ -1583,9 +1653,12 @@
     }
 
     // Automatic Form Selector based on Dropdown
-    document.getElementById('document_type_select').addEventListener('change', function() {
-        const selectedType = this.value;
-        const selectedText = this.options[this.selectedIndex].text;
+    function handleDocumentTypeChange() {
+        const selectEl = document.getElementById('document_type_select');
+        if (!selectEl || selectEl.selectedIndex < 0) return;
+
+        const selectedType = selectEl.value;
+        const selectedText = selectEl.options[selectEl.selectedIndex].text;
 
         document.getElementById('document_type_input').value = selectedType;
         document.getElementById('preview_doc_type_badge').innerText = selectedText;
@@ -1620,7 +1693,13 @@
 
         // Rebuild form fields based on config
         buildDynamicForm(selectedType);
-    });
+    }
+
+    if (typeof window.jQuery !== 'undefined') {
+        window.jQuery('#document_type_select').on('change', handleDocumentTypeChange);
+    } else {
+        document.getElementById('document_type_select').addEventListener('change', handleDocumentTypeChange);
+    }
 
     // Open Full Document Preview in a New Tab
     function openPreviewInNewTab() {
@@ -1905,6 +1984,14 @@
                     debouncedPreview();
                 }
             });
+
+            if (typeof window.jQuery !== 'undefined') {
+                window.jQuery('#dynamic_form_container').on('change', 'select.select2-searchable', function() {
+                    evaluateConditionalVisibility();
+                    updateParagraphsWithPlaceholders();
+                    debouncedPreview();
+                });
+            }
         }
         // Attach send_email checkbox logic
         const sendEmailCheckbox = document.getElementById('send_email_checkbox');

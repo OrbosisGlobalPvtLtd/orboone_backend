@@ -34,21 +34,29 @@ class AssetAllocationC extends Controller
             $query->where('status', $request->status);
         }
 
-        $assetAllocations = $query->latest()->paginate(10);
+        $perPageInput = $request->input('per_page', 25);
+        if ($perPageInput === 'all' || (int) $perPageInput === -1) {
+            $total = (clone $query)->count();
+            $perPage = $total > 0 ? $total : 25;
+        } else {
+            $perPage = in_array((int) $perPageInput, [10, 25, 50, 100, 250], true) ? (int) $perPageInput : 25;
+        }
+
+        $assetAllocations = $query->latest()->paginate($perPage)->withQueryString();
         
         return view('hrms.employee.asset_allocations.index', compact('assetAllocations'));
     }
 
     public function create()
     {
-        $employees = Employee::with('user')->get();
+        $employees = Employee::active()->with('user')->get();
         return view('hrms.employee.asset_allocations.create', compact('employees'));
     }
 
     public function store(Request $request)
     {
         $request->validate([
-            'employee_id' => 'required|exists:employees,id',
+            'employee_id' => 'required|exists:employees_new,id',
             'asset_type' => 'required|string',
             'issue_date' => 'required|date',
             'status' => 'required|in:Active,Returned',
@@ -80,14 +88,17 @@ class AssetAllocationC extends Controller
 
     public function edit(AssetAllocation $assetAllocation)
     {
-        $employees = Employee::with('user')->get();
+        $employees = Employee::active()
+            ->orWhere('id', $assetAllocation->employee_id)
+            ->with('user')
+            ->get();
         return view('hrms.employee.asset_allocations.edit', compact('assetAllocation', 'employees'));
     }
 
     public function update(Request $request, AssetAllocation $assetAllocation)
     {
         $request->validate([
-            'employee_id' => 'required|exists:employees,id',
+            'employee_id' => 'required|exists:employees_new,id',
             'asset_type' => 'required|string',
             'issue_date' => 'required|date',
             'status' => 'required|in:Active,Returned',

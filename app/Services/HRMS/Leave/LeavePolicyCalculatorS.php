@@ -75,7 +75,8 @@ class LeavePolicyCalculatorS
         $deductedDaysExact = '0.000000';
 
         foreach ($dateRows as $row) {
-            $unit = $isHalfDay ? '0.500000' : '1.000000';
+            $isHalfDayHolidayRow = ! empty($row['is_half_day_holiday']);
+            $unit = ($isHalfDay || $isHalfDayHolidayRow) ? '0.500000' : '1.000000';
             if (! empty($row['is_working_day'])) {
                 $workingDaysCount++;
                 if (! empty($row['deduct_as_leave'])) {

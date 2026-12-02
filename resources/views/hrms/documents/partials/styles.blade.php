@@ -456,6 +456,40 @@
         gap: 12px !important;
     }
 
+    /* Scrollable modal body (keeps header & footer fixed, prevents outer modal scroll) */
+    .modal-dialog-scrollable {
+        max-height: calc(100vh - 3.5rem) !important;
+    }
+
+    .modal-dialog-scrollable .modal-content {
+        max-height: calc(100vh - 3.5rem) !important;
+        display: flex !important;
+        flex-direction: column !important;
+        overflow: hidden !important;
+    }
+
+    @media (max-width: 575.98px) {
+        .modal-dialog-scrollable {
+            max-height: calc(100vh - 1rem) !important;
+        }
+
+        .modal-dialog-scrollable .modal-content {
+            max-height: calc(100vh - 1rem) !important;
+        }
+    }
+
+    .modal-dialog-scrollable .dm-modal-header,
+    .modal-dialog-scrollable .dm-modal-footer {
+        flex-shrink: 0 !important;
+    }
+
+    .modal-dialog-scrollable .dm-modal-body {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        overflow-y: auto !important;
+        overscroll-behavior: contain;
+    }
+
     /* Modal Form Fields */
     .dm-form-group {
         display: flex !important;

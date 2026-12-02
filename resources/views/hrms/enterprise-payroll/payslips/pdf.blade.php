@@ -274,22 +274,26 @@
         ? 'data:image/png;base64,' . base64_encode(file_get_contents($footerPath))
         : (isset($isPreview) && $isPreview ? asset('assets/hrms/document-letterhead/footer.png') : $footerPath);
 
-    // Resolve Active HR Signatory via optimized Model helper
+    // Resolve Active Payroll Policy Signatory (DB) with Active HR fallback
+    $payrollPolicy = $payrollPolicy ?? app(\App\Services\HRMS\EnterprisePayroll\EnterprisePayrollPolicyS::class)->getActivePolicy();
     $activeHr = $activeHr ?? \App\Models\HRMS\Employee\EmployeeM::currentActiveHrManager();
-    $hrName = $activeHr?->display_name ?? $activeHr?->user?->name ?? 'Authorized Signatory';
-    $hrDesignation = $activeHr?->designation?->name ?? ($activeHr ? 'Human Resource Manager' : 'Authorized Signatory');
+    $hrName = !empty($payrollPolicy->payslip_signatory_name)
+        ? $payrollPolicy->payslip_signatory_name
+        : ($activeHr?->display_name ?? $activeHr?->user?->name ?? 'Authorized Signatory');
+    $hrDesignation = !empty($payrollPolicy->payslip_signatory_designation)
+        ? $payrollPolicy->payslip_signatory_designation
+        : ($activeHr?->designation?->name ?? ($activeHr ? 'Human Resource Manager' : 'Authorized Signatory'));
 
-    // Signature (Dynamic signature with fallback)
+    // Signature from DB (Payroll Policy signature -> Company Seal fallback)
     $signatureSrc = null;
-    $hrSlug = \Illuminate\Support\Str::slug($hrName);
-    $specificSig = public_path("assets/hrms/document-letterhead/{$hrSlug}_signature.png");
-    $vanshikaSig = public_path('assets/hrms/document-letterhead/vanshika_signature.png');
-
-    if (is_file($specificSig)) {
-        $signatureSrc = 'data:image/png;base64,' . base64_encode(file_get_contents($specificSig));
-    } elseif ($activeHr && is_file($vanshikaSig) && str_contains(strtolower($hrName), 'vanshika')) {
-        $signatureSrc = 'data:image/png;base64,' . base64_encode(file_get_contents($vanshikaSig));
-    } elseif (!empty($companySettings->seal)) {
+    if (!empty($payrollPolicy->payslip_signature_path)) {
+        $policySigPath = storage_path('app/public/' . $payrollPolicy->payslip_signature_path);
+        if (is_file($policySigPath)) {
+            $mime = mime_content_type($policySigPath) ?: 'image/png';
+            $signatureSrc = 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($policySigPath));
+        }
+    }
+    if (!$signatureSrc && !empty($companySettings->seal)) {
         $sealPath = storage_path('app/public/' . $companySettings->seal);
         if (is_file($sealPath)) {
             $mime = mime_content_type($sealPath) ?: 'image/jpeg';
@@ -497,7 +501,12 @@
                     <td class="lbl">Date of Joining</td>
                     <td class="val">{{ !empty($employee->joining_date) ? date('d F Y', strtotime($employee->joining_date)) : '-' }}</td>
                     <td class="lbl">Location</td>
-                    <td class="val">{{ optional($employee->profile)->work_location ?? $employee->location ?? 'Indore' }}</td>
+                    <td class="val">{{ match (strtolower(trim((string) ($employee->work_mode ?? '')))) {
+                        'wfh', 'remote' => 'Remote',
+                        'wfo', 'office' => 'Office',
+                        'hybrid' => 'Hybrid',
+                        default => optional($employee->profile)->work_location ?? $employee->location ?? 'Office',
+                    } }}</td>
                 </tr>
                 <tr>
                     <td class="lbl">Pay Period</td>
@@ -661,7 +670,7 @@
                     @endif
                 </div>
                 <div style="font-weight: bold; color: #111827;">{{ $hrName }}</div>
-                <div style="color: #475569; font-size: 9.5px;">Human Resource Manager</div>
+                <div style="color: #475569; font-size: 9.5px;">{{ $hrDesignation }}</div>
             </div>
         </div>
     </div>

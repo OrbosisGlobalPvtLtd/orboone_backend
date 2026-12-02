@@ -37,18 +37,82 @@ class SalaryStructureC extends Controller
             $query->where('enterprise_salary_structures.stage', $request->input('stage'));
         }
 
-        if ($request->filled('status')) {
-            $query->where('enterprise_salary_structures.status', $request->input('status'));
+        $today = Carbon::now('Asia/Kolkata')->toDateString();
+        $selectedStatus = $request->has('status')
+            ? (string) $request->input('status', '')
+            : 'active';
+
+        if ($selectedStatus === 'exited') {
+            $query->where(function ($q) use ($today) {
+                $q->where('employees_new.is_active', 0)
+                  ->orWhereIn('employees_new.employment_status', ['terminated', 'exit', 'resigned', 'relieved', 'inactive'])
+                  ->orWhere(function ($rq) use ($today) {
+                      $rq->whereNotNull('employees_new.relieving_date')
+                         ->where('employees_new.relieving_date', '<=', $today);
+                  });
+            });
+        } elseif ($selectedStatus === 'active') {
+            $query->where('enterprise_salary_structures.status', 'active')
+                ->where('employees_new.employment_status', 'active')
+                ->where(function ($q) {
+                    $q->whereNull('employees_new.is_active')->orWhere('employees_new.is_active', 1);
+                })
+                ->where(function ($q) use ($today) {
+                    $q->whereNull('employees_new.relieving_date')->orWhere('employees_new.relieving_date', '>', $today);
+                });
+        } elseif ($selectedStatus !== '' && $selectedStatus !== 'all') {
+            $query->where('enterprise_salary_structures.status', $selectedStatus);
         }
 
         $rows = $query->orderByDesc('enterprise_salary_structures.effective_from')
             ->get();
 
+        $allStatsBase = EnterpriseSalaryStructureM::query();
+        $stats = [
+            'active' => (clone $allStatsBase)->where('status', 'active')->count(),
+            'inactive' => (clone $allStatsBase)->where('status', 'inactive')->count(),
+            'permanent' => (clone $allStatsBase)->where('status', 'active')->where('stage', 'permanent')->count(),
+            'monthly_ctc_sum' => (float) (clone $allStatsBase)->where('status', 'active')->sum('monthly_ctc'),
+        ];
+
+        $createEmployees = $this->employeeOptions();
+        $filterEmployees = clone $createEmployees;
+        $activeIds = $filterEmployees->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        $exitedEmpRows = EnterpriseSalaryStructureM::query()
+            ->join('employees_new as emp', 'emp.id', '=', 'enterprise_salary_structures.employee_id')
+            ->leftJoin('users as u', 'u.id', '=', 'emp.user_id')
+            ->where(function ($q) use ($today) {
+                $q->where('emp.is_active', 0)
+                  ->orWhereIn('emp.employment_status', ['terminated', 'exit', 'resigned', 'relieved', 'inactive'])
+                  ->orWhere(function ($rq) use ($today) {
+                      $rq->whereNotNull('emp.relieving_date')
+                         ->where('emp.relieving_date', '<=', $today);
+                  });
+            })
+            ->select('emp.id', DB::raw("CONCAT(COALESCE(u.name, emp.employee_code, 'N/A'), ' [Exited]') as display_name"))
+            ->distinct()
+            ->orderByRaw("COALESCE(u.name, emp.employee_code)")
+            ->get();
+
+        foreach ($exitedEmpRows as $exRow) {
+            if (!in_array((int) $exRow->id, $activeIds, true)) {
+                $filterEmployees->push((object) [
+                    'id' => $exRow->id,
+                    'display_name' => $exRow->display_name,
+                ]);
+                $activeIds[] = (int) $exRow->id;
+            }
+        }
+
         return view('hrms.enterprise-payroll.salary-structures.index', [
             'accesses' => $this->accesses(),
             'active' => 'enterprise_payroll',
             'rows' => $rows,
-            'employees' => $this->employeeOptions(),
+            'employees' => $createEmployees,
+            'filterEmployees' => $filterEmployees,
+            'selectedStatus' => $selectedStatus,
+            'stats' => $stats,
             'canManage' => $this->userHasPermission('enterprise_salary_structure.manage'),
             'componentRulePreview' => $componentRulePreview,
         ]);

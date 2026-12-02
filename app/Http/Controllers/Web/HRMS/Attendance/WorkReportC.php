@@ -307,12 +307,39 @@ class WorkReportC extends Controller
             } catch (\Throwable $e) {}
         }
 
-        // Get employees dropdown depending on role visibility (Active & Approved only)
+        // Get employees dropdown depending on role visibility (Active & Approved + Exited with logs in selected period)
         $isAdminOrManager = $isHrOrAdmin || $isManager;
-        $employees = $this->attendanceEmployees($isHrOrAdmin, $isManager, $teamEmpIds);
+        $employees = $this->attendanceEmployees(
+            $isHrOrAdmin,
+            $isManager,
+            $teamEmpIds,
+            (int) $selectedYear,
+            $isCustomDate ? 'custom' : (string) $selectedMonth,
+            $hasSingleDate ? $request->date : null,
+            $isCustomDate ? $request->from_date : null,
+            $isCustomDate ? $request->to_date : null
+        );
+
+        $dbYears = WorkLog::query()
+            ->whereNotNull('work_date')
+            ->selectRaw('DISTINCT YEAR(work_date) as yr')
+            ->orderByDesc('yr')
+            ->pluck('yr')
+            ->map(fn ($y) => (string) $y)
+            ->filter()
+            ->values()
+            ->all();
+        if (!in_array((string) $currentYear, $dbYears, true)) {
+            array_unshift($dbYears, (string) $currentYear);
+        }
+        rsort($dbYears);
+        $availableYears = [];
+        foreach ($dbYears as $y) {
+            $availableYears[$y] = $y;
+        }
 
         $filters = [
-            'years' => get_filter_years(1, 4),
+            'years' => $availableYears,
             'selected_year' => (string) $selectedYear,
             'current_year' => (string) $currentYear,
             'months' => get_filter_months(true),
@@ -331,8 +358,16 @@ class WorkReportC extends Controller
         return view('hrms.attendance.work-reports.index', compact('workLogs', 'employeeSummaries', 'employees', 'isAdminOrManager', 'statsSummary', 'filters'));
     }
 
-    private function attendanceEmployees(bool $isHrOrAdmin, bool $isManager, array $teamEmpIds = [])
-    {
+    private function attendanceEmployees(
+        bool $isHrOrAdmin,
+        bool $isManager,
+        array $teamEmpIds = [],
+        ?int $selectedYear = null,
+        ?string $selectedMonth = null,
+        ?string $singleDate = null,
+        ?string $fromDate = null,
+        ?string $toDate = null
+    ) {
         if (! $isHrOrAdmin && ! $isManager) {
             return collect();
         }
@@ -360,7 +395,61 @@ class WorkReportC extends Controller
             ->with(['employee.department', 'employee.designation'])
             ->orderBy('name');
 
-        return $query->get();
+        $activeUsers = $query->get();
+        $activeEmpIds = $activeUsers->map(fn ($u) => optional($u->employee)->id)->filter()->all();
+
+        // Include exited/inactive employees who have work logs in the selected period
+        $exitedLogQuery = WorkLog::query()
+            ->whereHas('employee', function ($eq) use ($isHrOrAdmin, $teamEmpIds) {
+                $eq->where(function ($q) {
+                    $q->where('is_active', 0)
+                      ->orWhereIn('employment_status', ['terminated', 'exit', 'resigned', 'relieved', 'inactive'])
+                      ->orWhere(function ($rq) {
+                          $rq->whereNotNull('relieving_date')
+                             ->whereDate('relieving_date', '<', now()->toDateString());
+                      });
+                });
+
+                if (! $isHrOrAdmin) {
+                    $allowed = array_values(array_unique(array_filter(array_merge($teamEmpIds, array_filter([$this->ownEmployeeId()])))));
+                    $eq->whereIn('id', $allowed);
+                }
+            });
+
+        if (!empty($singleDate)) {
+            $exitedLogQuery->whereDate('work_date', $singleDate);
+        } elseif ($selectedMonth === 'custom' || !empty($fromDate) || !empty($toDate)) {
+            if (!empty($fromDate)) {
+                $exitedLogQuery->whereDate('work_date', '>=', $fromDate);
+            }
+            if (!empty($toDate)) {
+                $exitedLogQuery->whereDate('work_date', '<=', $toDate);
+            }
+        } elseif ($selectedYear && $selectedMonth && is_numeric($selectedMonth)) {
+            $mDate = Carbon::createFromDate($selectedYear, (int) $selectedMonth, 1);
+            $exitedLogQuery->whereBetween('work_date', [
+                $mDate->copy()->startOfMonth()->toDateString(),
+                $mDate->copy()->endOfMonth()->toDateString(),
+            ]);
+        }
+
+        $exitedEmpIds = $exitedLogQuery->distinct()->pluck('employee_id')->filter()->diff($activeEmpIds)->values()->all();
+
+        if (!empty($exitedEmpIds)) {
+            $exitedUsers = User::whereHas('employee', function ($eq) use ($exitedEmpIds) {
+                    $eq->whereIn('id', $exitedEmpIds);
+                })
+                ->with(['employee.department', 'employee.designation'])
+                ->orderBy('name')
+                ->get()
+                ->each(function ($u) {
+                    $u->is_exited_in_period = true;
+                });
+
+            return $activeUsers->concat($exitedUsers);
+        }
+
+        return $activeUsers;
     }
 
     public function employeeHistory(int|string $employeeId, Request $request)

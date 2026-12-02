@@ -469,6 +469,7 @@
     }
 
     .leave-avatar {
+        position: relative;
         width: 38px;
         height: 38px;
         border-radius: 12px;
@@ -484,9 +485,12 @@
     }
 
     .leave-avatar img {
+        position: absolute;
+        inset: 0;
         width: 100%;
         height: 100%;
         object-fit: cover;
+        z-index: 1;
     }
 
     .leave-employee-name {

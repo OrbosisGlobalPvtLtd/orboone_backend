@@ -661,9 +661,12 @@
         flex-shrink:0;
     }
 
-    /* .page-content{
-        padding:calc(var(--topbar-height) + 20px) 20px 20px;
-    } */
+    .page-content{
+        min-height: 100vh;
+        width: 100%;
+        padding-top: var(--topbar-height, 56px);
+        box-sizing: border-box;
+    }
 
     .overlay{
         position:fixed;

@@ -5,8 +5,11 @@ namespace App\Http\Controllers\Web\HRMS\Leave;
 use App\Http\Controllers\Controller;
 use App\Models\Core\AccessM;
 use App\Models\HRMS\Leave\HolidayM;
+use App\Services\HRMS\Attendance\HolidayAttendanceSyncService;
+use App\Services\HRMS\Notification\NotificationS;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 
 class HolidayC extends Controller
 {
@@ -56,58 +59,110 @@ class HolidayC extends Controller
             'title' => 'required|string|max:180',
             'holiday_date' => 'required|date',
             'holiday_type' => 'nullable|string|max:80',
+            'day_mode' => 'nullable|in:full_day,first_half_off,second_half_off',
             'is_national' => 'nullable|boolean',
             'is_optional' => 'nullable|boolean',
             'is_working_day_override' => 'nullable|boolean',
             'is_active' => 'nullable|boolean',
         ]);
 
-        HolidayM::updateOrCreate(
+        $isWorkingOverride = $request->boolean('is_working_day_override');
+
+        $holiday = HolidayM::updateOrCreate(
             ['holiday_date' => $data['holiday_date'], 'title' => $data['title']],
             array_merge($data, [
                 'created_by_user_id' => Auth::id(),
+                'day_mode' => $isWorkingOverride ? 'full_day' : ($data['day_mode'] ?? 'full_day'),
                 'is_national' => $request->boolean('is_national'),
                 'is_optional' => $request->boolean('is_optional'),
-                'is_working_day_override' => $request->boolean('is_working_day_override'),
+                'is_working_day_override' => $isWorkingOverride,
                 'is_active' => $request->boolean('is_active', true),
             ])
         );
 
-        return back()->with('success', 'Holiday saved successfully.');
+        if ($holiday->wasRecentlyCreated && $holiday->is_active && ! $holiday->is_working_day_override) {
+            try {
+                app(NotificationS::class)->notifyHolidayAdded($holiday);
+            } catch (\Throwable $e) {
+                Log::warning('Holiday added notification failed', [
+                    'holiday_id' => $holiday->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        $syncResult = app(HolidayAttendanceSyncService::class)->syncDateIfPastOrToday($data['holiday_date']);
+
+        return $this->redirectWithSyncFeedback('Holiday saved successfully.', [$syncResult]);
     }
 
     public function update(Request $request, $id)
     {
         $holiday = HolidayM::findOrFail($id);
+        $previousDate = optional($holiday->holiday_date)->format('Y-m-d');
+        $previousTitle = $holiday->title;
 
         $data = $request->validate([
             'title' => 'required|string|max:180',
             'holiday_date' => 'required|date',
             'holiday_type' => 'nullable|string|max:80',
+            'day_mode' => 'nullable|in:full_day,first_half_off,second_half_off',
             'is_national' => 'nullable|boolean',
             'is_optional' => 'nullable|boolean',
             'is_working_day_override' => 'nullable|boolean',
             'is_active' => 'nullable|boolean',
         ]);
 
+        $isWorkingOverride = $request->boolean('is_working_day_override');
+
         $holiday->update([
             'title' => $data['title'],
             'holiday_date' => $data['holiday_date'],
             'holiday_type' => $data['holiday_type'] ?? 'company',
+            'day_mode' => $isWorkingOverride ? 'full_day' : ($data['day_mode'] ?? 'full_day'),
             'is_national' => $request->boolean('is_national'),
             'is_optional' => $request->boolean('is_optional'),
-            'is_working_day_override' => $request->boolean('is_working_day_override'),
+            'is_working_day_override' => $isWorkingOverride,
             'is_active' => $request->boolean('is_active'),
         ]);
 
-        return back()->with('success', 'Holiday updated successfully.');
+        try {
+            app(NotificationS::class)->notifyHolidayUpdated($holiday, $previousDate, $previousTitle);
+        } catch (\Throwable $e) {
+            Log::warning('Holiday updated notification failed', [
+                'holiday_id' => $holiday->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
+        $syncService = app(HolidayAttendanceSyncService::class);
+        $results = [$syncService->syncDateIfPastOrToday($data['holiday_date'])];
+        if ($previousDate && $previousDate !== $data['holiday_date']) {
+            $results[] = $syncService->syncDateIfPastOrToday($previousDate);
+        }
+
+        return $this->redirectWithSyncFeedback('Holiday updated successfully.', $results);
     }
 
     public function destroy($id)
     {
-        HolidayM::findOrFail($id)->delete();
+        $holiday = HolidayM::findOrFail($id);
+        $holidaySnapshot = clone $holiday;
+        $date = optional($holiday->holiday_date)->format('Y-m-d');
+        $holiday->delete();
 
-        return back()->with('success', 'Holiday removed successfully.');
+        try {
+            app(NotificationS::class)->notifyHolidayDeleted($holidaySnapshot);
+        } catch (\Throwable $e) {
+            Log::warning('Holiday deleted notification failed', [
+                'holiday_id' => $holidaySnapshot->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
+        $results = $date ? [app(HolidayAttendanceSyncService::class)->syncDateIfPastOrToday($date)] : [];
+
+        return $this->redirectWithSyncFeedback('Holiday removed successfully.', $results);
     }
 
     public function cloneYear(Request $request)
@@ -140,6 +195,7 @@ class HolidayC extends Controller
                     'title' => $holiday->title,
                     'holiday_date' => $newDate,
                     'holiday_type' => $holiday->holiday_type,
+                    'day_mode' => $holiday->day_mode ?? 'full_day',
                     'is_national' => (bool) $holiday->is_national,
                     'is_optional' => (bool) $holiday->is_optional,
                     'is_working_day_override' => (bool) $holiday->is_working_day_override,
@@ -152,6 +208,29 @@ class HolidayC extends Controller
 
         return redirect()->route('hrms.holidays.index', ['year' => $targetYear])
             ->with('success', "Copied {$created} holidays from {$sourceYear} to {$targetYear}. You can now review and adjust festival dates.");
+    }
+
+    private function redirectWithSyncFeedback(string $baseMessage, array $syncResults)
+    {
+        $totalUpdated = 0;
+        $lockedDates = [];
+
+        foreach ($syncResults as $result) {
+            $totalUpdated += (int) ($result['updated'] ?? 0);
+            if (! empty($result['skipped_payroll_locked']) && ! empty($result['date'])) {
+                $lockedDates[] = $result['date'];
+            }
+        }
+
+        $message = $baseMessage;
+        if ($totalUpdated > 0) {
+            $message .= " Attendance auto-synced ({$totalUpdated} record(s) updated).";
+        }
+        if ($lockedDates !== []) {
+            $message .= ' Payroll is locked for ' . implode(', ', array_unique($lockedDates)) . ', so attendance auto-sync was skipped for locked period.';
+        }
+
+        return back()->with('success', $message);
     }
 
     private function accesses()

@@ -4,321 +4,270 @@
 
 @section('_content')
 @php
-use Illuminate\Support\Facades\Route;
+    use Illuminate\Support\Facades\Route;
 
-$meta = $dashboard['meta'] ?? [];
-$cards = $dashboard['cards'] ?? [];
-$quickActions = $dashboard['quick_actions'] ?? [];
-$attendanceCards = $dashboard['attendance_cards'] ?? [];
-$employeeCards = $dashboard['employee_cards'] ?? [];
-$actionRequired = $dashboard['action_required'] ?? [];
-$liveAttendance = $dashboard['live_attendance'] ?? [];
-$charts = $dashboard['charts'] ?? [];
-$recentActivities = $dashboard['recent_activities'] ?? [];
+    $meta = $dashboard['meta'] ?? [];
+    $cards = $dashboard['cards'] ?? [];
+    $attendanceCards = collect($dashboard['attendance_cards'] ?? [])->keyBy('label');
+    $actionRequired = collect($dashboard['action_required'] ?? []);
+    $payroll = $dashboard['payroll'] ?? [];
+    $leave = $dashboard['leave'] ?? [];
+    $charts = $dashboard['charts'] ?? [];
 
-$blockedEmployees = collect($dashboard['tables']['blocked_employees'] ?? []);
-$pendingLeaves = collect($dashboard['tables']['pending_leaves'] ?? []);
-$pendingProfiles = collect($dashboard['tables']['pending_profiles'] ?? []);
-$pendingDocuments = collect($dashboard['tables']['pending_documents'] ?? []);
-$lifecycle = $dashboard['lifecycle'] ?? [];
-$leave = $dashboard['leave'] ?? [];
-$payroll = $dashboard['payroll'] ?? [];
-$documents = $dashboard['documents'] ?? [];
-$announcements = $dashboard['announcements'] ?? [];
-$system = $dashboard['system'] ?? [];
-$systemHealth = $dashboard['system_health'] ?? [];
+    $yearly = $charts['yearly_analysis'] ?? [];
+    $selectedYear = $yearly['year'] ?? now()->year;
+    $availableYears = $yearly['available_years'] ?? [$selectedYear];
+    $yLabels = $yearly['labels'] ?? ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    $yAtt = $yearly['attendance'] ?? [];
+    $yAttTotals = $yAtt['totals'] ?? ['present' => 0, 'late' => 0, 'absent' => 0];
+    $yLeave = $yearly['leave'] ?? [];
+    $yLeaveTotals = $yLeave['totals'] ?? ['approved' => 0, 'pending' => 0, 'rejected' => 0, 'approved_days' => 0];
+    $yPay = $yearly['payroll'] ?? [];
+    $yPayTotals = $yPay['totals'] ?? ['gross' => 0, 'net' => 0, 'deductions' => 0, 'runs' => 0];
+    $yWf = $yearly['workforce'] ?? [];
+    $yWfTotals = $yWf['totals'] ?? ['joined' => 0, 'exited' => 0];
 
-$money = fn($v) => '₹' . number_format((float)($v ?? 0), 2);
-$num = fn($v) => number_format((float)($v ?? 0));
+    $deptAnalytics = $charts['department_analytics'] ?? ['labels' => [], 'headcount' => [], 'present' => [], 'rate' => []];
+    $deptPayroll = $charts['department_payroll'] ?? ['labels' => [], 'values' => []];
+    $wfStatus = $charts['workforce_status'] ?? ['labels' => [], 'values' => []];
+    $lifecycleChart = $charts['employee_lifecycle'] ?? ['labels' => [], 'values' => []];
+    $lifecycleData = $dashboard['lifecycle'] ?? [];
 
-$safeRoute = function(array $names) {
-foreach ($names as $name) {
-if (Route::has($name)) return route($name);
-}
-return null;
-};
+    $money = fn($v) => '₹' . number_format((float)($v ?? 0), 2);
+    $moneyShort = function ($v) {
+        $num = (float) ($v ?? 0);
+        if ($num >= 10000000) return '₹' . number_format($num / 10000000, 2) . ' Cr';
+        if ($num >= 100000) return '₹' . number_format($num / 100000, 2) . ' L';
+        if ($num >= 1000) return '₹' . number_format($num / 1000, 1) . ' K';
+        return '₹' . number_format($num, 0);
+    };
+    $num = fn($v) => number_format((float)($v ?? 0));
 
-$actionUrl = fn($item) => $item['url'] ?? (
-!empty($item['route']) && Route::has($item['route']) ? route($item['route']) : null
-);
+    $safeRoute = function (array $names) {
+        foreach ($names as $name) {
+            if (Route::has($name)) return route($name);
+        }
+        return null;
+    };
 
-if (empty($attendanceCards)) {
-$attendanceCards = [
-['label'=>'Present Today','value'=>$cards['present_today'] ?? 0,'icon'=>'fa-user-check','tone'=>'success','url'=>$safeRoute(['attendances.index','attendance.index'])],
-['label'=>'Absent Today','value'=>$cards['absent_today'] ?? 0,'icon'=>'fa-user-times','tone'=>'danger','url'=>$safeRoute(['attendances.index','attendance.index'])],
-['label'=>'Late Employees','value'=>$cards['late_today'] ?? 0,'icon'=>'fa-clock','tone'=>'warning','url'=>$safeRoute(['attendances.index','attendance.index'])],
-['label'=>'Early Logout','value'=>$cards['early_logout'] ?? 0,'icon'=>'fa-sign-out-alt','tone'=>'warning','url'=>$safeRoute(['attendances.index','attendance.index'])],
-['label'=>'Half Day','value'=>$cards['half_day'] ?? 0,'icon'=>'fa-adjust','tone'=>'info','url'=>$safeRoute(['attendances.index','attendance.index'])],
-['label'=>'LWP','value'=>$cards['lwp_count'] ?? 0,'icon'=>'fa-ban','tone'=>'danger','url'=>$safeRoute(['attendances.index','attendance.index'])],
-['label'=>'Punch Blocked','value'=>$cards['punch_blocked'] ?? 0,'icon'=>'fa-lock','tone'=>'danger','url'=>$safeRoute(['attendances.pending-approval','attendances.index'])],
-['label'=>'Pending HR','value'=>$cards['pending_hr'] ?? 0,'icon'=>'fa-user-shield','tone'=>'primary','url'=>$safeRoute(['attendances.pending-approval','attendances.index'])],
-['label'=>'Missed Punch','value'=>$cards['missed_punch'] ?? 0,'icon'=>'fa-exclamation-triangle','tone'=>'warning','url'=>$safeRoute(['attendances.pending-approval','attendances.index'])],
-];
-}
+    $totalActive = (int) array_sum($wfStatus['values'] ?? []);
+    if ($totalActive === 0) {
+        $totalActive = (int) array_sum($deptAnalytics['headcount'] ?? []);
+    }
+    $presentToday = (int) (($attendanceCards['Present Today']['value'] ?? null) ?? (($wfStatus['values'][0] ?? 0) + ($wfStatus['values'][1] ?? 0)));
+    $attendanceRate = $totalActive > 0 ? round(($presentToday / $totalActive) * 100, 1) : 0;
+    $lateToday = (int) ($attendanceCards['Late Employees']['value'] ?? 0);
+    $blockedCount = (int) ($attendanceCards['Punch Blocked']['value'] ?? 0);
 
-if (empty($employeeCards)) {
-$employeeCards = [
-['label'=>'Total Employees','value'=>$lifecycle['total_employees'] ?? ($cards['total_employees'] ?? 0),'icon'=>'fa-users','tone'=>'primary'],
-['label'=>'Active Employees','value'=>$lifecycle['active_employees'] ?? ($cards['active_employees'] ?? 0),'icon'=>'fa-user-check','tone'=>'success'],
-['label'=>'Pending Profiles','value'=>$lifecycle['pending_profiles'] ?? ($cards['pending_profiles'] ?? 0),'icon'=>'fa-user-clock','tone'=>'warning'],
-['label'=>'Rejected Profiles','value'=>$lifecycle['rejected_profiles'] ?? ($cards['rejected_profiles'] ?? 0),'icon'=>'fa-user-times','tone'=>'danger'],
-['label'=>'Interns','value'=>$lifecycle['interns'] ?? ($cards['interns'] ?? 0),'icon'=>'fa-user-graduate','tone'=>'primary'],
-['label'=>'Probation','value'=>$lifecycle['probation'] ?? ($cards['probation'] ?? 0),'icon'=>'fa-hourglass-half','tone'=>'warning'],
-['label'=>'Permanent','value'=>$lifecycle['permanent'] ?? ($cards['permanent'] ?? 0),'icon'=>'fa-id-badge','tone'=>'success'],
-['label'=>'Exit Process','value'=>$lifecycle['exit_process'] ?? ($cards['exit_process'] ?? 0),'icon'=>'fa-person-walking-arrow-right','tone'=>'danger'],
-];
-}
+    $actionByTitle = $actionRequired->keyBy('title');
+    $pendingLeavesCount = (int) ($actionByTitle['Pending Leave Requests']['count'] ?? $leave['pending'] ?? 0);
+    $pendingProfilesCount = (int) ($actionByTitle['Profile Verification Pending']['count'] ?? 0);
+    $pendingDocsCount = (int) ($actionByTitle['Document Verification Required']['count'] ?? 0);
+    $pendingVerifications = $pendingProfilesCount + $pendingDocsCount;
+    $workModeSplit = $charts['work_mode_split'] ?? ['wfo' => 0, 'wfh' => 0, 'other' => 0];
+    $wfoCount = (int) ($workModeSplit['wfo'] ?? 0);
+    $wfhCount = (int) ($workModeSplit['wfh'] ?? 0);
 
-$payrollCards = [
-['label'=>'Gross Payroll (Month)','value'=>$money($payroll['gross_payroll'] ?? 0),'icon'=>'fa-money-check-alt','tone'=>'primary'],
-['label'=>'Net Payroll (Month)','value'=>$money($payroll['net_payroll'] ?? 0),'icon'=>'fa-wallet','tone'=>'success'],
-['label'=>'Total Deductions','value'=>$money($payroll['total_deductions'] ?? 0),'icon'=>'fa-file-invoice-dollar','tone'=>'danger'],
-['label'=>'Payslips Generated','value'=>$payroll['payslips_generated'] ?? 0,'icon'=>'fa-receipt','tone'=>'info'],
-['label'=>'Pending Approval','value'=>$payroll['pending_approval'] ?? 0,'icon'=>'fa-user-clock','tone'=>'warning'],
-['label'=>'Missing Structure','value'=>$payroll['missing_structure'] ?? 0,'icon'=>'fa-exclamation-triangle','tone'=>'danger'],
-];
+    $activeStageMap = collect($lifecycleChart['labels'] ?? [])->combine($lifecycleChart['values'] ?? []);
+    $lcPermanent = (int) ($activeStageMap['Permanent'] ?? 0);
+    $lcProbation = (int) ($activeStageMap['Probation'] ?? 0);
+    $lcIntern = (int) ($activeStageMap['Internship'] ?? $activeStageMap['Intern'] ?? 0);
+    $lcExitedTotal = (int) ($yWfTotals['exited'] ?? 0);
+    $permanentPct = $totalActive > 0 ? round(($lcPermanent / $totalActive) * 100, 1) : 0;
 
-$leaveCards = [
-['label'=>'On Leave Today','value'=>$leave['on_leave_today'] ?? 0,'icon'=>'fa-calendar-day','tone'=>'primary'],
-['label'=>'Paid Leave Used','value'=>$leave['paid_leave'] ?? 0,'icon'=>'fa-calendar-check','tone'=>'success'],
-['label'=>'Sick Leave Used','value'=>$leave['sick_leave'] ?? 0,'icon'=>'fa-notes-medical','tone'=>'warning'],
-['label'=>'Comp Off Pending','value'=>$leave['comp_off'] ?? 0,'icon'=>'fa-calendar-plus','tone'=>'info'],
-['label'=>'LWP This Month','value'=>$leave['lwp'] ?? 0,'icon'=>'fa-ban','tone'=>'danger'],
-['label'=>'Sandwich Cases','value'=>$leave['sandwich_leave'] ?? 0,'icon'=>'fa-layer-group','tone'=>'warning'],
-];
-
-$documentCards = [
-['label'=>'Pending Verification','value'=>$documents['pending_verification'] ?? 0,'icon'=>'fa-file-signature','tone'=>'warning'],
-['label'=>'Rejected Documents','value'=>$documents['rejected_documents'] ?? 0,'icon'=>'fa-file-excel','tone'=>'danger'],
-['label'=>'Missing Documents','value'=>$documents['missing_documents'] ?? 0,'icon'=>'fa-file-circle-xmark','tone'=>'danger'],
-['label'=>'Expired Documents','value'=>$documents['expired_documents'] ?? 0,'icon'=>'fa-calendar-times','tone'=>'warning'],
-['label'=>'Recently Uploaded','value'=>$documents['recently_uploaded'] ?? 0,'icon'=>'fa-cloud-upload-alt','tone'=>'primary'],
-];
-
-$announcementCards = [
-['label'=>'Active Announcements','value'=>$announcements['active'] ?? 0,'icon'=>'fa-bullhorn','tone'=>'primary'],
-['label'=>'Published Today','value'=>$announcements['published_today'] ?? 0,'icon'=>'fa-calendar-day','tone'=>'success'],
-['label'=>'Notifications Today','value'=>$announcements['notifications_today'] ?? 0,'icon'=>'fa-bell','tone'=>'info'],
-['label'=>'Failed Push','value'=>$announcements['failed_pushes'] ?? 0,'icon'=>'fa-exclamation-circle','tone'=>'danger'],
-];
+    $addEmployeeUrl = $safeRoute(['hrms.employees.create', 'employees.create', 'hrms.employees.index']);
+    $leavesUrl = $safeRoute(['hrms.leave.requests.index', 'leave.requests.index', 'hrms.leaves.index']);
+    $payrollUrl = $safeRoute(['hrms.enterprise-payroll.index', 'enterprise-payroll.index', 'hrms.enterprise_payroll.index']);
+    $attendanceUrl = $safeRoute(['attendances.today', 'hrms.attendance.today', 'attendances.index']);
+    $employeesUrl = $safeRoute(['hrms.employees.index', 'employees.index']);
 @endphp
 
 <style>
-    :root {
-
-        --orb-bg: #F6F7FB;
-        --orb-card: #fff;
-        --orb-border: #E7EAF3;
-        --orb-text: #101828;
-        --orb-muted: #667085;
-        --orb-soft: #F4F2FF;
-        --orb-success: #12B76A;
-        --orb-warning: #F79009;
-        --orb-danger: #F04438;
-        --orb-info: #0BA5EC;
-        --orb-shadow: 0 16px 40px rgba(16, 24, 40, .08);
-        --orb-shadow-sm: 0 8px 22px rgba(16, 24, 40, .055);
+    .sa-exec-page {
+        padding: 24px 26px 40px;
+        background: #F6F7FB;
+        min-height: calc(100vh - 70px);
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     }
 
-    .sa-page {
-        background: var(--orb-bg);
-        padding: 22px;
-        min-height: calc(100vh - 80px);
-        max-width: 100%;
-        overflow-x: hidden;
-        box-sizing: border-box;
-    }
-
+    /* Purple Gradient Hero Header */
     .sa-hero {
-        display: flex;
-        flex-direction: row;
-        justify-content: space-between;
-        align-items: center;
-        gap: 18px;
-        padding: 20px 22px;
-        border-radius: 18px;
-        background: linear-gradient(135deg, var(--orb-primary), var(--orb-secondary));
-        color: #fff;
+        position: relative;
         overflow: hidden;
-        margin-bottom: 20px;
-        box-shadow: var(--orb-shadow-sm);
-        height: auto;
-        min-height: auto;
-    }
-
-    .sa-hero-content {
-        flex: 1 1 auto;
-        min-width: 240px;
-        max-width: 520px;
-        margin: 0;
-    }
-
-    .sa-kicker {
-        display: inline-flex;
-        gap: 8px;
+        display: flex;
         align-items: center;
-        padding: 6px 12px;
-        border-radius: 999px;
-        background: rgba(255, 255, 255, .15);
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 16px;
+        padding: 24px 28px;
+        border-radius: 20px;
+        margin-bottom: 20px;
+        background:
+            radial-gradient(circle at top right, rgba(255, 255, 255, 0.22), transparent 36%),
+            linear-gradient(135deg, var(--orb-primary, #4B00E8) 0%, var(--orb-secondary, #FF5252) 100%);
+        color: #ffffff;
+        box-shadow: 0 12px 32px rgba(75, 0, 232, 0.18);
+    }
+    .sa-hero-kicker {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
         font-size: 11px;
         font-weight: 800;
         text-transform: uppercase;
-        letter-spacing: .04em;
-        margin-bottom: 8px;
+        letter-spacing: 1.2px;
+        color: rgba(255, 255, 255, 0.88);
+        margin-bottom: 6px;
     }
-
-    .sa-hero h1 {
+    .sa-exec-title {
         margin: 0;
         font-size: 24px;
-        line-height: 1.2;
         font-weight: 800;
-        letter-spacing: -0.02em;
-        white-space: normal;
-        word-break: normal;
-        overflow-wrap: normal;
+        color: #ffffff;
+        letter-spacing: -0.025em;
     }
-
-    .sa-hero p {
-        max-width: 520px;
-        margin: 6px 0 0;
-        font-size: 13px;
-        line-height: 1.45;
-        color: rgba(255, 255, 255, .9);
+    .sa-exec-sub {
+        margin: 4px 0 0;
+        font-size: 13.5px;
+        color: rgba(255, 255, 255, 0.9);
     }
-
-    .sa-hero-meta {
-        margin-top: 8px;
-        font-weight: 700;
-        font-size: 12px;
-        color: rgba(255, 255, 255, .9);
+    .sa-exec-controls {
         display: flex;
         align-items: center;
-        gap: 6px;
-    }
-
-    .sa-hero-actions {
-        flex: 0 1 auto;
-        display: flex;
         flex-wrap: wrap;
-        justify-content: flex-end;
-        align-items: center;
-        gap: 8px;
-        max-width: 460px;
-        margin: 0;
+        gap: 10px;
     }
-
-    .sa-hero-btn {
+    .sa-year-pill {
         display: inline-flex;
         align-items: center;
-        justify-content: center;
         gap: 6px;
-        min-height: 36px;
-        padding: 6px 12px;
-        border-radius: 10px;
-        background: rgba(255, 255, 255, .15);
-        border: 1px solid rgba(255, 255, 255, .28);
-        color: #fff;
-        text-decoration: none;
+        height: 40px;
+        background: rgba(255, 255, 255, 0.16);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border: 1px solid rgba(255, 255, 255, 0.32);
+        border-radius: 12px;
+        padding: 0 12px;
+        color: #ffffff;
+        box-shadow: 0 4px 14px rgba(16, 24, 40, 0.08);
+    }
+    .sa-year-pill select {
+        border: none;
+        background: transparent;
+        font-size: 13px;
         font-weight: 700;
-        white-space: nowrap;
-        font-size: 12px;
-        transition: all 0.2s ease;
+        color: #ffffff;
+        outline: none;
+        cursor: pointer;
     }
-
-    .sa-hero-btn:hover {
-        background: #fff;
-        color: var(--orb-primary);
-        text-decoration: none;
+    .sa-year-pill select option {
+        color: #101828;
+        background: #ffffff;
     }
-
-    .sa-section {
-        margin-bottom: 22px;
-        max-width: 100%;
+    .sa-year-pill .select2-container {
+        width: auto !important;
+        min-width: 66px;
     }
-
-    .sa-section-head {
+    .sa-year-pill .select2-container--default .select2-selection--single {
+        background: transparent !important;
+        border: none !important;
+        height: 38px !important;
         display: flex;
-        align-items: flex-end;
-        justify-content: space-between;
-        gap: 16px;
-        margin-bottom: 12px;
-    }
-
-    .sa-section-title {
-        margin: 0;
-        font-size: 17px;
-        font-weight: 900;
-        color: var(--orb-text);
-        display: flex;
-        gap: 8px;
         align-items: center;
-        letter-spacing: -.02em;
+        box-shadow: none !important;
     }
-
-    .sa-section-title i {
-        color: var(--orb-primary);
+    .sa-year-pill .select2-container--default .select2-selection--single .select2-selection__clear {
+        display: none !important;
     }
-
-    .sa-section-sub {
-        margin: 2px 0 0;
-        color: var(--orb-muted);
-        font-size: 12px;
+    .sa-year-pill .select2-container--default .select2-selection--single .select2-selection__rendered {
+        color: #ffffff !important;
+        font-size: 13px !important;
+        font-weight: 700 !important;
+        padding-left: 2px !important;
+        padding-right: 18px !important;
+        line-height: 38px !important;
+    }
+    .sa-year-pill .select2-container--default .select2-selection--single .select2-selection__arrow {
+        height: 38px !important;
+        right: 0 !important;
+    }
+    .sa-year-pill .select2-container--default .select2-selection--single .select2-selection__arrow b {
+        border-color: #ffffff transparent transparent transparent !important;
+    }
+    .sa-btn-brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        height: 40px;
+        padding: 0 18px;
+        border-radius: 12px;
+        font-size: 13px;
+        font-weight: 700;
+        color: #ffffff !important;
+        background: rgba(255, 255, 255, 0.2);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border: 1px solid rgba(255, 255, 255, 0.36);
+        box-shadow: 0 6px 18px rgba(16, 24, 40, 0.12);
+        text-decoration: none !important;
+        transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+    .sa-btn-brand:hover {
+        transform: translateY(-1px);
+        background: rgba(255, 255, 255, 0.28);
+        box-shadow: 0 8px 22px rgba(16, 24, 40, 0.18);
+    }
+    .sa-btn-outline {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 8px 14px;
+        border-radius: 10px;
+        font-size: 13px;
         font-weight: 600;
+        color: #ffffff !important;
+        background: rgba(255, 255, 255, 0.14);
+        border: 1px solid rgba(255, 255, 255, 0.28);
+        text-decoration: none !important;
+        transition: background 0.15s ease;
+    }
+    .sa-btn-outline:hover {
+        background: rgba(255, 255, 255, 0.24);
     }
 
-    .sa-grid-4 {
+    /* Essential KPI Cards (4x2 Grid, Original .sa-stat horizontal style + bottom accent bar) */
+    .sa-kpi-grid {
         display: grid;
         grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: 14px;
+        margin-bottom: 22px;
     }
-
-    .sa-grid-3 {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 14px;
+    @media (max-width: 1200px) {
+        .sa-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
-
-    .sa-grid-main {
-        display: grid;
-        grid-template-columns: 1.35fr .65fr;
-        gap: 18px;
+    @media (max-width: 576px) {
+        .sa-kpi-grid { grid-template-columns: 1fr; }
     }
-
-    .sa-grid-half {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 18px;
-    }
-
-    .sa-card {
-        background: #fff;
-        border: 1px solid var(--orb-border);
-        border-radius: 18px;
-        box-shadow: var(--orb-shadow-sm);
-        height: 100%;
-        max-width: 100%;
-        overflow: hidden;
-        transition: transform 0.2s ease, box-shadow 0.2s ease;
-    }
-
-    .sa-card:hover {
-        transform: translateY(-2px);
-        box-shadow: var(--orb-shadow);
-    }
-
     .sa-stat {
-        padding: 14px 16px;
+        background: #ffffff;
+        border: 1px solid #E7EAF3;
+        border-radius: 16px;
+        padding: 15px 18px;
         display: flex;
-        gap: 12px;
+        gap: 14px;
         align-items: center;
-        text-decoration: none;
+        text-decoration: none !important;
         color: inherit;
-        min-height: auto;
         min-width: 0;
         position: relative;
         overflow: hidden;
+        box-shadow: 0 4px 14px rgba(16, 24, 40, 0.04);
+        transition: transform 0.18s ease, box-shadow 0.18s ease;
     }
-
+    .sa-stat:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 24px rgba(16, 24, 40, 0.08);
+    }
     .sa-stat::after {
         content: '';
         position: absolute;
@@ -328,1100 +277,716 @@ $announcementCards = [
         height: 3px;
         background: transparent;
     }
-
-    .sa-stat.tone-primary::after,
-    .sa-stat:has(.tone-primary)::after { background: var(--orb-primary); }
-    .sa-stat.tone-success::after,
-    .sa-stat:has(.tone-success)::after { background: #12B76A; }
-    .sa-stat.tone-warning::after,
-    .sa-stat:has(.tone-warning)::after { background: #F79009; }
-    .sa-stat.tone-danger::after,
-    .sa-stat:has(.tone-danger)::after { background: #F04438; }
-    .sa-stat.tone-info::after,
-    .sa-stat:has(.tone-info)::after { background: #0BA5EC; }
-    .sa-stat.tone-neutral::after,
-    .sa-stat:has(.tone-neutral)::after { background: #667085; }
+    .sa-stat.tone-primary::after { background: var(--orb-primary, #4B00E8); }
+    .sa-stat.tone-success::after { background: #12B76A; }
+    .sa-stat.tone-info::after { background: #0BA5EC; }
+    .sa-stat.tone-warning::after { background: #F79009; }
+    .sa-stat.tone-danger::after { background: #F04438; }
+    .sa-stat.tone-purple::after { background: #7C3AED; }
 
     .sa-stat-icon {
-        width: 38px;
-        height: 38px;
-        min-width: 38px;
-        border-radius: 50% !important;
+        width: 44px;
+        height: 44px;
+        min-width: 44px;
+        border-radius: 50%;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 15px;
+        font-size: 16px;
         flex: 0 0 auto;
     }
+    .sa-stat.tone-primary .sa-stat-icon { background: #F4F2FF; color: var(--orb-primary, #4B00E8); }
+    .sa-stat.tone-success .sa-stat-icon { background: #ECFDF3; color: #027A48; }
+    .sa-stat.tone-info .sa-stat-icon { background: #EFF8FF; color: #026AA2; }
+    .sa-stat.tone-warning .sa-stat-icon { background: #FFFAEB; color: #B54708; }
+    .sa-stat.tone-danger .sa-stat-icon { background: #FEF3F2; color: #B42318; }
+    .sa-stat.tone-purple .sa-stat-icon { background: #F5F3FF; color: #7C3AED; }
 
-    .tone-primary {
-        background: #F4F2FF;
-        color: var(--orb-primary);
-    }
-
-    .tone-success {
-        background: #ECFDF3;
-        color: #027A48;
-    }
-
-    .tone-warning {
-        background: #FFFAEB;
-        color: #B54708;
-    }
-
-    .tone-danger {
-        background: #FEF3F2;
-        color: #B42318;
-    }
-
-    .tone-info {
-        background: #F0F9FF;
-        color: #026AA2;
-    }
-
-    .tone-neutral {
-        background: #F1F5F9;
-        color: #475569;
-    }
-
-    .sa-stat-value {
-        font-size: 24px;
-        font-weight: 950;
-        line-height: 1.1;
-        color: var(--orb-text);
-        word-break: break-word;
+    .sa-stat-body {
         min-width: 0;
+        flex: 1;
     }
-
     .sa-stat-label {
-        margin-top: 3px;
-        font-size: 11px;
-        color: var(--orb-muted);
-        font-weight: 900;
+        font-size: 12px;
+        font-weight: 700;
+        color: #667085;
         text-transform: uppercase;
-        letter-spacing: .03em;
-        line-height: 1.25;
+        letter-spacing: 0.35px;
+    }
+    .sa-stat-val {
+        font-size: 23px;
+        font-weight: 800;
+        color: #101828;
+        letter-spacing: -0.02em;
+        line-height: 1.2;
+        margin: 2px 0;
+    }
+    .sa-stat-sub {
+        font-size: 12px;
+        font-weight: 600;
+        color: #667085;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .sa-kpi-pill {
+        font-size: 11px;
+        font-weight: 700;
+        padding: 3px 9px;
+        border-radius: 999px;
     }
 
+    /* Clean Panel Cards */
+    .sa-panel {
+        background: #ffffff;
+        border: 1px solid #E7EAF3;
+        border-radius: 16px;
+        padding: 20px 22px;
+        box-shadow: 0 2px 10px rgba(16, 24, 40, 0.03);
+        height: 100%;
+        min-width: 0;
+        overflow: hidden;
+    }
     .sa-panel-head {
-        padding: 16px 18px;
-        border-bottom: 1px solid var(--orb-border);
         display: flex;
-        align-items: center;
+        align-items: flex-start;
         justify-content: space-between;
-        gap: 14px;
+        flex-wrap: wrap;
+        gap: 10px 12px;
+        margin-bottom: 14px;
     }
-
     .sa-panel-title {
         margin: 0;
-        font-size: 16px;
-        font-weight: 900;
-        color: var(--orb-text);
+        font-size: 15.5px;
+        font-weight: 800;
+        color: #101828;
     }
-
     .sa-panel-sub {
-        margin: 3px 0 0;
-        color: var(--orb-muted);
-        font-size: 12px;
-        font-weight: 600;
+        margin: 2px 0 0;
+        font-size: 12.5px;
+        color: #667085;
     }
 
-    .sa-panel-body {
-        padding: 16px 18px;
+    /* Grid Layouts */
+    .sa-row-split {
+        display: grid;
+        grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+        gap: 18px;
+        margin-bottom: 18px;
+    }
+    .sa-row-half {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px;
+        margin-bottom: 18px;
+    }
+    @media (max-width: 1024px) {
+        .sa-row-split, .sa-row-half { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    /* Matrix Table */
+    .sa-matrix-wrap {
+        border: 1px solid #E7EAF3;
+        border-radius: 12px;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
         max-width: 100%;
-        overflow-x: hidden;
-        box-sizing: border-box;
     }
 
-    .sa-action-list {
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
+    @media (max-width: 768px) {
+        .sa-exec-page { padding: 14px 14px 28px; }
+        .sa-hero { padding: 18px 18px; border-radius: 16px; margin-bottom: 16px; }
+        .sa-exec-title { font-size: 20px; }
+        .sa-exec-controls { width: 100%; }
+        .sa-panel { padding: 16px 16px; }
     }
 
-    .sa-action {
+    @media (max-width: 480px) {
+        .sa-exec-page { padding: 12px 10px 24px; }
+        .sa-hero { padding: 16px 14px; }
+        .sa-exec-controls .sa-btn-brand,
+        .sa-exec-controls .sa-btn-outline {
+            flex: 1 1 auto;
+            justify-content: center;
+            padding: 8px 10px;
+            font-size: 12.5px;
+        }
+        .sa-stat { padding: 13px 14px; gap: 12px; }
+        .sa-stat-val { font-size: 20px; }
+    }
+    .sa-matrix-table {
+        width: 100%;
+        margin-bottom: 0;
+        border-collapse: collapse;
+    }
+    .sa-matrix-table th {
+        font-size: 11px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        color: #475467;
+        background: #F8FAFC;
+        border-bottom: 1px solid #E2E8F0;
+        padding: 11px 14px;
+        white-space: nowrap;
+    }
+    .sa-matrix-table td {
+        font-size: 13px;
+        font-weight: 600;
+        color: #1E293B;
+        padding: 10px 14px;
+        border-bottom: 1px solid #F1F5F9;
+        white-space: nowrap;
+    }
+    .sa-matrix-table tbody tr:hover {
+        background: #F8F7FF;
+    }
+    .sa-matrix-table tfoot td {
+        font-size: 13px;
+        font-weight: 800;
+        color: #101828;
+        background: #F4F2FF;
+        border-top: 2px solid #DDD6FE;
+        padding: 12px 14px;
+    }
+
+    /* Action & Dept Lists */
+    .sa-list-item {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 12px;
-        padding: 12px 14px;
-        border-radius: 14px;
-        background: #F8FAFC;
-        border: 1px solid #EEF2F7;
-        color: inherit;
-        text-decoration: none;
-        transition: all .2s ease;
-    }
-
-    .sa-action:hover {
-        background: #fff;
-        box-shadow: var(--orb-shadow-sm);
-        color: inherit;
-        text-decoration: none;
-    }
-
-    .sa-action-left {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        min-width: 0;
-    }
-
-    .sa-action-icon {
-        width: 36px;
-        height: 36px;
-        min-width: 36px;
+        padding: 11px 14px;
         border-radius: 12px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background: var(--orb-soft);
-        color: var(--orb-primary);
-        flex: 0 0 auto;
-        font-size: 14px;
-    }
-
-    .sa-action-title {
-        font-size: 13.5px;
-        font-weight: 900;
-        margin: 0;
-    }
-
-    .sa-action-sub {
-        margin: 2px 0 0;
-        font-size: 11.5px;
-        color: var(--orb-muted);
-    }
-
-    .sa-badge {
-        padding: 5px 10px;
-        border-radius: 999px;
-        background: var(--orb-soft);
-        color: var(--orb-primary);
-        font-size: 11.5px;
-        font-weight: 900;
-        white-space: nowrap;
-    }
-
-    .sa-badge-tone-danger {
-        background: #FEF3F2;
-        color: #B42318;
-    }
-
-    .sa-badge-tone-warning {
-        background: #FFFAEB;
-        color: #B54708;
-    }
-
-    .sa-badge-tone-success {
-        background: #ECFDF3;
-        color: #027A48;
-    }
-
-    .sa-table-wrap {
-        width: 100%;
-        max-width: 100%;
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
-        border-radius: 14px;
-        border: 1px solid var(--orb-border);
-        margin: 0;
-        box-sizing: border-box;
-    }
-
-    .sa-table {
-        width: 100%;
-        margin: 0;
-        white-space: nowrap;
-        border-collapse: collapse;
-    }
-
-    .sa-table thead th {
         background: #F8FAFC;
-        color: var(--orb-muted);
-        text-transform: uppercase;
-        font-size: 11px;
-        letter-spacing: .03em;
-        font-weight: 900;
-        border-bottom: 1px solid var(--orb-border);
-        padding: 12px 14px;
+        border: 1px solid #EEF2F6;
+        margin-bottom: 10px;
+        text-decoration: none !important;
+        transition: background 0.15s ease, border-color 0.15s ease;
     }
-
-    .sa-table tbody td {
-        padding: 12px 14px;
-        border-bottom: 1px solid #F1F3F8;
-        vertical-align: middle;
-        font-weight: 600;
-        color: #344054;
-        font-size: 13px;
-    }
-
-    .sa-table tbody tr:last-child td {
-        border-bottom: 0;
-    }
-
-    .sa-name {
-        font-weight: 900;
-        color: var(--orb-text);
-    }
-
-    .sa-empty {
-        padding: 24px;
-        text-align: center;
-        color: var(--orb-muted);
-        font-weight: 700;
-        font-size: 13px;
-    }
-
-    .sa-chart {
-        min-height: 310px;
-    }
-
-    .sa-activity {
-        display: flex;
-        gap: 12px;
-        padding: 12px 0;
-        border-bottom: 1px solid #F1F3F8;
-    }
-
-    .sa-activity:last-child {
-        border-bottom: 0;
-    }
-
-    .sa-activity-dot {
-        width: 10px;
-        height: 10px;
-        border-radius: 50%;
-        background: var(--orb-primary);
-        margin-top: 6px;
-        flex: 0 0 auto;
-    }
-
-    .sa-activity-title {
-        font-weight: 800;
-        font-size: 13px;
-        color: var(--orb-text);
-    }
-
-    .sa-quick-grid {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 10px;
-    }
-
-    .sa-quick {
-        padding: 14px 8px;
-        border-radius: 14px;
-        background: #F8FAFC;
-        border: 1px solid #EEF2F7;
-        color: var(--orb-text);
-        text-decoration: none;
-        text-align: center;
-        font-weight: 800;
-        font-size: 11.5px;
-        transition: all .2s ease;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-    }
-
-    .sa-quick i {
-        display: block;
-        color: var(--orb-primary);
-        font-size: 20px;
-        margin-bottom: 6px;
-    }
-
-    .sa-quick:hover {
-        color: #fff;
-        background: linear-gradient(135deg, var(--orb-primary), var(--orb-secondary));
-        text-decoration: none;
-    }
-
-    .sa-quick:hover i {
-        color: #fff;
-    }
-
-    .dt-buttons .btn {
-        background: #fff;
-        border: 1px solid var(--orb-border);
-        color: var(--orb-text);
-        border-radius: 8px;
-        padding: 6px 12px;
-        font-size: 12px;
-        font-weight: 600;
-        margin-right: 6px;
-    }
-
-    .dt-buttons .btn:hover {
-        background: #F8FAFC;
-    }
-
-    .dataTables_wrapper .dataTables_filter input {
-        border: 1px solid var(--orb-border);
-        border-radius: 8px;
-        padding: 6px 12px;
-        outline: none;
-    }
-
-    @media(max-width:1200px) {
-        .sa-grid-4,
-        .sa-grid-3 {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 12px;
-        }
-
-        .sa-grid-main,
-        .sa-grid-half {
-            grid-template-columns: 1fr;
-            gap: 14px;
-        }
-    }
-
-    @media(max-width:991.98px) {
-        .sa-page {
-            padding: 14px;
-        }
-
-        .sa-hero {
-            flex-direction: column;
-            align-items: flex-start;
-            justify-content: flex-start;
-            padding: 18px 16px;
-            border-radius: 18px;
-            gap: 14px;
-            height: auto;
-            min-height: auto;
-        }
-
-        .sa-hero-content {
-            width: 100%;
-            max-width: 100%;
-            flex: 0 0 auto;
-        }
-
-        .sa-hero h1 {
-            font-size: 22px;
-        }
-
-        .sa-hero-actions {
-            justify-content: flex-start;
-            width: 100%;
-            max-width: 100%;
-            gap: 8px;
-            flex: 0 0 auto;
-        }
-    }
-
-    @media(max-width:767.98px) {
-        .sa-page {
-            padding: 12px 10px;
-        }
-
-        .sa-grid-4,
-        .sa-grid-3 {
-            grid-template-columns: 1fr;
-            gap: 10px;
-        }
-
-        .sa-quick-grid {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-
-        .sa-panel-head {
-            padding: 14px;
-        }
-
-        .sa-panel-body {
-            padding: 14px;
-        }
-    }
-
-    @media(max-width:575.98px) {
-        .sa-page {
-            padding: 8px 6px;
-        }
-
-        .sa-hero {
-            padding: 16px 12px;
-            border-radius: 14px;
-            gap: 14px;
-        }
-
-        .sa-hero h1 {
-            font-size: 20px;
-        }
-
-        .sa-hero-actions {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-            gap: 8px;
-            width: 100%;
-        }
-
-        .sa-hero-btn {
-            width: 100%;
-            justify-content: center;
-            text-align: center;
-            white-space: normal;
-            font-size: 12px;
-            padding: 8px 10px;
-        }
-
-        .sa-stat {
-            padding: 12px 10px;
-            gap: 10px;
-        }
-
-        .sa-stat-value {
-            font-size: 20px;
-        }
-
-        .sa-panel-head {
-            padding: 12px 10px;
-            flex-direction: column;
-            align-items: flex-start;
-            gap: 6px;
-        }
-
-        .sa-panel-body {
-            padding: 12px 10px;
-        }
-
-        .sa-quick-grid {
-            grid-template-columns: 1fr;
-            gap: 8px;
-        }
-    }
-
-    @media(max-width:359.98px) {
-        .sa-hero-actions {
-            grid-template-columns: 1fr;
-        }
+    .sa-list-item:last-child { margin-bottom: 0; }
+    .sa-list-item:hover {
+        background: #F4F2FF;
+        border-color: #DDD6FE;
     }
 </style>
 
-<div class="sa-page">
-
-    {{-- SECTION 1: HERO HEADER --}}
+<div class="sa-exec-page">
+    {{-- 1. PURPLE GRADIENT HERO HEADER --}}
     <div class="sa-hero">
-        <div class="sa-hero-content">
-            <!-- <div class="sa-kicker">
-                <i class="fas fa-shield-alt"></i>
-                Super Admin Command Center
-            </div> -->
-
-            <h1>{{ $meta['title'] ?? 'Super Admin Dashboard' }}</h1>
-
-            <p>
-                {{ $meta['subtitle'] ?? 'Monitor HRMS operations, attendance, payroll, approvals and system health.' }}
+        <div>
+            <div class="sa-hero-kicker">
+                <i class="fas fa-crown"></i> HRMS &bull; EXECUTIVE OVERVIEW
+            </div>
+            <h1 class="sa-exec-title">Super Admin Dashboard</h1>
+            <p class="sa-exec-sub">
+                Welcome back, {{ auth()->user()->name ?? 'Super Admin' }}. Company &amp; all-employee analytics for <strong>{{ $selectedYear }}</strong>.
             </p>
-
-            <div class="sa-hero-meta" style="margin-top:12px; font-weight:700;">
-                <i class="far fa-clock"></i>
-                {{ $meta['current_date'] ?? now('Asia/Kolkata')->format('l, d M Y h:i A') }}
-            </div>
         </div>
 
-        <div class="sa-hero-actions">
-            @foreach($quickActions as $action)
-            @php
-            $url = $actionUrl($action);
-            $title = trim($action['title'] ?? '');
-            @endphp
-            @if($url && $title !== '')
-            <a href="{{ $url }}" class="sa-hero-btn">
-                <i class="{{ $action['icon'] ?? 'fas fa-arrow-right' }}"></i>
-                {{ $title }}
-            </a>
-            @endif
-            @endforeach
+        <div class="sa-exec-controls">
+            <form method="GET" action="{{ route('dashboard.super_admin') }}" class="sa-year-pill">
+                <i class="fas fa-calendar-alt" style="font-size: 13px;"></i>
+                <span class="small fw-bold" style="opacity: 0.9;">Year:</span>
+                <select name="year" class="select2-searchable" data-minimum-results-for-search="Infinity" data-allow-clear="false" onchange="this.form.submit()" aria-label="Select Year">
+                    @foreach($availableYears as $yr)
+                        <option value="{{ $yr }}" {{ (int)$selectedYear === (int)$yr ? 'selected' : '' }}>{{ $yr }}</option>
+                    @endforeach
+                </select>
+            </form>
         </div>
     </div>
 
-    {{-- SECTION 2: TODAY ATTENDANCE LIVE CARDS --}}
-    <div class="sa-section">
-        <div class="sa-section-head">
-            <div>
-                <h2 class="sa-section-title"><i class="fas fa-fingerprint"></i> Today Attendance</h2>
-                <p class="sa-section-sub">Live attendance health for today.</p>
+    {{-- 2. ESSENTIAL KPI CARDS (4x2 GRID, ORIGINAL .sa-stat STYLE) --}}
+    <div class="sa-kpi-grid">
+        <a href="{{ $employeesUrl ?? '#' }}" class="sa-stat tone-primary">
+            <span class="sa-stat-icon"><i class="fas fa-users"></i></span>
+            <div class="sa-stat-body">
+                <div class="sa-stat-label">Active Employees</div>
+                <div class="sa-stat-val">{{ $num($totalActive) }}</div>
+                <div class="sa-stat-sub">+{{ $num($yWfTotals['joined'] ?? 0) }} joined in {{ $selectedYear }}</div>
             </div>
-        </div>
+        </a>
 
-        <div class="sa-grid-4">
-            @foreach($attendanceCards as $card)
-            <a href="{{ $card['url'] ?? 'javascript:void(0)' }}" class="sa-card sa-stat">
-                <div class="sa-stat-icon tone-{{ $card['tone'] }}">
-                    <i class="fas {{ $card['icon'] }}"></i>
-                </div>
-                <div>
-                    <div class="sa-stat-value">{{ $num($card['value']) }}</div>
-                    <div class="sa-stat-label">{{ $card['label'] }}</div>
-                </div>
-            </a>
-            @endforeach
-        </div>
+        <a href="{{ $attendanceUrl ?? '#' }}" class="sa-stat tone-success">
+            <span class="sa-stat-icon"><i class="fas fa-user-check"></i></span>
+            <div class="sa-stat-body">
+                <div class="sa-stat-label">Present Today</div>
+                <div class="sa-stat-val">{{ $num($presentToday) }}</div>
+                <div class="sa-stat-sub">{{ $attendanceRate }}% attendance rate today</div>
+            </div>
+        </a>
+
+        <a href="{{ $attendanceUrl ?? '#' }}" class="sa-stat tone-warning">
+            <span class="sa-stat-icon"><i class="fas fa-clock"></i></span>
+            <div class="sa-stat-body">
+                <div class="sa-stat-label">Late Today</div>
+                <div class="sa-stat-val">{{ $num($lateToday) }}</div>
+                <div class="sa-stat-sub">Daily punctuality check</div>
+            </div>
+        </a>
+
+        <a href="{{ $attendanceUrl ?? '#' }}" class="sa-stat tone-danger">
+            <span class="sa-stat-icon"><i class="fas fa-user-lock"></i></span>
+            <div class="sa-stat-body">
+                <div class="sa-stat-label">Blocked Accounts</div>
+                <div class="sa-stat-val">{{ $num($blockedCount) }}</div>
+                <div class="sa-stat-sub">{{ $blockedCount > 0 ? 'Requires HR unlock review' : 'All accounts clear' }}</div>
+            </div>
+        </a>
+
+        <a href="{{ $employeesUrl ?? '#' }}" class="sa-stat tone-primary">
+            <span class="sa-stat-icon"><i class="fas fa-user-shield"></i></span>
+            <div class="sa-stat-body">
+                <div class="sa-stat-label">Permanent Staff</div>
+                <div class="sa-stat-val">{{ $num($lcPermanent) }}</div>
+                <div class="sa-stat-sub">{{ $permanentPct }}% confirmed workforce</div>
+            </div>
+        </a>
+
+        <a href="{{ $employeesUrl ?? '#' }}" class="sa-stat tone-info">
+            <span class="sa-stat-icon"><i class="fas fa-user-graduate"></i></span>
+            <div class="sa-stat-body">
+                <div class="sa-stat-label">Probation &amp; Interns</div>
+                <div class="sa-stat-val">{{ $num($lcProbation) }} <span style="font-size:13px;font-weight:700;color:#667085;">Probation</span> / {{ $num($lcIntern) }} <span style="font-size:13px;font-weight:700;color:#667085;">Intern</span></div>
+                <div class="sa-stat-sub">Non-permanent active staff</div>
+            </div>
+        </a>
+
+        <a href="{{ $employeesUrl ?? '#' }}" class="sa-stat tone-purple">
+            <span class="sa-stat-icon"><i class="fas fa-laptop-house"></i></span>
+            <div class="sa-stat-body">
+                <div class="sa-stat-label">WFO / WFH Staff</div>
+                <div class="sa-stat-val">{{ $num($wfoCount) }} <span style="font-size:13px;font-weight:700;color:#667085;">WFO</span> / {{ $num($wfhCount) }} <span style="font-size:13px;font-weight:700;color:#667085;">WFH</span></div>
+                <div class="sa-stat-sub">Active work mode split</div>
+            </div>
+        </a>
+
+        <a href="{{ $employeesUrl ?? '#' }}" class="sa-stat tone-warning">
+            <span class="sa-stat-icon"><i class="fas fa-clipboard-check"></i></span>
+            <div class="sa-stat-body">
+                <div class="sa-stat-label">Pending Verifications</div>
+                <div class="sa-stat-val">{{ $num($pendingProfilesCount) }} <span style="font-size:13px;font-weight:700;color:#667085;">Profiles</span> / {{ $num($pendingDocsCount) }} <span style="font-size:13px;font-weight:700;color:#667085;">Docs</span></div>
+                <div class="sa-stat-sub">Awaiting HR approval</div>
+            </div>
+        </a>
     </div>
 
-    @include('dashboard.partials.birthday-widget', ['dashboard' => $dashboard])
-
-    {{-- SECTION 3: EMPLOYEE LIFECYCLE OVERVIEW --}}
-    <div class="sa-section">
-        <div class="sa-section-head">
-            <div>
-                <h2 class="sa-section-title"><i class="fas fa-users"></i> Employee Lifecycle</h2>
-                <p class="sa-section-sub">Employee onboarding, verification and lifecycle status.</p>
-            </div>
-        </div>
-
-        <div class="sa-grid-4">
-            @foreach($employeeCards as $card)
-            <div class="sa-card sa-stat">
-                <div class="sa-stat-icon tone-{{ $card['tone'] }}">
-                    <i class="fas {{ $card['icon'] }}"></i>
-                </div>
-                <div>
-                    <div class="sa-stat-value">{{ $num($card['value']) }}</div>
-                    <div class="sa-stat-label">{{ $card['label'] }}</div>
-                </div>
-            </div>
-            @endforeach
-        </div>
-    </div>
-
-    {{-- SECTION 4: ACTION REQUIRED & SECTION 13: QUICK ACCESS --}}
-    <div class="sa-grid-main sa-section">
-        <div class="sa-card">
+    {{-- 3. PRIMARY CHARTS: YEARLY ATTENDANCE TREND + DEPARTMENT HEADCOUNT DONUT --}}
+    <div class="sa-row-split">
+        <div class="sa-panel">
             <div class="sa-panel-head">
                 <div>
-                    <h3 class="sa-panel-title">Action Required Center</h3>
-                    <p class="sa-panel-sub">Pending approvals and operational items that need attention.</p>
+                    <h3 class="sa-panel-title">Yearly Attendance Trend ({{ $selectedYear }})</h3>
+                    <p class="sa-panel-sub">Month-by-month Present, Late, and Absent counts across all employees.</p>
                 </div>
+                <span class="sa-kpi-pill" style="background: #F4F2FF; color: #4B00E8;">
+                    {{ $num($yAttTotals['present'] ?? 0) }} Present &bull; {{ $num($yAttTotals['late'] ?? 0) }} Late
+                </span>
             </div>
-            <div class="sa-panel-body">
-                <div class="sa-action-list">
-                    @forelse($actionRequired as $item)
-                    @if(!empty($item['url']))
-                    <a href="{{ $item['url'] }}" class="sa-action">
-                        <div class="sa-action-left">
-                            <div class="sa-action-icon"><i class="{{ $item['icon'] ?? 'fas fa-exclamation-circle' }}"></i></div>
-                            <div>
-                                <p class="sa-action-title">{{ $item['title'] }}</p>
-                                <p class="sa-action-sub">{{ $item['subtitle'] ?? 'Click to review' }}</p>
-                            </div>
-                        </div>
-                        <span class="sa-badge sa-badge-tone-{{ $item['tone'] ?? 'warning' }}">{{ $num($item['count']) }}</span>
-                    </a>
-                    @endif
-                    @empty
-                    <div class="sa-empty">No pending actions found. All caught up!</div>
-                    @endforelse
-                </div>
-            </div>
+            <div id="yearlyAttendanceChart"></div>
         </div>
 
-        <div class="sa-card">
+        <div class="sa-panel">
             <div class="sa-panel-head">
                 <div>
-                    <h3 class="sa-panel-title">Quick Access</h3>
-                    <p class="sa-panel-sub">Frequently used HRMS modules.</p>
+                    <h3 class="sa-panel-title">Department Distribution</h3>
+                    <p class="sa-panel-sub">Active employee headcount across departments.</p>
                 </div>
             </div>
-            <div class="sa-panel-body">
-                <div class="sa-quick-grid">
-                    @php $hasGridActions = false; @endphp
-                    @foreach($quickActions as $action)
+            <div id="departmentDonutChart"></div>
+        </div>
+    </div>
+
+    {{-- 4. SECONDARY CHARTS: YEARLY PAYROLL + YEARLY LEAVE & HIRING --}}
+    <div class="sa-row-half">
+        <div class="sa-panel">
+            <div class="sa-panel-head">
+                <div>
+                    <h3 class="sa-panel-title">Yearly Payroll Analysis ({{ $selectedYear }})</h3>
+                    <p class="sa-panel-sub">12-month Gross Pay, Net Pay, and Deductions breakdown.</p>
+                </div>
+                <span class="sa-kpi-pill" style="background: #ECFDF3; color: #027A48;">
+                    Gross: {{ $moneyShort($yPayTotals['gross'] ?? 0) }}
+                </span>
+            </div>
+            <div id="yearlyPayrollChart"></div>
+        </div>
+
+        <div class="sa-panel">
+            <div class="sa-panel-head">
+                <div>
+                    <h3 class="sa-panel-title">Yearly Leave &amp; Hiring Analysis ({{ $selectedYear }})</h3>
+                    <p class="sa-panel-sub">Monthly approved leaves vs. new joiners across the year.</p>
+                </div>
+                <span class="sa-kpi-pill" style="background: #FFFAEB; color: #B54708;">
+                    {{ $yLeaveTotals['approved_days'] ?? 0 }} Leave Days
+                </span>
+            </div>
+            <div id="yearlyLeaveChart"></div>
+        </div>
+    </div>
+
+    {{-- 4B. COMPANY PROGRESS & EMPLOYEE LIFECYCLE --}}
+    <div class="sa-row-split">
+        <div class="sa-panel">
+            <div class="sa-panel-head">
+                <div>
+                    <h3 class="sa-panel-title">Company Progress: Joined vs. Exited ({{ $selectedYear }})</h3>
+                    <p class="sa-panel-sub">Month-by-month hiring &amp; exit movement across {{ $selectedYear }}.</p>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <span class="sa-kpi-pill" style="background: #ECFDF3; color: #027A48;">+{{ $num($yWfTotals['joined'] ?? 0) }} Joined</span>
+                    <span class="sa-kpi-pill" style="background: #FEF3F2; color: #B42318;">-{{ $num($yWfTotals['exited'] ?? 0) }} Exited</span>
+                </div>
+            </div>
+            <div class="row g-2 mb-3">
+                <div class="col-6 col-sm-3">
+                    <div style="background:#F8FAFC;border:1px solid #EEF2F6;border-radius:10px;padding:10px 12px;">
+                        <div class="small text-muted fw-bold">Active</div>
+                        <div class="fw-bold text-dark" style="font-size:17px;">{{ $num($totalActive) }}</div>
+                    </div>
+                </div>
+                <div class="col-6 col-sm-3">
+                    <div style="background:#F8FAFC;border:1px solid #EEF2F6;border-radius:10px;padding:10px 12px;">
+                        <div class="small text-muted fw-bold">Permanent</div>
+                        <div class="fw-bold" style="font-size:17px;color:#4B00E8;">{{ $num($lcPermanent) }}</div>
+                    </div>
+                </div>
+                <div class="col-6 col-sm-3">
+                    <div style="background:#F8FAFC;border:1px solid #EEF2F6;border-radius:10px;padding:10px 12px;">
+                        <div class="small text-muted fw-bold">Blocked</div>
+                        <div class="fw-bold text-danger" style="font-size:17px;">{{ $num($blockedCount) }}</div>
+                    </div>
+                </div>
+                <div class="col-6 col-sm-3">
+                    <div style="background:#F8FAFC;border:1px solid #EEF2F6;border-radius:10px;padding:10px 12px;">
+                        <div class="small text-muted fw-bold">Exited</div>
+                        <div class="fw-bold text-secondary" style="font-size:17px;">{{ $num($lcExitedTotal) }}</div>
+                    </div>
+                </div>
+            </div>
+            <div id="companyGrowthChart"></div>
+        </div>
+
+        <div class="sa-panel">
+            <div class="sa-panel-head">
+                <div>
+                    <h3 class="sa-panel-title">Employee Lifecycle Stages</h3>
+                    <p class="sa-panel-sub">Active workforce split: Permanent ({{ $num($lcPermanent) }}), Probation ({{ $num($lcProbation) }}), Intern ({{ $num($lcIntern) }}).</p>
+                </div>
+            </div>
+            <div id="employeeLifecycleChart"></div>
+        </div>
+    </div>
+
+    {{-- 5. MONTH-BY-MONTH EXECUTIVE MATRIX (JAN - DEC) --}}
+    <div class="sa-panel" style="margin-bottom: 18px;">
+        <div class="sa-panel-head">
+            <div>
+                <h3 class="sa-panel-title">Month-by-Month Company Summary ({{ $selectedYear }})</h3>
+                <p class="sa-panel-sub">Complete monthly breakdown of Attendance, Leaves, Payroll, and Workforce movement.</p>
+            </div>
+        </div>
+        <div class="sa-matrix-wrap">
+            <table class="sa-matrix-table">
+                <thead>
+                    <tr>
+                        <th>Month</th>
+                        <th class="text-end">Present</th>
+                        <th class="text-end">Late</th>
+                        <th class="text-end">Absent / LWP</th>
+                        <th class="text-end">Leaves (App / Pen)</th>
+                        <th class="text-end">Gross Payroll</th>
+                        <th class="text-end">Net Payroll</th>
+                        <th class="text-end">Joined / Exited</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($yLabels as $idx => $mLabel)
+                        @php
+                            $mPres = (int) ($yAtt['present'][$idx] ?? 0);
+                            $mLate = (int) ($yAtt['late'][$idx] ?? 0);
+                            $mAbs = (int) ($yAtt['absent'][$idx] ?? 0);
+                            $mLApp = (int) ($yLeave['approved'][$idx] ?? 0);
+                            $mLPen = (int) ($yLeave['pending'][$idx] ?? 0);
+                            $mGross = (float) ($yPay['gross'][$idx] ?? 0);
+                            $mNet = (float) ($yPay['net'][$idx] ?? 0);
+                            $mJoin = (int) ($yWf['joined'][$idx] ?? 0);
+                            $mExit = (int) ($yWf['exited'][$idx] ?? 0);
+                            $hasActivity = ($mPres + $mLate + $mAbs + $mLApp + $mLPen + $mGross + $mJoin + $mExit) > 0;
+                        @endphp
+                        <tr style="{{ $hasActivity ? '' : 'opacity: 0.55;' }}">
+                            <td><strong>{{ $mLabel }} {{ $selectedYear }}</strong></td>
+                            <td class="text-end text-success">{{ $num($mPres) }}</td>
+                            <td class="text-end text-warning">{{ $num($mLate) }}</td>
+                            <td class="text-end text-danger">{{ $num($mAbs) }}</td>
+                            <td class="text-end">{{ $mLApp }} <span class="text-muted">/ {{ $mLPen }}</span></td>
+                            <td class="text-end">{{ $mGross > 0 ? $money($mGross) : '—' }}</td>
+                            <td class="text-end" style="color:#4B00E8;">{{ $mNet > 0 ? $money($mNet) : '—' }}</td>
+                            <td class="text-end"><span class="text-success">+{{ $mJoin }}</span> <span class="text-muted">/ -{{ $mExit }}</span></td>
+                        </tr>
+                    @endforeach
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td>Annual Total ({{ $selectedYear }})</td>
+                        <td class="text-end text-success">{{ $num($yAttTotals['present'] ?? 0) }}</td>
+                        <td class="text-end text-warning">{{ $num($yAttTotals['late'] ?? 0) }}</td>
+                        <td class="text-end text-danger">{{ $num($yAttTotals['absent'] ?? 0) }}</td>
+                        <td class="text-end">{{ $num($yLeaveTotals['approved'] ?? 0) }} / {{ $num($yLeaveTotals['pending'] ?? 0) }}</td>
+                        <td class="text-end">{{ $money($yPayTotals['gross'] ?? 0) }}</td>
+                        <td class="text-end" style="color:#4B00E8;">{{ $money($yPayTotals['net'] ?? 0) }}</td>
+                        <td class="text-end">+{{ $num($yWfTotals['joined'] ?? 0) }} / -{{ $num($yWfTotals['exited'] ?? 0) }}</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+
+    {{-- 6. ACTION REQUIRED & DEPARTMENT PAYROLL COST --}}
+    <div class="sa-row-half">
+        <div class="sa-panel">
+            <div class="sa-panel-head">
+                <div>
+                    <h3 class="sa-panel-title">Action Required</h3>
+                    <p class="sa-panel-sub">Items waiting for HR / Super Admin review.</p>
+                </div>
+            </div>
+            <div>
+                @forelse($actionRequired as $act)
                     @php
-                    $url = $actionUrl($action);
-                    $title = trim($action['title'] ?? '');
+                        $toneColors = [
+                            'warning' => 'background:#FFFAEB;color:#B54708;',
+                            'primary' => 'background:#F4F2FF;color:#4B00E8;',
+                            'danger' => 'background:#FEF3F2;color:#B42318;',
+                            'info' => 'background:#EFF8FF;color:#026AA2;',
+                            'success' => 'background:#ECFDF3;color:#027A48;',
+                        ];
+                        $pillStyle = $toneColors[$act['tone'] ?? 'primary'] ?? $toneColors['primary'];
                     @endphp
-
-                    @if($url && $title !== '')
-                    @php $hasGridActions = true; @endphp
-                    <a href="{{ $url }}" class="sa-quick">
-                        <i class="{{ $action['icon'] ?? 'fas fa-arrow-right' }}"></i>
-                        {{ $title }}
+                    <a href="{{ $act['url'] ?? '#' }}" class="sa-list-item">
+                        <div>
+                            <div class="fw-bold text-dark" style="font-size: 13.5px;">{{ $act['title'] ?? 'Action Item' }}</div>
+                            <div class="small text-muted">{{ $act['subtitle'] ?? '' }}</div>
+                        </div>
+                        <span class="sa-kpi-pill" style="{{ $pillStyle }} font-size: 13px;">{{ $num($act['count'] ?? 0) }}</span>
                     </a>
-                    @endif
-                    @endforeach
+                @empty
+                    <div class="text-muted small py-3 text-center">No pending actions right now.</div>
+                @endforelse
+            </div>
+        </div>
 
-                    @if(!$hasGridActions)
-                    <div class="sa-empty" style="grid-column: 1 / -1; padding: 20px; border: 1px dashed var(--orb-border); border-radius: 18px;">
-                        No quick actions available
-                    </div>
-                    @endif
+        <div class="sa-panel">
+            <div class="sa-panel-head">
+                <div>
+                    <h3 class="sa-panel-title">Department Monthly Payroll Cost (CTC)</h3>
+                    <p class="sa-panel-sub">Active monthly salary budget across top departments.</p>
                 </div>
             </div>
+            <div id="departmentPayrollChart"></div>
         </div>
     </div>
-
-    {{-- SECTION 6: PAYROLL OVERVIEW --}}
-    <div class="sa-section">
-        <div class="sa-section-head">
-            <div>
-                <h2 class="sa-section-title"><i class="fas fa-wallet"></i> Payroll Overview</h2>
-                <p class="sa-section-sub">Enterprise payroll and salary processing summary.</p>
-            </div>
-        </div>
-
-        <div class="sa-grid-3">
-            @foreach($payrollCards as $card)
-            <div class="sa-card sa-stat">
-                <div class="sa-stat-icon tone-{{ $card['tone'] }}">
-                    <i class="fas {{ $card['icon'] }}"></i>
-                </div>
-                <div>
-                    <div class="sa-stat-value" style="font-size: 22px;">{{ $card['value'] }}</div>
-                    <div class="sa-stat-label">{{ $card['label'] }}</div>
-                </div>
-            </div>
-            @endforeach
-        </div>
-    </div>
-
-    {{-- SECTION 7: LEAVE MANAGEMENT & SECTION 8: DOCUMENT MANAGEMENT --}}
-    <div class="sa-grid-half sa-section">
-        <div class="sa-card">
-            <div class="sa-panel-head">
-                <div>
-                    <h3 class="sa-panel-title">Leave Management Overview</h3>
-                    <p class="sa-panel-sub">Monthly leave statistics and pending requests.</p>
-                </div>
-            </div>
-            <div class="sa-panel-body">
-                <div class="sa-grid-3" style="gap:12px;">
-                    @foreach($leaveCards as $card)
-                    <div class="sa-stat" style="border:1px solid #E7EAF3; border-radius: 12px; padding: 12px; flex-direction: column; text-align: center; gap: 8px; min-height: auto;">
-                        <div class="sa-stat-icon tone-{{ $card['tone'] }}" style="margin:0 auto; width:36px; height:36px; font-size:16px;">
-                            <i class="fas {{ $card['icon'] }}"></i>
-                        </div>
-                        <div style="font-weight:900; font-size:18px;">{{ $num($card['value']) }}</div>
-                        <div class="sa-stat-label" style="margin-top:0;">{{ $card['label'] }}</div>
-                    </div>
-                    @endforeach
-                </div>
-            </div>
-        </div>
-
-        <div class="sa-card">
-            <div class="sa-panel-head">
-                <div>
-                    <h3 class="sa-panel-title">Document Management Overview</h3>
-                    <p class="sa-panel-sub">Employee document compliance and verification.</p>
-                </div>
-            </div>
-            <div class="sa-panel-body">
-                <div class="sa-grid-3" style="gap:12px;">
-                    @foreach($documentCards as $card)
-                    <div class="sa-stat" style="border:1px solid #E7EAF3; border-radius: 12px; padding: 12px; flex-direction: column; text-align: center; gap: 8px; min-height: auto;">
-                        <div class="sa-stat-icon tone-{{ $card['tone'] }}" style="margin:0 auto; width:36px; height:36px; font-size:16px;">
-                            <i class="fas {{ $card['icon'] }}"></i>
-                        </div>
-                        <div style="font-weight:900; font-size:18px;">{{ $num($card['value']) }}</div>
-                        <div class="sa-stat-label" style="margin-top:0;">{{ $card['label'] }}</div>
-                    </div>
-                    @endforeach
-                </div>
-            </div>
-        </div>
-    </div>
-
-    {{-- SECTION 5: LIVE ATTENDANCE TABLE --}}
-    <div class="sa-section sa-card">
-        <div class="sa-panel-head">
-            <div>
-                <h3 class="sa-panel-title">Live Attendance Table</h3>
-                <p class="sa-panel-sub">Real-time attendance logs for today.</p>
-            </div>
-        </div>
-        <div class="sa-panel-body">
-            <div class="sa-table-wrap" style="border:0;">
-                <table class="sa-table" id="liveAttendanceTable">
-                    <thead>
-                        <tr>
-                            <th>S.No.</th>
-                            <th>Employee</th>
-                            <th>Code</th>
-                            <th>Department</th>
-                            <th>Shift</th>
-                            <th>Punch In</th>
-                            <th>Punch Out</th>
-                            <th>Work Mode</th>
-                            <th>Flags</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse($liveAttendance as $row)
-                        <tr>
-                            <td>{{ $loop->iteration }}</td>
-                            <td>
-                                <div class="sa-name">{{ $row['employee_name'] ?? 'N/A' }}</div>
-                            </td>
-                            <td>{{ $row['employee_code'] ?? '-' }}</td>
-                            <td>{{ $row['department_name'] ?? '-' }}</td>
-                            <td>{{ $row['shift_name'] ?? '-' }}</td>
-                            <td>{{ $row['punch_in_time'] ? \Carbon\Carbon::parse($row['punch_in_time'])->format('h:i A') : '-' }}</td>
-                            <td>{{ $row['punch_out_time'] ? \Carbon\Carbon::parse($row['punch_out_time'])->format('h:i A') : '-' }}</td>
-                            <td><span class="sa-badge tone-neutral">{{ $row['work_mode'] ?? 'WFO' }}</span></td>
-                            <td>
-                                @if(!empty($row['flags']))
-                                @foreach($row['flags'] as $flag)
-                                <span class="sa-badge tone-warning" style="padding: 4px 8px; font-size: 10px;">{{ $flag }}</span>
-                                @endforeach
-                                @else
-                                -
-                                @endif
-                            </td>
-                        </tr>
-                        @empty
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-
-    {{-- SECTION 11: CHARTS & ANALYTICS --}}
-    <div class="sa-grid-half sa-section">
-        <div class="sa-card">
-            <div class="sa-panel-head">
-                <div>
-                    <h3 class="sa-panel-title">Attendance Trend</h3>
-                    <p class="sa-panel-sub">Present, late, and absent trend this month.</p>
-                </div>
-            </div>
-            <div class="sa-panel-body">
-                <div id="attendanceTrendChart" class="sa-chart"></div>
-            </div>
-        </div>
-
-        <div class="sa-card">
-            <div class="sa-panel-head">
-                <div>
-                    <h3 class="sa-panel-title">Payroll Trend</h3>
-                    <p class="sa-panel-sub">Monthly net and gross payroll trend.</p>
-                </div>
-            </div>
-            <div class="sa-panel-body">
-                <div id="payrollTrendChart" class="sa-chart"></div>
-            </div>
-        </div>
-
-        <div class="sa-card">
-            <div class="sa-panel-head">
-                <div>
-                    <h3 class="sa-panel-title">Employee Lifecycle Distribution</h3>
-                    <p class="sa-panel-sub">Current count of employees by stage.</p>
-                </div>
-            </div>
-            <div class="sa-panel-body">
-                <div id="employeeLifecycleChart" class="sa-chart"></div>
-            </div>
-        </div>
-
-        <div class="sa-card">
-            <div class="sa-panel-head">
-                <div>
-                    <h3 class="sa-panel-title">Leave Distribution</h3>
-                    <p class="sa-panel-sub">Current leave request status split.</p>
-                </div>
-            </div>
-            <div class="sa-panel-body">
-                <div id="leaveDistributionChart" class="sa-chart"></div>
-            </div>
-        </div>
-    </div>
-
-    {{-- SECTION 9: ANNOUNCEMENT & SECTION 10: SYSTEM HEALTH --}}
-    <div class="sa-grid-half sa-section">
-        <div class="sa-card">
-            <div class="sa-panel-head">
-                <div>
-                    <h3 class="sa-panel-title">Announcement & Notification Center</h3>
-                    <p class="sa-panel-sub">Communication and alerts overview.</p>
-                </div>
-            </div>
-            <div class="sa-panel-body">
-                <div class="sa-grid-4" style="gap: 12px; margin-bottom: 20px;">
-                    @foreach($announcementCards as $card)
-                    <div class="sa-stat" style="border:1px solid #E7EAF3; border-radius: 12px; padding: 12px; flex-direction: column; text-align: center; gap: 8px; min-height: auto;">
-                        <div class="sa-stat-icon tone-{{ $card['tone'] }}" style="margin:0 auto; width:36px; height:36px; font-size:16px;">
-                            <i class="fas {{ $card['icon'] }}"></i>
-                        </div>
-                        <div style="font-weight:900; font-size:18px;">{{ $num($card['value']) }}</div>
-                        <div class="sa-stat-label" style="margin-top:0;">{{ $card['label'] }}</div>
-                    </div>
-                    @endforeach
-                </div>
-
-                <h4 style="font-size: 14px; font-weight: 800; margin-bottom: 12px;">Latest Announcements</h4>
-                <div class="sa-table-wrap">
-                    <table class="sa-table">
-                        <thead>
-                            <tr>
-                                <th>Title</th>
-                                <th>Published</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @forelse($announcements['latest'] ?? [] as $ann)
-                            <tr>
-                                <td>
-                                    <div class="sa-name">{{ $ann['title'] ?? 'N/A' }}</div>
-                                </td>
-                                <td>{{ !empty($ann['created_at']) ? \Carbon\Carbon::parse($ann['created_at'])->format('d M, Y') : '-' }}</td>
-                            </tr>
-                            @empty
-                            <tr>
-                                <td colspan="2">
-                                    <div class="sa-empty">No active announcements.</div>
-                                </td>
-                            </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-
-        <div class="sa-card">
-            <div class="sa-panel-head">
-                <div>
-                    <h3 class="sa-panel-title">System Health</h3>
-                    <p class="sa-panel-sub">Technical infrastructure and integration status.</p>
-                </div>
-            </div>
-            <div class="sa-panel-body">
-                <div class="sa-action-list">
-                    @forelse($systemHealth as $health)
-                    <div class="sa-action" style="cursor: default;">
-                        <div class="sa-action-left">
-                            <div class="sa-action-icon tone-{{ $health['status'] == 'ok' ? 'success' : ($health['status'] == 'danger' ? 'danger' : 'warning') }}">
-                                <i class="{{ $health['icon'] ?? 'fas fa-server' }}"></i>
-                            </div>
-                            <div>
-                                <p class="sa-action-title">{{ $health['label'] }}</p>
-                                <p class="sa-action-sub">{{ $health['value'] }}</p>
-                            </div>
-                        </div>
-                        <span class="sa-badge sa-badge-tone-{{ $health['status'] == 'ok' ? 'success' : ($health['status'] == 'danger' ? 'danger' : 'warning') }}">{{ strtoupper($health['status'] ?? 'UNKNOWN') }}</span>
-                    </div>
-                    @empty
-                    <div class="sa-empty">System health data unavailable.</div>
-                    @endforelse
-
-                    <div class="sa-action" style="cursor: default;">
-                        <div class="sa-action-left">
-                            <div class="sa-action-icon tone-primary">
-                                <i class="fab fa-android"></i>
-                            </div>
-                            <div>
-                                <p class="sa-action-title">Mobile APK Version</p>
-                                <p class="sa-action-sub">{{ $system['apk_version'] ?? 'N/A' }}</p>
-                            </div>
-                        </div>
-                        <span class="sa-badge tone-primary">CURRENT</span>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    {{-- SECTION 12: RECENT ACTIVITY FEED --}}
-    <div class="sa-section sa-card">
-        <div class="sa-panel-head">
-            <div>
-                <h3 class="sa-panel-title">Recent Activity Feed</h3>
-                <p class="sa-panel-sub">Latest cross-module actions across the HRMS.</p>
-            </div>
-        </div>
-        <div class="sa-panel-body">
-            @forelse($recentActivities as $activity)
-            <div class="sa-activity">
-                <div class="sa-activity-dot"></div>
-                <div style="flex:1;">
-                    <div class="sa-activity-title">{{ $activity['title'] ?? 'Action taken' }}</div>
-                    <div class="sa-muted">{{ $activity['description'] ?? '' }}</div>
-                </div>
-                <div class="sa-muted" style="text-align:right;">
-                    {{ !empty($activity['created_at']) ? \Carbon\Carbon::parse($activity['created_at'])->diffForHumans() : '-' }}
-                </div>
-            </div>
-            @empty
-            <div class="sa-empty">No recent activity found.</div>
-            @endforelse
-        </div>
-    </div>
-
 </div>
 
-<link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/jquery.dataTables.min.css">
-<link rel="stylesheet" href="https://cdn.datatables.net/buttons/2.4.1/css/buttons.dataTables.min.css">
-
-<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-<script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
-<script src="https://cdn.datatables.net/buttons/2.4.1/js/dataTables.buttons.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.1.53/pdfmake.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.1.53/vfs_fonts.js"></script>
-<script src="https://cdn.datatables.net/buttons/2.4.1/js/buttons.html5.min.js"></script>
-<script src="https://cdn.datatables.net/buttons/2.4.1/js/buttons.print.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
-<script id="data-monthly-attendance" type="application/json">@json($charts['monthly_attendance'] ?? [])</script>
-<script id="data-payroll-trend" type="application/json">@json($payroll['monthly_trend'] ?? [])</script>
-<script id="data-employee-lifecycle" type="application/json">@json($charts['employee_lifecycle'] ?? [])</script>
-<script id="data-leave-distribution" type="application/json">@json($charts['leave_distribution'] ?? [])</script>
+<script id="data-yearly-analysis" type="application/json">@json($yearly)</script>
+<script id="data-department-analytics" type="application/json">@json($deptAnalytics)</script>
+<script id="data-department-payroll" type="application/json">@json($deptPayroll)</script>
+<script id="data-employee-lifecycle" type="application/json">@json($lifecycleChart)</script>
 
 <script>
-    document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', function () {
+    function renderEmptyState(selector, message) {
+        var el = document.querySelector(selector);
+        if (!el) return;
+        el.innerHTML = '<div style="height:260px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#98A2B3;font-size:13px;font-weight:600;gap:8px;"><i class="fas fa-chart-bar" style="font-size:26px;opacity:0.45;"></i><span>' + message + '</span></div>';
+    }
 
-        // Initialize DataTable
-        if ($('#liveAttendanceTable tbody tr').length > 0) {
-            $('#liveAttendanceTable').DataTable({
-                dom: 'Bfrtip',
-                pageLength: 10,
-                responsive: true,
-                buttons: ['copy', 'csv', 'excel', 'pdf', 'print'],
-                language: {
-                    search: "_INPUT_",
-                    searchPlaceholder: "Search records..."
-                }
-            });
-        }
+    function formatInrShort(val) {
+        var num = Number(val || 0);
+        if (num >= 10000000) return '₹' + (num / 10000000).toFixed(2) + 'Cr';
+        if (num >= 100000) return '₹' + (num / 100000).toFixed(1) + 'L';
+        if (num >= 1000) return '₹' + (num / 1000).toFixed(0) + 'K';
+        return '₹' + num.toFixed(0);
+    }
 
-        // 1. Attendance Trend Chart
-        var attData = JSON.parse(document.getElementById('data-monthly-attendance') ? document.getElementById('data-monthly-attendance').textContent : '{}');
-        if (attData.labels && attData.labels.length > 0) {
-            new ApexCharts(document.querySelector("#attendanceTrendChart"), {
-                chart: {
-                    type: 'area',
-                    height: 300,
-                    toolbar: {
-                        show: false
-                    }
-                },
-                series: [{
-                        name: 'Present',
-                        data: attData.present
-                    },
-                    {
-                        name: 'Late',
-                        data: attData.late
-                    },
-                    {
-                        name: 'Absent',
-                        data: attData.absent
-                    }
+    function formatInrFull(val) {
+        return '₹' + Number(val || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+    }
+
+    var yearlyData = JSON.parse(document.getElementById('data-yearly-analysis')?.textContent || '{}');
+    var deptData = JSON.parse(document.getElementById('data-department-analytics')?.textContent || '{}');
+    var deptPayData = JSON.parse(document.getElementById('data-department-payroll')?.textContent || '{}');
+
+    // 1. Yearly Attendance Trend (12M Area)
+    if (yearlyData.labels && yearlyData.attendance) {
+        var attSum = (yearlyData.attendance.present || []).reduce((a, b) => a + Number(b || 0), 0)
+            + (yearlyData.attendance.late || []).reduce((a, b) => a + Number(b || 0), 0);
+        if (attSum > 0) {
+            new ApexCharts(document.querySelector('#yearlyAttendanceChart'), {
+                chart: { type: 'area', height: 300, toolbar: { show: false }, fontFamily: 'Inter, sans-serif' },
+                series: [
+                    { name: 'Present', data: yearlyData.attendance.present || [] },
+                    { name: 'Late', data: yearlyData.attendance.late || [] },
+                    { name: 'Absent / LWP', data: yearlyData.attendance.absent || [] }
                 ],
-                xaxis: {
-                    categories: attData.labels
-                },
-                colors: ['#12B76A', '#F79009', '#F04438'],
-                stroke: {
-                    curve: 'smooth',
-                    width: 2
-                },
-                fill: {
-                    type: 'gradient',
-                    gradient: {
-                        shadeIntensity: 1,
-                        opacityFrom: 0.4,
-                        opacityTo: 0.05,
-                        stops: [0, 90, 100]
-                    }
-                },
-                dataLabels: {
-                    enabled: false
-                }
+                xaxis: { categories: yearlyData.labels, labels: { style: { fontSize: '11px', colors: '#667085' } } },
+                yaxis: { labels: { style: { fontSize: '11px', colors: '#667085' } } },
+                grid: { borderColor: '#EEF2F6', strokeDashArray: 4 },
+                colors: ['#4B00E8', '#F79009', '#F04438'],
+                stroke: { curve: 'smooth', width: 2.5 },
+                fill: { type: 'gradient', gradient: { shadeIntensity: 1, opacityFrom: 0.35, opacityTo: 0.04, stops: [0, 90, 100] } },
+                tooltip: { shared: true, intersect: false },
+                legend: { position: 'top', horizontalAlign: 'right', fontSize: '12px' },
+                dataLabels: { enabled: false }
             }).render();
+        } else {
+            renderEmptyState('#yearlyAttendanceChart', 'No attendance records found for ' + (yearlyData.year || '') + '.');
         }
+    }
 
-        // 2. Payroll Trend Chart
-        var payData = JSON.parse(document.getElementById('data-payroll-trend') ? document.getElementById('data-payroll-trend').textContent : '{}');
-        if (payData.labels && payData.labels.length > 0) {
-            new ApexCharts(document.querySelector("#payrollTrendChart"), {
-                chart: {
-                    type: 'bar',
-                    height: 300,
-                    toolbar: {
-                        show: false
-                    }
-                },
-                series: [{
-                        name: 'Net Pay',
-                        data: payData.net
-                    },
-                    {
-                        name: 'Gross Pay',
-                        data: payData.gross
-                    }
-                ],
-                xaxis: {
-                    categories: payData.labels
-                },
-                colors: ['#4B00E8', '#0BA5EC'],
-                plotOptions: {
-                    bar: {
-                        borderRadius: 4,
-                        horizontal: false,
-                        columnWidth: '50%'
-                    }
-                },
-                dataLabels: {
-                    enabled: false
-                }
-            }).render();
-        }
-
-        // 3. Employee Lifecycle Distribution
-        var lcData = JSON.parse(document.getElementById('data-employee-lifecycle') ? document.getElementById('data-employee-lifecycle').textContent : '{}');
-        if (lcData.labels && lcData.labels.length > 0) {
-            new ApexCharts(document.querySelector("#employeeLifecycleChart"), {
-                chart: {
-                    type: 'donut',
-                    height: 300
-                },
-                series: lcData.values,
-                labels: lcData.labels,
-                colors: ['#4B00E8', '#12B76A', '#F79009', '#F04438', '#0BA5EC'],
-                plotOptions: {
-                    pie: {
-                        donut: {
-                            size: '70%'
+    // 2. Department Distribution Donut
+    if (deptData.labels && deptData.labels.length > 0) {
+        new ApexCharts(document.querySelector('#departmentDonutChart'), {
+            chart: { type: 'donut', height: 300, fontFamily: 'Inter, sans-serif' },
+            series: deptData.headcount || [],
+            labels: deptData.labels,
+            colors: ['#4B00E8', '#7C3AED', '#0BA5EC', '#12B76A', '#F79009', '#F04438', '#EC4899', '#6366F1', '#14B8A6', '#64748B'],
+            plotOptions: {
+                pie: {
+                    donut: {
+                        size: '70%',
+                        labels: {
+                            show: true,
+                            total: { show: true, label: 'Top 10 Depts', fontSize: '12px', fontWeight: 700, color: '#667085' }
                         }
                     }
-                },
-                dataLabels: {
-                    enabled: false
                 }
-            }).render();
-        }
+            },
+            legend: { position: 'bottom', fontSize: '11.5px' },
+            dataLabels: { enabled: false }
+        }).render();
+    } else {
+        renderEmptyState('#departmentDonutChart', 'No department headcount data available.');
+    }
 
-        // 4. Leave Distribution Chart
-        var leaveData = JSON.parse(document.getElementById('data-leave-distribution') ? document.getElementById('data-leave-distribution').textContent : '{}');
-        if (leaveData.labels && leaveData.labels.length > 0) {
-            new ApexCharts(document.querySelector("#leaveDistributionChart"), {
-                chart: {
-                    type: 'donut',
-                    height: 300
-                },
-                series: leaveData.values,
-                labels: leaveData.labels,
-                colors: ['#4B00E8', '#12B76A', '#F79009', '#F04438'],
-                plotOptions: {
-                    pie: {
-                        donut: {
-                            size: '70%'
+    // 3. Yearly Payroll Analysis (12M Bar)
+    if (yearlyData.labels && yearlyData.payroll) {
+        var paySum = (yearlyData.payroll.gross || []).reduce((a, b) => a + Number(b || 0), 0);
+        if (paySum > 0) {
+            new ApexCharts(document.querySelector('#yearlyPayrollChart'), {
+                chart: { type: 'bar', height: 300, toolbar: { show: false }, fontFamily: 'Inter, sans-serif' },
+                series: [
+                    { name: 'Gross Pay', data: yearlyData.payroll.gross || [] },
+                    { name: 'Net Pay', data: yearlyData.payroll.net || [] }
+                ],
+                xaxis: { categories: yearlyData.labels, labels: { style: { fontSize: '11px', colors: '#667085' } } },
+                yaxis: { labels: { formatter: formatInrShort, style: { fontSize: '11px', colors: '#667085' } } },
+                grid: { borderColor: '#EEF2F6', strokeDashArray: 4 },
+                colors: ['#4B00E8', '#12B76A'],
+                plotOptions: { bar: { borderRadius: 5, columnWidth: '52%' } },
+                tooltip: { shared: true, intersect: false, y: { formatter: formatInrFull } },
+                legend: { position: 'top', horizontalAlign: 'right', fontSize: '12px' },
+                dataLabels: { enabled: false }
+            }).render();
+        } else {
+            renderEmptyState('#yearlyPayrollChart', 'No payroll runs found for ' + (yearlyData.year || '') + '.');
+        }
+    }
+
+    // 4. Yearly Leave & Hiring Analysis (12M)
+    if (yearlyData.labels && yearlyData.leave) {
+        var leaveSum = (yearlyData.leave.approved || []).reduce((a, b) => a + Number(b || 0), 0)
+            + (yearlyData.workforce?.joined || []).reduce((a, b) => a + Number(b || 0), 0);
+        if (leaveSum > 0) {
+            new ApexCharts(document.querySelector('#yearlyLeaveChart'), {
+                chart: { type: 'bar', height: 300, toolbar: { show: false }, fontFamily: 'Inter, sans-serif' },
+                series: [
+                    { name: 'Approved Leaves', data: yearlyData.leave.approved || [] },
+                    { name: 'Pending Leaves', data: yearlyData.leave.pending || [] },
+                    { name: 'New Joiners', data: (yearlyData.workforce && yearlyData.workforce.joined) ? yearlyData.workforce.joined : [] }
+                ],
+                xaxis: { categories: yearlyData.labels, labels: { style: { fontSize: '11px', colors: '#667085' } } },
+                yaxis: { labels: { style: { fontSize: '11px', colors: '#667085' } } },
+                grid: { borderColor: '#EEF2F6', strokeDashArray: 4 },
+                colors: ['#0BA5EC', '#F79009', '#12B76A'],
+                plotOptions: { bar: { borderRadius: 4, columnWidth: '56%' } },
+                tooltip: { shared: true, intersect: false },
+                legend: { position: 'top', horizontalAlign: 'right', fontSize: '12px' },
+                dataLabels: { enabled: false }
+            }).render();
+        } else {
+            renderEmptyState('#yearlyLeaveChart', 'No leave or hiring records for ' + (yearlyData.year || '') + '.');
+        }
+    }
+
+    // 5. Department Payroll Cost (Horizontal Bar)
+    if (deptPayData.labels && deptPayData.labels.length > 0) {
+        new ApexCharts(document.querySelector('#departmentPayrollChart'), {
+            chart: { type: 'bar', height: 290, toolbar: { show: false }, fontFamily: 'Inter, sans-serif' },
+            series: [{ name: 'Monthly CTC', data: deptPayData.values || [] }],
+            xaxis: { categories: deptPayData.labels, labels: { formatter: formatInrShort, style: { fontSize: '11px', colors: '#667085' } } },
+            yaxis: { labels: { style: { fontSize: '11px', colors: '#344054', fontWeight: 600 } } },
+            grid: { borderColor: '#EEF2F6', strokeDashArray: 4 },
+            colors: ['#7C3AED'],
+            plotOptions: { bar: { horizontal: true, borderRadius: 5, barHeight: '58%' } },
+            tooltip: { y: { formatter: formatInrFull } },
+            dataLabels: { enabled: false }
+        }).render();
+    } else {
+        renderEmptyState('#departmentPayrollChart', 'No active salary structures found.');
+    }
+    // 6. Company Progress: Joined vs Exited (12M)
+    if (yearlyData.labels && yearlyData.workforce) {
+        var wfMoveSum = (yearlyData.workforce.joined || []).reduce((a, b) => a + Number(b || 0), 0)
+            + (yearlyData.workforce.exited || []).reduce((a, b) => a + Number(b || 0), 0);
+        if (wfMoveSum > 0) {
+            new ApexCharts(document.querySelector('#companyGrowthChart'), {
+                chart: { type: 'bar', height: 250, toolbar: { show: false }, fontFamily: 'Inter, sans-serif' },
+                series: [
+                    { name: 'Joined', data: yearlyData.workforce.joined || [] },
+                    { name: 'Exited', data: yearlyData.workforce.exited || [] }
+                ],
+                xaxis: { categories: yearlyData.labels, labels: { style: { fontSize: '11px', colors: '#667085' } } },
+                yaxis: { labels: { style: { fontSize: '11px', colors: '#667085' } } },
+                grid: { borderColor: '#EEF2F6', strokeDashArray: 4 },
+                colors: ['#12B76A', '#F04438'],
+                plotOptions: { bar: { borderRadius: 5, columnWidth: '50%' } },
+                tooltip: { shared: true, intersect: false },
+                legend: { position: 'top', horizontalAlign: 'right', fontSize: '12px' },
+                dataLabels: { enabled: false }
+            }).render();
+        } else {
+            renderEmptyState('#companyGrowthChart', 'No joiner or exit movements recorded in ' + (yearlyData.year || '') + '.');
+        }
+    }
+
+    // 7. Employee Lifecycle Stages Donut
+    var lcData = JSON.parse(document.getElementById('data-employee-lifecycle')?.textContent || '{}');
+    if (lcData.labels && lcData.labels.length > 0) {
+        new ApexCharts(document.querySelector('#employeeLifecycleChart'), {
+            chart: { type: 'donut', height: 300, fontFamily: 'Inter, sans-serif' },
+            series: lcData.values || [],
+            labels: lcData.labels,
+            colors: ['#4B00E8', '#F79009', '#0BA5EC', '#12B76A', '#F04438'],
+            plotOptions: {
+                pie: {
+                    donut: {
+                        size: '70%',
+                        labels: {
+                            show: true,
+                            total: { show: true, label: 'Workforce', fontSize: '12px', fontWeight: 700, color: '#667085' }
                         }
                     }
-                },
-                dataLabels: {
-                    enabled: false
                 }
-            }).render();
-        }
-
-    });
+            },
+            legend: { position: 'bottom', fontSize: '12px' },
+            dataLabels: { enabled: false }
+        }).render();
+    } else {
+        renderEmptyState('#employeeLifecycleChart', 'No employee lifecycle data available.');
+    }
+});
 </script>
 @endsection

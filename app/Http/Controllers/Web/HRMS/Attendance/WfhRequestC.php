@@ -320,11 +320,61 @@ class WfhRequestC extends Controller
             return $emp;
         });
 
+        $filterEmployees = $employees->values();
+        if ($isHrOrAdmin || $isManager) {
+            $exitedWfhQuery = DB::table('wfh_requests as wr')
+                ->join('employees_new as e', 'e.id', '=', 'wr.employee_id')
+                ->join('users as u', 'u.id', '=', 'e.user_id')
+                ->where('e.is_active', 0);
+
+            if ($isManager && ! $isHrOrAdmin) {
+                $exitedWfhQuery->whereIn('e.id', array_merge($teamEmpIds, array_filter([$ownEmployeeId])));
+            }
+
+            if (!empty($year) && $year !== 'all' && is_numeric($year)) {
+                $yr = (int) $year;
+                if (!empty($month) && $month !== 'all' && $month !== 'custom' && is_numeric($month)) {
+                    $mo = (int) $month;
+                    $start = Carbon::createFromDate($yr, $mo, 1)->startOfMonth()->toDateString();
+                    $end = Carbon::createFromDate($yr, $mo, 1)->endOfMonth()->toDateString();
+                } else {
+                    $start = Carbon::createFromDate($yr, 1, 1)->startOfYear()->toDateString();
+                    $end = Carbon::createFromDate($yr, 12, 31)->endOfYear()->toDateString();
+                }
+                $exitedWfhQuery->whereDate('wr.from_date', '<=', $end)
+                    ->whereDate('wr.to_date', '>=', $start);
+            }
+
+            $existingIds = $filterEmployees->pluck('id')->map(fn ($id) => (int) $id)->all();
+            $exitedRows = $exitedWfhQuery
+                ->select('e.id', 'e.employee_code', 'u.name as user_name')
+                ->distinct()
+                ->orderBy('u.name')
+                ->get();
+
+            foreach ($exitedRows as $ex) {
+                if (!in_array((int) $ex->id, $existingIds, true)) {
+                    $ex->display_name = trim((string) ($ex->user_name ?: ($ex->employee_code ?? ('EMP-' . $ex->id)))) . ' [Exited]';
+                    $filterEmployees->push($ex);
+                }
+            }
+        }
+
         $currentYear = (int) Carbon::now('Asia/Kolkata')->format('Y');
+        $dbYears = DB::table('wfh_requests')
+            ->whereNotNull('from_date')
+            ->selectRaw('DISTINCT YEAR(from_date) as yr')
+            ->pluck('yr')
+            ->map(fn ($y) => (int) $y)
+            ->filter(fn ($y) => $y >= 2024 && $y <= $currentYear + 1)
+            ->all();
+        $yearList = array_unique(array_merge([$currentYear], $dbYears));
+        rsort($yearList);
+
         $years = [
             'all' => 'All Years',
         ];
-        for ($y = $currentYear - 3; $y <= $currentYear + 2; $y++) {
+        foreach ($yearList as $y) {
             $years[(string) $y] = (string) $y;
         }
 
@@ -348,6 +398,7 @@ class WfhRequestC extends Controller
         return view('hrms.attendance.wfh.index', [
             'rows' => $rows,
             'employees' => $employees,
+            'filterEmployees' => $filterEmployees,
             'years' => $years,
             'monthOptions' => $monthOptions,
             'activeYear' => $year ?? (string) $currentYear,

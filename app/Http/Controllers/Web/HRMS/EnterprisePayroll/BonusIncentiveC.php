@@ -27,21 +27,46 @@ class BonusIncentiveC extends Controller
         if ($request->filled('type')) {
             $query->where('enterprise_bonus_incentives.type', $request->input('type'));
         }
-        if ($request->filled('month')) {
-            $query->where('enterprise_bonus_incentives.month', $request->input('month'));
+        $now = Carbon::now('Asia/Kolkata');
+        $selectedMonth = $request->has('month')
+            ? $request->input('month')
+            : (string) $now->month;
+        $selectedYear = $request->has('year')
+            ? $request->input('year')
+            : (string) $now->year;
+
+        if ($selectedMonth !== null && $selectedMonth !== '') {
+            $query->where('enterprise_bonus_incentives.month', (int) $selectedMonth);
         }
-        if ($request->filled('year')) {
-            $query->where('enterprise_bonus_incentives.year', $request->input('year'));
+        if ($selectedYear !== null && $selectedYear !== '') {
+            $query->where('enterprise_bonus_incentives.year', (int) $selectedYear);
         }
 
         $rows = $query->orderByDesc('enterprise_bonus_incentives.created_at')
             ->get();
 
+        $employees = $this->employeeOptions();
+        $filterEmployees = $this->mergeExitedEmployeesForTable(
+            $employees,
+            'enterprise_bonus_incentives',
+            function ($q) use ($selectedMonth, $selectedYear) {
+                if ($selectedMonth !== null && $selectedMonth !== '') {
+                    $q->where('rec.month', (int) $selectedMonth);
+                }
+                if ($selectedYear !== null && $selectedYear !== '') {
+                    $q->where('rec.year', (int) $selectedYear);
+                }
+            }
+        );
+
         return view('hrms.enterprise-payroll.bonus-incentives.index', [
             'accesses' => $this->accesses(),
             'active' => 'enterprise_payroll',
             'rows' => $rows,
-            'employees' => $this->employeeOptions(),
+            'employees' => $employees,
+            'filterEmployees' => $filterEmployees,
+            'selectedMonth' => $selectedMonth,
+            'selectedYear' => $selectedYear,
             'canManage' => $this->userHasPermission('enterprise_bonus_incentive.manage'),
         ]);
     }

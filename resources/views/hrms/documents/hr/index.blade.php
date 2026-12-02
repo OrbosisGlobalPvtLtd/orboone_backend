@@ -9,14 +9,34 @@
 <style>
     /* PAGE CONTAINER */
     .dm-page {
-        padding: 20px 16px 40px !important;
+        padding: 24px !important;
         background: #F6F7FB !important;
         min-height: calc(100vh - 90px) !important;
         font-family: 'Outfit', 'Inter', sans-serif !important;
-        max-width: 1600px !important;
+        max-width: 100% !important;
         margin: 0 auto !important;
         width: 100% !important;
         box-sizing: border-box !important;
+        overflow-x: hidden !important;
+    }
+
+    .dm-filter-wrapper .select2-container--default .select2-selection--single {
+        height: 40px !important;
+        min-height: 40px !important;
+        border-radius: 9px !important;
+        border: 1px solid var(--dm-border) !important;
+        background-color: #fff !important;
+    }
+
+    .dataTables_length select.select2-hidden-accessible {
+        display: none !important;
+        visibility: hidden !important;
+        position: absolute !important;
+        width: 1px !important;
+        height: 1px !important;
+        overflow: hidden !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
     }
 
     /* PREMIUM GRADIENT HERO */
@@ -958,7 +978,7 @@
 
                     <div class="dm-filter-item">
                         <label class="dm-filter-label">Department</label>
-                        <select name="department_id" id="filterDepartment" class="dm-filter-control">
+                        <select name="department_id" id="filterDepartment" class="dm-filter-control select2-searchable">
                             <option value="">All Departments</option>
                             @if(isset($departments) && count($departments) > 0)
                             @foreach($departments as $dept)
@@ -970,7 +990,7 @@
 
                     <div class="dm-filter-item">
                         <label class="dm-filter-label">Doc Type</label>
-                        <select name="document_type_id" id="filterDocumentType" class="dm-filter-control">
+                        <select name="document_type_id" id="filterDocumentType" class="dm-filter-control select2-searchable">
                             <option value="">All Types</option>
                             @if(isset($documentTypes) && count($documentTypes) > 0)
                             @foreach($documentTypes as $type)
@@ -984,7 +1004,7 @@
 
                     <div class="dm-filter-item">
                         <label class="dm-filter-label">Status</label>
-                        <select name="status" id="filterStatus" class="dm-filter-control">
+                        <select name="status" id="filterStatus" class="dm-filter-control select2-searchable">
                             <option value="">Pending Only</option>
                             <option value="pending" {{ request('status') == 'pending' ? 'selected' : '' }}>Pending Docs</option>
                             <option value="rejected" {{ request('status') == 'rejected' ? 'selected' : '' }}>Rejected</option>
@@ -1004,17 +1024,33 @@
             </div>
         </form>
 
-        <!-- DataTable Toolbar (Length and buttons appended here) -->
-        <div class="dm-table-toolbar-row">
-            <div id="employeeLengthBox"></div>
-            <div id="employeeExportButtons"></div>
+        <!-- Theme Table Action Toolbar with Show Entries & Export Tools -->
+        <div class="orb-table-tools-bar eo-toolbar px-4 py-3 d-flex align-items-center justify-content-between flex-wrap" style="gap: 12px; border-bottom: 1px solid var(--dm-border); background: #fff;">
+            <div class="orb-table-length-box eo-toolbar-left">
+                <div class="dataTables_length d-flex align-items-center">
+                    <label class="eo-entries-label mb-0 d-flex align-items-center font-weight-bold text-muted" style="font-size: 13px; gap: 8px;">
+                        <span>Show</span>
+                        <select id="recordsPerPageSelect" name="per_page" class="table-per-page-select orb-per-page-select" style="width: 75px;">
+                            @foreach([10, 20, 25, 50, 100] as $size)
+                                <option value="{{ $size }}" {{ (int) request('per_page', 20) === $size ? 'selected' : '' }}>{{ $size }}</option>
+                            @endforeach
+                            <option value="all" {{ (request('per_page') === 'all' || request('per_page') == -1) ? 'selected' : '' }}>All</option>
+                        </select>
+                        <span>entries</span>
+                    </label>
+                </div>
+            </div>
+            <div class="orb-table-export-buttons eo-toolbar-right">
+                <x-ui.export-buttons table="employeeDocTable" />
+            </div>
         </div>
 
         <div class="dm-table-wrap table-responsive">
             <table id="employeeDocTable" class="table dm-table mb-0" style="min-width: 1250px;">
                 <thead>
                     <tr>
-                        <th style="padding-left: 24px;">Employee</th>
+                        <th class="text-center" style="width: 65px; padding-left: 24px;">S.No</th>
+                        <th>Employee</th>
                         <th class="text-center">Required Docs</th>
                         <th class="text-center">Pending</th>
                         <th class="text-center">Verified</th>
@@ -1030,18 +1066,16 @@
                 <tbody>
                     @forelse($employees as $employee)
                     <tr>
-                        <td style="padding-left: 24px;">
-                            <div class="d-flex align-items-center gap-3">
-                                <div class="dm-avatar-wrapper shadow-sm">
-                                    {{ strtoupper(substr($employee->user->name ?? 'E', 0, 1)) }}
+                        <td class="text-center" style="padding-left: 24px; font-weight: 700; color: var(--dm-muted);">
+                            {{ ($employees->firstItem() ?? 1) + $loop->index }}
+                        </td>
+                        <td>
+                            <div style="line-height: 1.35;">
+                                <div style="font-weight: 800; color: var(--dm-text); font-size: 13.5px; white-space: nowrap;" title="{{ $employee->user->name ?? '-' }}">
+                                    {{ $employee->user->name ?? '-' }}
                                 </div>
-                                <div style="line-height: 1.35;">
-                                    <div style="font-weight: 800; color: var(--dm-text); font-size: 13.5px; white-space: nowrap;" title="{{ $employee->user->name ?? '-' }}">
-                                        {{ $employee->user->name ?? '-' }}
-                                    </div>
-                                    <div style="font-size: 11px; color: var(--dm-muted); font-weight: 700; margin-top: 2px;">
-                                        <span style="color: var(--dm-primary); font-weight: 800;">{{ $employee->employee_code ?? '-' }}</span> &bull; {{ $employee->designation->name ?? 'N/A' }}
-                                    </div>
+                                <div style="font-size: 11px; color: var(--dm-muted); font-weight: 700; margin-top: 2px;">
+                                    <span style="color: var(--dm-primary); font-weight: 800;">{{ $employee->employee_code ?? '-' }}</span> &bull; {{ $employee->designation->name ?? 'N/A' }}
                                 </div>
                             </div>
                         </td>
@@ -1130,11 +1164,12 @@
             </table>
         </div>
 
-        <!-- DataTable Footer (Pagination & info appended here) -->
-        <div class="dm-table-footer-row">
-            <div id="employeeInfoBox"></div>
-            <div id="employeePaginationBox"></div>
+        <!-- Server-Side Orbo Theme Pagination -->
+        @if($employees instanceof \Illuminate\Pagination\AbstractPaginator)
+        <div class="border-top bg-white" style="border-bottom-left-radius: 22px; border-bottom-right-radius: 22px;">
+            {{ $employees->appends(request()->query())->links('vendor.pagination.orbo') }}
         </div>
+        @endif
     </div>
 </div>
 @endsection
@@ -1156,25 +1191,30 @@
             return $('<div>').html(data).text().replace(/\s+/g, ' ').trim();
         }
 
+        $('#recordsPerPageSelect').on('change', function() {
+            let val = $(this).val();
+            let url = new URL(window.location.href);
+            if (val === '-1') val = 'all';
+            url.searchParams.set('per_page', val);
+            url.searchParams.delete('page');
+            window.location.href = url.toString();
+        });
+
         let table = $('#employeeDocTable').DataTable({
-            pageLength: 10,
-            lengthMenu: [
-                [10, 25, 50, 100, -1],
-                [10, 25, 50, 100, 'All']
-            ],
+            paging: false,
+            info: false,
+            searching: false,
             order: [
                 [0, 'asc']
             ],
-            dom: "<'d-none'lB>" +
-                "<'row'<'col-12'tr>>" +
-                "<'d-none'i p>",
+            dom: "<'d-none'B>t",
             buttons: [{
                     extend: 'excelHtml5',
                     text: '<i class="fas fa-file-excel mr-1"></i> Excel',
                     title: 'Employee Document Verifications',
                     className: 'btn btn-sm',
                     exportOptions: {
-                        columns: [0, 1, 2, 3, 4, 5, 6, 7],
+                        columns: [0, 1, 2, 3, 4, 5, 6, 7, 8],
                         format: {
                             body: function(data) {
                                 return cleanExportText(data);
@@ -1188,7 +1228,7 @@
                     title: 'Employee Document Verifications',
                     className: 'btn btn-sm',
                     exportOptions: {
-                        columns: [0, 1, 2, 3, 4, 5, 6, 7],
+                        columns: [0, 1, 2, 3, 4, 5, 6, 7, 8],
                         format: {
                             body: function(data) {
                                 return cleanExportText(data);
@@ -1202,7 +1242,7 @@
                     title: 'Employee Document Verifications',
                     className: 'btn btn-sm',
                     exportOptions: {
-                        columns: [0, 1, 2, 3, 4, 5, 6, 7],
+                        columns: [0, 1, 2, 3, 4, 5, 6, 7, 8],
                         format: {
                             body: function(data) {
                                 return cleanExportText(data);
@@ -1218,7 +1258,7 @@
                     orientation: 'landscape',
                     pageSize: 'A4',
                     exportOptions: {
-                        columns: [0, 1, 2, 3, 4, 5, 6, 7],
+                        columns: [0, 1, 2, 3, 4, 5, 6, 7, 8],
                         format: {
                             body: function(data) {
                                 return cleanExportText(data);
@@ -1230,12 +1270,6 @@
             language: {
                 emptyTable: 'No pending employee documents found',
                 zeroRecords: 'No matching employee found'
-            },
-            initComplete: function() {
-                $('.dataTables_length').appendTo('#employeeLengthBox');
-                $('.dt-buttons').appendTo('#employeeExportButtons');
-                $('.dataTables_info').appendTo('#employeeInfoBox');
-                $('.dataTables_paginate').appendTo('#employeePaginationBox');
             }
         });
 

@@ -11,6 +11,45 @@
 @include('settings.partials.styles')
 
 <style>
+    /* Keep Upload APK Modal within viewport and scroll only its inner body */
+    #uploadApkModal .modal-dialog-scrollable {
+        max-height: calc(100vh - 3.5rem) !important;
+    }
+
+    #uploadApkModal .modal-dialog-scrollable .modal-content {
+        max-height: calc(100vh - 3.5rem) !important;
+        display: flex !important;
+        flex-direction: column !important;
+        overflow: hidden !important;
+    }
+
+    @media (max-width: 575.98px) {
+        #uploadApkModal .modal-dialog-scrollable,
+        #uploadApkModal .modal-dialog-scrollable .modal-content {
+            max-height: calc(100vh - 1rem) !important;
+        }
+    }
+
+    #uploadApkModal .modal-dialog-scrollable form {
+        display: flex !important;
+        flex-direction: column !important;
+        min-height: 0 !important;
+        flex: 1 1 auto !important;
+        overflow: hidden !important;
+    }
+
+    #uploadApkModal .modal-header,
+    #uploadApkModal .modal-footer {
+        flex-shrink: 0 !important;
+    }
+
+    #uploadApkModal .modal-body {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        overflow-y: auto !important;
+        overscroll-behavior: contain;
+    }
+
     /* ================= ORBO SELECT2 THEME ================= */
     .select2-container--default .select2-selection--single {
         height: 40px !important;
@@ -504,6 +543,8 @@
             </div>
         </div>
 
+        @include('settings.partials.hub-tabs', ['hub' => 'system'])
+
         <!-- Alert Notifications -->
         @if(session('success'))
             <div class="alert alert-success border-0 shadow-sm mb-4 d-flex align-items-center justify-content-between" style="border-radius: 16px; font-weight: 800; font-size: 13px;">
@@ -792,7 +833,7 @@
 <!-- Upload APK Modal -->
 @if($permissions['canUpload'])
 <div class="modal fade" id="uploadApkModal" tabindex="-1" role="dialog" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable" role="document">
         <div class="modal-content" style="border-radius: 24px; overflow: hidden; border: 0; box-shadow: var(--set-shadow);">
             <form method="POST" action="{{ route('hrms.mobile-app-versions.store') }}" enctype="multipart/form-data">
                 @csrf

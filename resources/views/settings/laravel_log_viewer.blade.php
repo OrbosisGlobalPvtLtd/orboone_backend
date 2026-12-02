@@ -239,6 +239,8 @@
             </div>
         </div>
 
+        @include('settings.partials.hub-tabs', ['hub' => 'system'])
+
         <!-- Notification Alerts -->
         @if(session('success'))
             <div class="alert alert-success border-0 shadow-sm mb-4 d-flex align-items-center justify-content-between" style="border-radius: 16px; font-weight: 800; font-size: 13px;">

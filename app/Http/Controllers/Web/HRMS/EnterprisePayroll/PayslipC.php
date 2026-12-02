@@ -14,6 +14,7 @@ use App\Models\HRMS\EnterprisePayroll\EnterprisePayrollAuditM;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Mail;
 use App\Mail\HRMS\EnterprisePayroll\PayslipMail;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class PayslipC extends Controller
@@ -59,11 +60,53 @@ class PayslipC extends Controller
             $query->where('year', (int) $selectedYear);
         }
 
+        $employees = $this->employeeOptions();
+        if ($this->userHasPermission('enterprise_payslip.generate')) {
+            $activeIds = $employees->pluck('id')->map(fn ($id) => (int) $id)->all();
+            $today = $currentDate->toDateString();
+            $payslipTable = (new EnterprisePayslipM())->getTable();
+
+            $exitedQuery = EnterprisePayslipM::query()
+                ->join('employees_new as emp', 'emp.id', '=', "{$payslipTable}.employee_id")
+                ->leftJoin('users as u', 'u.id', '=', 'emp.user_id')
+                ->where(function ($q) use ($today) {
+                    $q->where('emp.is_active', 0)
+                      ->orWhereIn('emp.employment_status', ['terminated', 'exit', 'resigned', 'relieved', 'inactive'])
+                      ->orWhere(function ($rq) use ($today) {
+                          $rq->whereNotNull('emp.relieving_date')
+                             ->where('emp.relieving_date', '<=', $today);
+                      });
+                });
+
+            if ($selectedYear !== null && $selectedYear !== '') {
+                $exitedQuery->where("{$payslipTable}.year", (int) $selectedYear);
+            }
+            if ($selectedMonth !== null && $selectedMonth !== '') {
+                $exitedQuery->where("{$payslipTable}.month", (int) $selectedMonth);
+            }
+
+            $exitedRows = $exitedQuery
+                ->select('emp.id', DB::raw("CONCAT(COALESCE(u.name, emp.employee_code, 'N/A'), ' [Exited]') as display_name"))
+                ->distinct()
+                ->orderByRaw("COALESCE(u.name, emp.employee_code)")
+                ->get();
+
+            foreach ($exitedRows as $row) {
+                if (!in_array((int) $row->id, $activeIds, true)) {
+                    $employees->push((object) [
+                        'id' => $row->id,
+                        'display_name' => $row->display_name,
+                    ]);
+                    $activeIds[] = (int) $row->id;
+                }
+            }
+        }
+
         return view('hrms.enterprise-payroll.payslips.index', [
             'accesses' => $this->accesses(),
             'active' => 'enterprise_payroll',
             'payslips' => $query->get(),
-            'employees' => $this->employeeOptions(),
+            'employees' => $employees,
             'self' => false,
             'selectedMonth' => $selectedMonth,
             'selectedYear' => $selectedYear,

@@ -117,6 +117,13 @@ class LeaveAllocationService
             ]);
         }
 
+        if ($stageRules && $this->hasStageEndedBeforeYear($employee, $stage, $year)) {
+            return LeaveAllocationM::firstOrNew([
+                'employee_id' => $employee->id,
+                'year' => $year,
+            ]);
+        }
+
         try {
             return DB::transaction(function () use (
             $employee,
@@ -258,24 +265,54 @@ class LeaveAllocationService
             $createdByUserId = $allocation->created_by_user_id ?? $userId;
             $isLocked = $isExisting ? (bool) $allocation->is_locked : $isPastYear;
 
+            $priorStageAllocation = null;
             if ($stageRules) {
-                $stageLimit = $stage === self::STAGE_PROBATION
-                    ? (string) $policy->probation_leave_limit
-                    : ($this->isUnpaidInternEmployee($employee)
-                        ? (string) $policy->unpaid_intern_leave_limit
-                        : (string) $policy->internship_leave_limit);
-                $stageLimit = bcadd($stageLimit, '0', 2);
-                $entitlement = new LeaveEntitlementResult(
-                    stage: $stage,
-                    totalAllocated: (float) $stageLimit,
-                    paidAllocated: $stage === self::STAGE_INTERNSHIP && $this->isUnpaidInternEmployee($employee) ? 0.0 : (float) $stageLimit,
-                    sickAllocated: 0.0,
-                    monthlyQuota: 0.0,
-                    allocationFromDate: $fromDate?->toDateString(),
-                    allocationToDate: $toDate->toDateString(),
-                    policyId: $policy->id,
-                    isPaidIntern: $stage !== self::STAGE_INTERNSHIP || ! $this->isUnpaidInternEmployee($employee)
-                );
+                $priorStageAllocation = LeaveAllocationM::query()
+                    ->where('employee_id', $employee->id)
+                    ->where('year', $year - 1)
+                    ->where('employment_stage', $stage)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($priorStageAllocation) {
+                    $carriedPaid = ($isExisting && ! $stageChanged)
+                        ? max(0.0, (float) ($allocation->paid_allocated ?? 0.0))
+                        : ($isPaidIntern ? max(0.0, (float) ($priorStageAllocation->paid_remaining ?? 0.0)) : 0.0);
+                    $carriedPaid = round($carriedPaid, 2);
+
+                    $entitlement = new LeaveEntitlementResult(
+                        stage: $stage,
+                        totalAllocated: $carriedPaid,
+                        paidAllocated: $isPaidIntern ? $carriedPaid : 0.0,
+                        sickAllocated: 0.0,
+                        monthlyQuota: 0.0,
+                        allocationFromDate: $fromDate?->toDateString(),
+                        allocationToDate: $toDate->toDateString(),
+                        policyId: $policy->id,
+                        isPaidIntern: $isPaidIntern
+                    );
+                    if (! $isExisting || $stageChanged) {
+                        $allocationReason = "Carried forward from {$priorStageAllocation->year} ({$stage})";
+                    }
+                } else {
+                    $stageLimit = $stage === self::STAGE_PROBATION
+                        ? (string) $policy->probation_leave_limit
+                        : ($this->isUnpaidInternEmployee($employee)
+                            ? (string) $policy->unpaid_intern_leave_limit
+                            : (string) $policy->internship_leave_limit);
+                    $stageLimit = bcadd($stageLimit, '0', 2);
+                    $entitlement = new LeaveEntitlementResult(
+                        stage: $stage,
+                        totalAllocated: (float) $stageLimit,
+                        paidAllocated: $stage === self::STAGE_INTERNSHIP && $this->isUnpaidInternEmployee($employee) ? 0.0 : (float) $stageLimit,
+                        sickAllocated: 0.0,
+                        monthlyQuota: 0.0,
+                        allocationFromDate: $fromDate?->toDateString(),
+                        allocationToDate: $toDate->toDateString(),
+                        policyId: $policy->id,
+                        isPaidIntern: $stage !== self::STAGE_INTERNSHIP || ! $this->isUnpaidInternEmployee($employee)
+                    );
+                }
             }
 
             $allocation->fill([
@@ -307,6 +344,10 @@ class LeaveAllocationService
 
             if ($allocation->isDirty()) {
                 $allocation->save();
+            }
+
+            if ($priorStageAllocation && ! $priorStageAllocation->is_locked) {
+                $priorStageAllocation->forceFill(['is_locked' => true])->save();
             }
 
             $after = (float) ($allocation->total_remaining ?? 0.0);
@@ -367,11 +408,11 @@ class LeaveAllocationService
      */
     public function generateSingle(int $employeeId, int $year, ?int $userId = null): LeaveAllocationM
     {
-        $employee = EmployeeM::findOrFail($employeeId);
+        $employee = EmployeeM::with('profile')->findOrFail($employeeId);
 
         if (! $this->isActiveForLeaveEnrollment($employee)) {
             throw new DomainException(
-                'Cannot generate leave allocation: Employee is not active.'
+                'Cannot generate leave allocation: Employee is not active or profile is not approved.'
             );
         }
 
@@ -1427,9 +1468,12 @@ class LeaveAllocationService
 
         if ($stage !== self::STAGE_PERMANENT) {
             $unpaidIntern = $stage === self::STAGE_INTERNSHIP && $this->isUnpaidIntern($allocation, $employee);
-            $stageLimit = $stage === self::STAGE_PROBATION
-                ? (string) $policy->probation_leave_limit
-                : ($unpaidIntern ? (string) $policy->unpaid_intern_leave_limit : (string) $policy->internship_leave_limit);
+            $isCarriedForward = $this->isCarriedForwardStageAllocation($allocation, $stage);
+            $stageLimit = $isCarriedForward
+                ? (string) ($allocation->paid_allocated ?? '0')
+                : ($stage === self::STAGE_PROBATION
+                    ? (string) $policy->probation_leave_limit
+                    : ($unpaidIntern ? (string) $policy->unpaid_intern_leave_limit : (string) $policy->internship_leave_limit));
             $stageLimit = bcadd($stageLimit, '0', 6);
             $allocation->paid_allocated = $unpaidIntern ? '0.000000' : $stageLimit;
             $allocation->sick_allocated = '0.000000';
@@ -1952,8 +1996,50 @@ class LeaveAllocationService
 
     private function isActiveForLeaveEnrollment(EmployeeM $employee): bool
     {
-        return strtolower(trim((string) $employee->employment_status)) === 'active'
-            && ($employee->is_active === null || (bool) $employee->is_active);
+        if (strtolower(trim((string) $employee->employment_status)) !== 'active') {
+            return false;
+        }
+
+        if ($employee->is_active !== null && ! (bool) $employee->is_active) {
+            return false;
+        }
+
+        $profile = $employee->profile;
+
+        return $profile !== null
+            && strtolower(trim((string) $profile->profile_status)) === 'approved';
+    }
+
+    private function hasStageEndedBeforeYear(EmployeeM $employee, string $stage, int $year): bool
+    {
+        $endDate = match ($stage) {
+            self::STAGE_INTERNSHIP => $employee->internship_extended_to ?: $employee->internship_end_date,
+            self::STAGE_PROBATION => $employee->probation_end_date,
+            default => null,
+        };
+
+        if (! $endDate) {
+            return false;
+        }
+
+        return Carbon::parse($endDate, self::TIMEZONE)->startOfDay()->lt($this->yearStart($year));
+    }
+
+    private function isCarriedForwardStageAllocation(LeaveAllocationM $allocation, string $stage): bool
+    {
+        if (str_starts_with((string) ($allocation->allocation_reason ?? ''), 'Carried forward from ')) {
+            return true;
+        }
+
+        if (! $allocation->employee_id || ! $allocation->year) {
+            return false;
+        }
+
+        return LeaveAllocationM::query()
+            ->where('employee_id', $allocation->employee_id)
+            ->where('year', (int) $allocation->year - 1)
+            ->where('employment_stage', $stage)
+            ->exists();
     }
 
     public function assertStageRequestAllowed(EmployeeM $employee, LeaveAllocationM $allocation, string $requestedDays): void

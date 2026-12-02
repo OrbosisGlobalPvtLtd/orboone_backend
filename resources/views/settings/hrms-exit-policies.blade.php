@@ -346,6 +346,8 @@
         </div>
     </div>
 
+    @include('settings.partials.hub-tabs', ['hub' => 'policies'])
+
     <!-- Feedback Alerts -->
     @if(session('success'))
     <div class="alert alert-success border-0 shadow-sm mb-4" style="border-radius: 14px; font-weight: 800;">

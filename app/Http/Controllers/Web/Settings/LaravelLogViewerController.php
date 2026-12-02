@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Web\Settings;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Response;
 
@@ -14,6 +15,7 @@ class LaravelLogViewerController extends Controller
      */
     public function index(Request $request)
     {
+        $this->authorizeSuperAdmin();
         $logPath = storage_path('logs');
         $files = [];
 
@@ -109,10 +111,26 @@ class LaravelLogViewerController extends Controller
     }
 
     /**
+     * Restrict log viewing and management strictly to Super Admins.
+     */
+    private function authorizeSuperAdmin(): void
+    {
+        $user = Auth::user();
+        $isSuperAdmin = $user && (
+            (method_exists($user, 'isSuperAdmin') && $user->isSuperAdmin())
+            || (method_exists($user, 'hasRole') && $user->hasRole('super_admin'))
+            || ((int) ($user->system_role_id ?? 0) === 1)
+        );
+
+        abort_unless($isSuperAdmin, 403, 'Only Super Admin can access system logs.');
+    }
+
+    /**
      * Download specified log file.
      */
     public function download(Request $request)
     {
+        $this->authorizeSuperAdmin();
         $fileName = basename($request->get('file', ''));
         $filePath = storage_path('logs/' . $fileName);
 
@@ -128,6 +146,7 @@ class LaravelLogViewerController extends Controller
      */
     public function clear(Request $request)
     {
+        $this->authorizeSuperAdmin();
         $fileName = basename($request->get('file', ''));
         $filePath = storage_path('logs/' . $fileName);
 
@@ -145,6 +164,7 @@ class LaravelLogViewerController extends Controller
      */
     public function delete(Request $request)
     {
+        $this->authorizeSuperAdmin();
         $fileName = basename($request->get('file', ''));
         $filePath = storage_path('logs/' . $fileName);
 
@@ -207,7 +227,7 @@ class LaravelLogViewerController extends Controller
         return array_reverse($logs);
     }
 
-    private function formatBytes($bytes, $precision = 2)
+    private function formatBytes(int|float $bytes, int $precision = 2): string
     {
         $units = ['B', 'KB', 'MB', 'GB', 'TB'];
         $bytes = max($bytes, 0);

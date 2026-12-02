@@ -792,27 +792,8 @@
             </div>
         @endif
 
-        <!-- Settings Tab Navigation -->
-        <div class="set-tabs-nav" id="companySettingsTabs">
-            <button type="button" class="set-tab-btn active" data-target="#tab-profile">
-                <i class="fas fa-building text-primary"></i>
-                <span>Corporate Profile</span>
-            </button>
-            <button type="button" class="set-tab-btn" data-target="#tab-terms">
-                <i class="fas fa-file-contract text-primary"></i>
-                <span>Terms & Conditions</span>
-            </button>
-            <a href="{{ route('settings.branding.index') }}" class="set-tab-btn text-muted">
-                <i class="fas fa-palette text-secondary"></i>
-                <span>Company Branding</span>
-                <i class="fas fa-external-link-alt ms-1" style="font-size: 9px; opacity: 0.6;"></i>
-            </a>
-            <a href="{{ route('hrms.policy_change_logs.index') }}" class="set-tab-btn text-muted">
-                <i class="fas fa-history text-secondary"></i>
-                <span>Policy Change Logs</span>
-                <i class="fas fa-external-link-alt ms-1" style="font-size: 9px; opacity: 0.6;"></i>
-            </a>
-        </div>
+        <!-- Settings Hub Tab Navigation -->
+        @include('settings.partials.hub-tabs', ['hub' => request('hub') === 'policies' ? 'policies' : 'general'])
 
         <!-- ========================================== -->
         <!-- TAB 1: CORPORATE PROFILE                   -->
@@ -1550,7 +1531,9 @@
                                     <div class="mb-3">
                                         <div class="d-flex justify-content-between align-items-center mb-1 flex-wrap gap-2">
                                             <label class="set-label mb-0">Policy Document Content & Rules <span class="text-danger">*</span></label>
-                                            <small class="text-muted">Markdown sections and formatted tables</small>
+                                            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1" onclick="openPolicyInstructionsModal()" style="font-size: 12px; font-weight: 600;">
+                                                <i class="fas fa-book-open me-1"></i> Instruction Note
+                                            </button>
                                         </div>
                                         <textarea name="content" class="policy-editor-textarea" style="min-height: 340px;" placeholder="Enter complete full-time employment rules..." required>{{ old('content', $ftTerms->content) }}</textarea>
                                     </div>
@@ -1609,7 +1592,9 @@
                                     <div class="mb-3">
                                         <div class="d-flex justify-content-between align-items-center mb-1 flex-wrap gap-2">
                                             <label class="set-label mb-0">Internship Policy Content & Rules <span class="text-danger">*</span></label>
-                                            <small class="text-muted">Markdown sections and formatted tables</small>
+                                            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1" onclick="openPolicyInstructionsModal()" style="font-size: 12px; font-weight: 600;">
+                                                <i class="fas fa-book-open me-1"></i> Instruction Note
+                                            </button>
                                         </div>
                                         <textarea name="content" class="policy-editor-textarea" style="min-height: 340px;" placeholder="Enter complete intern training guidelines..." required>{{ old('content', $internTerms->content) }}</textarea>
                                     </div>
@@ -1841,6 +1826,68 @@
 </div>
 
 <!-- ============================================== -->
+<!-- MODAL: POLICY EDITING & FORMATTING GUIDE       -->
+<!-- ============================================== -->
+<div class="orbo-modal-backdrop" id="modalPolicyInstructions" onclick="if(event.target===this) closePolicyInstructionsModal()">
+    <div class="orbo-modal-box" style="max-width: 720px;">
+        <div style="background: linear-gradient(135deg, var(--set-primary, var(--orb-primary, #4B00E8)) 0%, var(--set-secondary, var(--orb-secondary, #FF5252)) 100%) !important; color: #ffffff; padding: 18px 24px; display: flex; justify-content: space-between; align-items: center; border-bottom: none;">
+            <div>
+                <h5 style="margin: 0; font-size: 16.5px; font-weight: 800; color: #ffffff; display: flex; align-items: center; gap: 9px;">
+                    <i class="fas fa-book-open"></i> Policy Editing &amp; Formatting Instructions
+                </h5>
+                <p style="margin: 3px 0 0 0; font-size: 11.5px; color: rgba(255, 255, 255, 0.9); font-weight: 500;">
+                    HR guide for writing, formatting, and publishing Terms &amp; Conditions cleanly.
+                </p>
+            </div>
+            <button type="button" onclick="closePolicyInstructionsModal()" style="border: none; background: transparent; color: #ffffff; font-size: 26px; line-height: 1; cursor: pointer; opacity: 0.9; padding: 0 4px;">&times;</button>
+        </div>
+
+        <div style="padding: 22px 24px; overflow-y: auto; max-height: calc(85vh - 135px); background: #ffffff; font-size: 13.5px; color: #334155;">
+            <div class="mb-3">
+                <h6 class="fw-bold text-dark mb-2" style="font-size: 13.5px;">1. Supported Markdown Format</h6>
+                <div class="p-3 small" style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; font-family: monospace; line-height: 1.6; white-space: pre-wrap;"># Main Title
+## 1. Section Heading
+### 1.1 Sub-section Heading
+
+**Bold text**, *Italic text*, `code_tag`
+
+- Bullet point
+  - Nested sub-bullet (2 spaces indent)
+1. Numbered rule
+
+| Event | System Classification |
+|---|---|
+| Arrival up to 11:15 AM | Full Day Present |</div>
+            </div>
+
+            <div class="mb-3">
+                <h6 class="fw-bold text-dark mb-2" style="font-size: 13.5px;">2. Save Changes vs. Save as New Draft</h6>
+                <ul class="mb-0 ps-3 small" style="line-height: 1.7;">
+                    <li><strong>Save Changes:</strong> Updates the currently active version in place (existing employee acceptances remain valid — best for typo or formatting fixes).</li>
+                    <li><strong>Save as New Draft → Publish:</strong> Creates a new version (e.g. <code>1.1</code>, <code>2.0</code>), archives the old one on publish, and prompts employees to re-accept the updated policy.</li>
+                </ul>
+            </div>
+
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 pt-2 border-top">
+                <span class="small text-muted">Preview rendered policy before/after saving:</span>
+                <div class="d-flex align-items-center gap-2">
+                    <a href="{{ route('terms.show', ['preview_as' => 'full_time']) }}" target="_blank" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+                        <i class="fas fa-external-link-alt me-1"></i> Preview Full-Time
+                    </a>
+                    <a href="{{ route('terms.show', ['preview_as' => 'intern']) }}" target="_blank" class="btn btn-sm btn-outline-info rounded-pill px-3">
+                        <i class="fas fa-external-link-alt me-1"></i> Preview Intern
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div style="padding: 14px 24px; background: #F8FAFC; border-top: 1px solid #E2E8F0; display: flex; justify-content: flex-end;">
+            <button type="button" class="btn-action-primary" onclick="closePolicyInstructionsModal()">Got it</button>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================== -->
 <!-- MODAL: CREATE NEW POLICY VERSION DRAFT         -->
 <!-- ============================================== -->
 <div class="orbo-modal-backdrop" id="modalCreateDraft">
@@ -1959,8 +2006,8 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     const currentHash = window.location.hash;
-    if (currentHash && document.querySelector('#companySettingsTabs .set-tab-btn[data-target="' + currentHash + '"]')) {
-        switchTab(currentHash);
+    if (currentHash === '#tab-terms') {
+        switchTab('#tab-terms');
     }
 
     // 2. Terms & Conditions Subtab Switcher (Preview, Editor, Compliance, Versions)
@@ -2163,6 +2210,14 @@ document.addEventListener('DOMContentLoaded', function () {
 
     window.closeNewDraftModal = function() {
         document.getElementById('modalCreateDraft').classList.remove('show');
+    };
+
+    window.openPolicyInstructionsModal = function() {
+        document.getElementById('modalPolicyInstructions').classList.add('show');
+    };
+
+    window.closePolicyInstructionsModal = function() {
+        document.getElementById('modalPolicyInstructions').classList.remove('show');
     };
 
     window.onModalPolicyTypeChange = function(stream) {

@@ -71,7 +71,6 @@ Route::middleware(['auth', 'check.access'])->group(function () {
     Route::post('/profile/submit', [ProfilesController::class, 'submitForVerification'])->name('profile.submit');
     Route::put('/profile/password', [ProfilesController::class, 'updatePassword'])->name('profile.password.update');
 
-    Route::get('/settings/policy-change-logs', [PolicyChangeLogC::class, 'index'])->name('hrms.policy_change_logs.index');
     Route::get('/settings/employee-policy-assignments', [EmployeePolicyAssignmentC::class, 'index'])
         ->middleware('permission:settings.employee_policy_assignments.view|settings.employee_policy_assignments.manage')
         ->name('hrms.employee_policy_assignments.index');
@@ -110,6 +109,10 @@ Route::middleware(['auth', 'web.admin.access'])->group(function () {
     Route::put('/settings/hrms-exit-policies/{policy}', [HrmsExitPolicyC::class, 'update'])
         ->middleware('permission:hrms_exit_policy.update|hrms_exit_policy.manage')
         ->name('settings.hrms_exit_policies.update');
+
+    Route::get('/settings/policy-change-logs', [PolicyChangeLogC::class, 'index'])
+        ->middleware('permission:settings.policy_change_logs.view')
+        ->name('hrms.policy_change_logs.index');
 });
 
 Route::get('/hrms/employee/profile-image/{employee}', [ProfilesController::class, 'profileImage'])->name('employee.profile-image');

@@ -372,11 +372,13 @@
                     <p>Database-driven exit rules applied during employee resignation and FNF settlement.</p>
                 </div>
             </div>
+            @if($canManageExitPolicies ?? true)
             <div>
                 <button type="button" class="exit-btn-submit" data-toggle="modal" data-target="#createPolicyModal">
                     <i class="fas fa-plus-circle mr-1"></i> Create Exit Policy
                 </button>
             </div>
+            @endif
         </div>
 
         <div class="exit-table-wrap">
@@ -444,9 +446,13 @@
                                 @endif
                             </td>
                             <td style="text-align: center;">
+                                @if($canManageExitPolicies ?? true)
                                 <button class="exit-btn-action" type="button" data-toggle="modal" data-target="#editPolicyModal_{{ $policy->id }}">
                                     <i class="fas fa-edit"></i> Edit
                                 </button>
+                                @else
+                                <span class="text-muted" style="font-size: 11px;">View Only</span>
+                                @endif
                             </td>
                         </tr>
                         @empty

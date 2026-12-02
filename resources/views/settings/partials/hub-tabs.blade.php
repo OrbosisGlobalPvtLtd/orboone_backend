@@ -88,7 +88,7 @@
                     'icon' => 'fas fa-history',
                     'route' => 'hrms.policy_change_logs.index',
                     'active' => fn () => request()->routeIs('hrms.policy_change_logs.*'),
-                    'permission' => null,
+                    'permission' => 'settings.policy_change_logs.view',
                 ],
                 [
                     'label' => 'Terms & Conditions',

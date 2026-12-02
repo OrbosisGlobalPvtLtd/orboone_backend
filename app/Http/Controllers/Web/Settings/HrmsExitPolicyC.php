@@ -5,12 +5,13 @@ namespace App\Http\Controllers\Web\Settings;
 use App\Http\Controllers\Controller;
 use App\Models\HRMS\Employee\HrmsExitPolicyM;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class HrmsExitPolicyC extends Controller
 {
     public function index()
     {
-        $this->authorizeSuperAdmin();
+        $this->authorizeExitPolicyAccess(['hrms_exit_policy.view', 'hrms_exit_policy.manage', 'hrms_exit_policy.update']);
 
         $policies = HrmsExitPolicyM::query()
             ->orderByDesc('is_active')
@@ -18,16 +19,18 @@ class HrmsExitPolicyC extends Controller
             ->orderByDesc('id')
             ->get();
 
-        return view('settings.hrms-exit-policies', compact('policies'));
+        $canManageExitPolicies = $this->userHasAnyPermission(['hrms_exit_policy.manage', 'hrms_exit_policy.update']);
+
+        return view('settings.hrms-exit-policies', compact('policies', 'canManageExitPolicies'));
     }
 
     public function store(Request $request)
     {
-        $this->authorizeSuperAdmin();
+        $this->authorizeExitPolicyAccess(['hrms_exit_policy.manage', 'hrms_exit_policy.update']);
 
         $data = $this->validated($request);
-        $data['created_by_user_id'] = auth()->id();
-        $data['updated_by_user_id'] = auth()->id();
+        $data['created_by_user_id'] = Auth::id();
+        $data['updated_by_user_id'] = Auth::id();
 
         HrmsExitPolicyM::query()->create($data);
 
@@ -36,10 +39,10 @@ class HrmsExitPolicyC extends Controller
 
     public function update(Request $request, HrmsExitPolicyM $policy)
     {
-        $this->authorizeSuperAdmin();
+        $this->authorizeExitPolicyAccess(['hrms_exit_policy.manage', 'hrms_exit_policy.update']);
 
         $data = $this->validated($request);
-        $data['updated_by_user_id'] = auth()->id();
+        $data['updated_by_user_id'] = Auth::id();
 
         $policy->update($data);
 
@@ -67,11 +70,35 @@ class HrmsExitPolicyC extends Controller
         ];
     }
 
-    private function authorizeSuperAdmin(): void
+    private function authorizeExitPolicyAccess(array $permissions): void
     {
-        $user = auth()->user();
+        $user = Auth::user();
         abort_if(! $user, 401);
-        abort_if(! method_exists($user, 'isSuperAdmin') || ! $user->isSuperAdmin(), 403, 'Only Super Admin can manage exit policies.');
+        abort_if(! $this->userHasAnyPermission($permissions), 403, 'You do not have permission to access exit policies.');
+    }
+
+    private function userHasAnyPermission(array $permissions): bool
+    {
+        $user = Auth::user();
+        if (! $user) {
+            return false;
+        }
+
+        if (method_exists($user, 'isSuperAdmin') && $user->isSuperAdmin()) {
+            return true;
+        }
+
+        if (! method_exists($user, 'hasPermission')) {
+            return false;
+        }
+
+        foreach ($permissions as $permission) {
+            if ($user->hasPermission($permission)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
 

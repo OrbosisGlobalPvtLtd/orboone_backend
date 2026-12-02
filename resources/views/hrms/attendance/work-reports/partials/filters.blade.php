@@ -28,11 +28,11 @@
             @if($isAdminOrManager)
             <div class="att-filter-col att-filter-employee">
                 <label>Employee</label>
-                <select name="employee_id" id="filterEmployee" class="form-control select2-searchable" data-placeholder="All Staff Members">
-                    <option value="">All Staff Members</option>
+                <select name="employee_id" id="filterEmployee" class="form-control select2-searchable" data-placeholder="All Employee">
+                    <option value="">All Employee</option>
                     @foreach($employees as $emp)
                     <option value="{{ optional($emp->employee)->id }}" {{ (string) request('employee_id', $filters['employee_id'] ?? '') === (string) optional($emp->employee)->id ? 'selected' : '' }}>
-                        {{ $emp->name }} ({{ optional($emp->employee)->employee_code ?? 'EMP' }})
+                        {{ $emp->name }} ({{ optional($emp->employee)->employee_code ?? 'EMP' }}){{ !empty($emp->is_exited_in_period) ? ' [Exited]' : '' }}
                     </option>
                     @endforeach
                 </select>

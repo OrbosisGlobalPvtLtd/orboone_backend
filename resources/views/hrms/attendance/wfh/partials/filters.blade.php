@@ -53,7 +53,7 @@
             $empOptions = [
                 'all' => 'All Employees',
             ];
-            foreach($employees as $emp) {
+            foreach(($filterEmployees ?? $employees) as $emp) {
                 $name = trim((string) ($emp->display_name ?? $emp->user_name ?? ''));
                 $code = trim((string) ($emp->employee_code ?? ''));
                 if ($name !== '' && $code !== '' && !str_contains($name, $code)) {

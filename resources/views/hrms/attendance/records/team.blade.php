@@ -920,7 +920,7 @@
                                 <option value="">All Team Members</option>
                                 @foreach($teamEmployees as $emp)
                                     <option value="{{ $emp->id }}" {{ request('employee_id') == $emp->id ? 'selected' : '' }}>
-                                        {{ $emp->display_name }} ({{ $emp->employee_code }})
+                                        {{ $emp->display_name }} ({{ $emp->employee_code }}){{ !empty($emp->is_exited_in_period) ? ' [Exited]' : '' }}
                                     </option>
                                 @endforeach
                             </select>
@@ -953,30 +953,36 @@
                         @if($viewMode === 'history')
                             @php
                                 $hasRangeParam = request()->filled('from_date') || request()->filled('to_date');
-                                $monthParam = request('month_year');
                                 $hasSingleDate = request()->filled('date');
-                                $isCustomRange = ($monthParam === 'all' || $monthParam === 'custom' || ($hasRangeParam && !$hasSingleDate));
-                                $effectiveMonthYear = ($selectedMonthYear && $selectedMonthYear !== 'all') ? $selectedMonthYear : \Carbon\Carbon::now()->format('Y-m');
+                                $selYear = (string) ($selectedYear ?? request('year', \Carbon\Carbon::now()->format('Y')));
+                                $selMonth = (string) ($selectedMonth ?? request('month', \Carbon\Carbon::now()->format('m')));
+                                $isCustomRange = ($selMonth === 'custom' || ($hasRangeParam && !$hasSingleDate));
+                                $yearList = $availableYears ?? [(int) date('Y')];
                             @endphp
+
+                            <!-- Year Select -->
+                            <div class="team-filter-group">
+                                <label><i class="fas fa-calendar text-primary mr-1"></i> Year</label>
+                                <select name="year" class="form-control select2-searchable" id="teamYearSelect">
+                                    @foreach($yearList as $yr)
+                                        <option value="{{ $yr }}" {{ $selYear === (string) $yr ? 'selected' : '' }}>{{ $yr }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
 
                             <!-- Month Select -->
                             <div class="team-filter-group">
                                 <label><i class="fas fa-calendar-alt text-primary mr-1"></i> Month</label>
-                                <select name="month_year" class="form-control select2-searchable" id="monthYearSelect">
-                                    <option value="all" {{ ($isCustomRange || $effectiveMonthYear === 'all') ? 'selected' : '' }}>Custom Date Range</option>
-                                    @php
-                                        $cursorDate = \Carbon\Carbon::now();
-                                        for ($m = 0; $m < 12; $m++) {
-                                            $val = $cursorDate->format('Y-m');
-                                            $label = $cursorDate->format('F Y');
-                                            if ($m === 0) {
-                                                $label .= ' (Current)';
-                                            }
-                                            $isSelected = (!$isCustomRange && $effectiveMonthYear === $val);
-                                            echo "<option value=\"{$val}\" " . ($isSelected ? 'selected' : '') . ">{$label}</option>";
-                                            $cursorDate->subMonth();
-                                        }
-                                    @endphp
+                                <select name="month" class="form-control select2-searchable" id="teamMonthSelect">
+                                    <option value="custom" {{ $isCustomRange ? 'selected' : '' }}>Custom Date Range</option>
+                                    <option value="all" {{ (!$isCustomRange && $selMonth === 'all') ? 'selected' : '' }}>All Months</option>
+                                    @for($m = 1; $m <= 12; $m++)
+                                        @php
+                                            $mVal = str_pad((string) $m, 2, '0', STR_PAD_LEFT);
+                                            $mLabel = \Carbon\Carbon::create()->month($m)->format('F');
+                                        @endphp
+                                        <option value="{{ $mVal }}" {{ (!$isCustomRange && $selMonth === $mVal) ? 'selected' : '' }}>{{ $mLabel }}</option>
+                                    @endfor
                                 </select>
                             </div>
 
@@ -1219,7 +1225,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Month select change handler for instant custom date range toggle
     function syncCustomDateFilter(val) {
-        var isCustom = (val === 'all' || val === 'custom');
+        var isCustom = (val === 'custom');
         var filters = document.querySelectorAll('.custom-date-filter');
         filters.forEach(function(el) {
             if (isCustom) {
@@ -1239,17 +1245,17 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     if (typeof $ !== 'undefined') {
-        $('#monthYearSelect').on('change select2:select select2:unselect select2:close', function() {
+        $('#teamMonthSelect').on('change select2:select select2:unselect select2:close', function() {
             syncCustomDateFilter($(this).val());
         });
 
         // Run on initial load
-        if ($('#monthYearSelect').length) {
-            syncCustomDateFilter($('#monthYearSelect').val());
+        if ($('#teamMonthSelect').length) {
+            syncCustomDateFilter($('#teamMonthSelect').val());
         }
     }
 
-    var monthSelectEl = document.getElementById('monthYearSelect');
+    var monthSelectEl = document.getElementById('teamMonthSelect');
     if (monthSelectEl) {
         monthSelectEl.addEventListener('change', function() {
             syncCustomDateFilter(this.value);

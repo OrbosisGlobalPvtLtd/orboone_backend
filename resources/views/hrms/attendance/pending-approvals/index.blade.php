@@ -681,35 +681,29 @@
             <div class="att-filter-panel">
                 @php
                     $hasRangeParam = request()->filled('from_date') || request()->filled('to_date');
-                    $monthParam = request('month_year');
                     $hasSingleDate = request()->filled('date');
 
-                    $isCustomRange = ($monthParam === 'all' || $monthParam === 'custom' || ($hasRangeParam && !$hasSingleDate));
-
-                    if ($isCustomRange) {
-                        $effectiveMonthYear = 'all';
-                    } elseif ($hasSingleDate) {
-                        try {
-                            $effectiveMonthYear = \Carbon\Carbon::parse(request('date'))->format('Y-m');
-                        } catch (\Throwable $e) {
-                            $effectiveMonthYear = ($selectedMonthYear && $selectedMonthYear !== 'all') ? $selectedMonthYear : \Carbon\Carbon::now()->format('Y-m');
-                        }
-                    } else {
-                        $effectiveMonthYear = ($selectedMonthYear && $selectedMonthYear !== 'all') ? $selectedMonthYear : \Carbon\Carbon::now()->format('Y-m');
-                    }
+                    $isCustomRange = ($hasRangeParam && !$hasSingleDate) || request('month') === 'custom' || request('month_year') === 'all';
+                    $currentYearVal = (int) \Carbon\Carbon::now()->format('Y');
+                    $activeYear = (!empty($selectedYear) && $selectedYear !== 'all') ? $selectedYear : request('year', $currentYearVal);
+                    $currentMonthVal = (int) \Carbon\Carbon::now()->format('m');
+                    $activeMonth = $isCustomRange ? 'custom' : ((!empty($selectedMonth) && $selectedMonth !== 'all') ? $selectedMonth : request('month', $currentMonthVal));
                 @endphp
 
                 <form method="GET" action="{{ route('attendances.pending-approval') }}" id="pendingFilterForm">
                     <div class="att-filter-grid">
                         <div class="att-filter-group">
                             <label><i class="fas fa-user text-primary mr-1"></i> Employee</label>
-                            <select name="employee_id" class="form-control select2-searchable">
+                            <select name="employee_id" class="form-control select2-searchable" data-allow-clear="false">
                                 <option value="">All Employees</option>
                                 @foreach($employees as $emp)
-                                @php $employeeId = optional($emp->employee)->id; @endphp
+                                @php
+                                    $employeeId = optional($emp->employee)->id;
+                                    $isExitedEmp = $emp->employee && ! (bool) ($emp->employee->is_active ?? true);
+                                @endphp
                                 @if($employeeId)
                                 <option value="{{ $employeeId }}" {{ request('employee_id') == $employeeId ? 'selected' : '' }}>
-                                    {{ $emp->name }}
+                                    {{ $emp->name }}{{ $isExitedEmp ? ' [Exited]' : '' }}
                                 </option>
                                 @endif
                                 @endforeach
@@ -717,22 +711,25 @@
                         </div>
 
                         <div class="att-filter-group">
+                            <label><i class="fas fa-calendar text-primary mr-1"></i> Year</label>
+                            <select name="year" class="form-control select2-searchable" id="yearSelect" data-allow-clear="false">
+                                @foreach(($availableYears ?? get_filter_years(0, 1)) as $y)
+                                    <option value="{{ $y }}" {{ ((string)$activeYear === (string)$y) ? 'selected' : '' }}>
+                                        {{ $y }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div class="att-filter-group">
                             <label><i class="fas fa-calendar-alt text-primary mr-1"></i> Month</label>
-                            <select name="month_year" class="form-control select2-searchable" id="monthYearSelect">
-                                <option value="all" {{ ($isCustomRange || $effectiveMonthYear === 'all') ? 'selected' : '' }}>Custom Date Range</option>
-                                @php
-                                    $cursorDate = \Carbon\Carbon::now();
-                                    for ($m = 0; $m < 12; $m++) {
-                                        $val = $cursorDate->format('Y-m');
-                                        $label = $cursorDate->format('F Y');
-                                        if ($m === 0) {
-                                            $label .= ' (Current)';
-                                        }
-                                        $isSelected = (!$isCustomRange && $effectiveMonthYear === $val);
-                                        echo "<option value=\"{$val}\" " . ($isSelected ? 'selected' : '') . ">{$label}</option>";
-                                        $cursorDate->subMonth();
-                                    }
-                                @endphp
+                            <select name="month" class="form-control select2-searchable" id="monthSelect" data-allow-clear="false">
+                                <option value="custom" {{ ($isCustomRange || $activeMonth === 'custom') ? 'selected' : '' }}>Custom Date Range</option>
+                                @foreach(get_filter_months(false) as $num => $fullMonthName)
+                                    <option value="{{ $num }}" {{ (!$isCustomRange && (string)(int)$activeMonth === (string)(int)$num) ? 'selected' : '' }}>
+                                        {{ $fullMonthName }}
+                                    </option>
+                                @endforeach
                             </select>
                         </div>
 
@@ -999,12 +996,23 @@
             window.location.href = url.toString();
         });
 
-        const monthYearSelect = document.getElementById('monthYearSelect');
+        const monthSelect = document.getElementById('monthSelect');
         const customDateFilters = document.querySelectorAll('.custom-date-filter');
         const dateFilterGroup = document.querySelector('.att-filter-date');
         const dateInput = document.getElementById('pending_date');
         const fromDateInput = document.getElementById('pending_from_date');
         const toDateInput = document.getElementById('pending_to_date');
+
+        $('#yearSelect, #monthSelect').each(function () {
+            if ($(this).hasClass('select2-hidden-accessible')) {
+                $(this).select2('destroy');
+            }
+            $(this).select2({
+                allowClear: false,
+                width: '100%',
+                minimumResultsForSearch: 7
+            });
+        });
 
         function toggleCustomDateFilters(show) {
             customDateFilters.forEach(function(el) {
@@ -1023,8 +1031,8 @@
             }
         }
 
-        if (monthYearSelect) {
-            $(monthYearSelect).on('change', function() {
+        if (monthSelect) {
+            $(monthSelect).on('change', function() {
                 const val = $(this).val();
                 if (val === 'all' || val === 'custom') {
                     toggleCustomDateFilters(true);

@@ -1177,9 +1177,10 @@
                                     $empId = optional($emp->employee)->id ?? $emp->id; 
                                     $empName = $emp->name ?? optional($emp->user)->name ?? 'Employee';
                                     $empCode = optional($emp->employee)->employee_code ?? $emp->employee_code ?? '';
+                                    $isExitedEmp = $emp->employee && ! (bool) ($emp->employee->is_active ?? true);
                                 @endphp
                                 <option value="{{ $empId }}" {{ ((string)($selectedEmployeeId ?? request('employee_id')) === (string)$empId) ? 'selected' : '' }}>
-                                    {{ $empName }}{{ $empCode ? " ({$empCode})" : '' }}
+                                    {{ $empName }}{{ $empCode ? " ({$empCode})" : '' }}{{ $isExitedEmp ? ' [Exited]' : '' }}
                                 </option>
                                 @endforeach
                             </select>
@@ -1202,7 +1203,7 @@
                         <div class="att-filter-group att-filter-year">
                             <label><i class="fas fa-calendar text-primary mr-1"></i> Year</label>
                             <select name="year" class="form-control select2-searchable" id="yearSelect" data-allow-clear="false">
-                                @foreach(get_filter_years(1, 4) as $y)
+                                @foreach(($availableYears ?? get_filter_years(0, 1)) as $y)
                                     <option value="{{ $y }}" {{ ((string)$activeYear === (string)$y) ? 'selected' : '' }}>
                                         {{ $y }}
                                     </option>

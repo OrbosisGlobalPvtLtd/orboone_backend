@@ -603,22 +603,80 @@ class AttendanceRegularizationC extends Controller
         $ownEmpId = $ownEmp?->id;
 
         // Filter dropdown on index page (Admin: all, Manager: team, Employee: self)
+        $activeEmployeeMap = [];
         if ($isEmployeeRole) {
             $filterEmployees = $ownEmp ? [$ownEmp->id => ($user->name ?? $ownEmp->employee_code)] : [];
         } else {
-            $filterEmployees = $this->scopedEmployeeOptions('attendance.regularization.view_all', 'attendance.regularization.view_team')->pluck('display_name', 'id')->toArray();
+            $activeEmployeeMap = $this->scopedEmployeeOptions('attendance.regularization.view_all', 'attendance.regularization.view_team')->pluck('display_name', 'id')->toArray();
+            $filterEmployees = $activeEmployeeMap;
+
+            $filterYear = $request->input('year');
+            $filterMonth = $request->input('month');
+            if ($filterMonth && str_contains((string) $filterMonth, '-')) {
+                [$filterYear, $filterMonth] = explode('-', (string) $filterMonth, 2);
+            }
+            if ($filterMonth === null && !$filterYear && !$request->filled('from') && !$request->filled('from_date') && !$request->has('reset')) {
+                $filterMonth = now()->format('m');
+                $filterYear = now()->format('Y');
+            } elseif (!$filterYear && $filterMonth && $filterMonth !== 'all' && $filterMonth !== 'custom') {
+                $filterYear = now()->format('Y');
+            }
+
+            $exitedQuery = DB::table('attendance_regularizations as ar')
+                ->join('employees_new as e', 'e.id', '=', 'ar.employee_id')
+                ->join('users as u', 'u.id', '=', 'e.user_id')
+                ->leftJoin('attendances as a', 'a.id', '=', 'ar.attendance_id')
+                ->whereNull('ar.deleted_at')
+                ->where('e.is_active', 0);
+
+            if ($filterYear && $filterYear !== 'all' && is_numeric($filterYear)) {
+                $yr = (int) $filterYear;
+                if ($filterMonth && $filterMonth !== 'all' && $filterMonth !== 'custom' && is_numeric($filterMonth)) {
+                    $mo = (int) $filterMonth;
+                    $start = Carbon::createFromDate($yr, $mo, 1)->startOfMonth()->toDateString();
+                    $end = Carbon::createFromDate($yr, $mo, 1)->endOfMonth()->toDateString();
+                } else {
+                    $start = Carbon::createFromDate($yr, 1, 1)->startOfYear()->toDateString();
+                    $end = Carbon::createFromDate($yr, 12, 31)->endOfYear()->toDateString();
+                }
+                $exitedQuery->whereRaw('COALESCE(a.attendance_date, DATE(ar.created_at)) BETWEEN ? AND ?', [$start, $end]);
+            }
+
+            $exitedRows = $exitedQuery
+                ->select('e.id', 'u.name', 'e.employee_code')
+                ->distinct()
+                ->orderBy('u.name')
+                ->get();
+
+            foreach ($exitedRows as $ex) {
+                if (!isset($filterEmployees[$ex->id])) {
+                    $code = $ex->employee_code ? " ({$ex->employee_code})" : '';
+                    $filterEmployees[$ex->id] = "{$ex->name}{$code} [Exited]";
+                }
+            }
         }
 
-        // Create modal employee options (Admin: all, Manager/Employee: self only)
+        // Create modal employee options (Admin: active all, Manager/Employee: self only)
         if ($isHrOrAdmin) {
-            $createEmployees = $filterEmployees;
+            $createEmployees = $activeEmployeeMap;
         } else {
             $createEmployees = $ownEmp ? [$ownEmp->id => ($user->name ?? $ownEmp->employee_code)] : [];
         }
 
         $requestTypes = DB::table('attendance_regularizations')->whereNull('deleted_at')->whereNotNull('request_type')->distinct()->pluck('request_type', 'request_type')->toArray();
 
-        $years = get_filter_years(1, 3);
+        $currY = (int) now()->year;
+        $dbYears = DB::table('attendance_regularizations as ar')
+            ->leftJoin('attendances as a', 'a.id', '=', 'ar.attendance_id')
+            ->whereNull('ar.deleted_at')
+            ->selectRaw('DISTINCT YEAR(COALESCE(a.attendance_date, DATE(ar.created_at))) as yr')
+            ->pluck('yr')
+            ->map(fn ($y) => (int) $y)
+            ->filter(fn ($y) => $y >= 2024 && $y <= $currY + 1)
+            ->all();
+        $yearList = array_unique(array_merge([$currY], $dbYears));
+        rsort($yearList);
+        $years = array_combine(array_map('strval', $yearList), array_map('strval', $yearList));
         $months = get_filter_months(true);
 
         $filters = [

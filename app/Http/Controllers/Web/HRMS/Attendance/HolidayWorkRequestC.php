@@ -180,7 +180,9 @@ class HolidayWorkRequestC extends Controller
             $isEmployee,
             $canApprove,
             $canReject,
-            $currentEmployee
+            $currentEmployee,
+            $year ? (string) $year : null,
+            $month ? (string) $month : null
         ));
     }
 
@@ -546,17 +548,26 @@ class HolidayWorkRequestC extends Controller
         bool $isEmployee,
         bool $canApprove,
         bool $canReject,
-        mixed $currentEmployee
+        mixed $currentEmployee,
+        ?string $selectedYear = null,
+        ?string $selectedMonth = null
     ): array {
-        // Scoped employees options for filter & create modal
+        // Scoped employees options for filter & create modal (active-only for create)
+        $teamIds = [];
         if ($isHrOrAdmin) {
-            $filterEmployees = $this->employeeOptions()->pluck('display_name', 'id')->toArray();
-            $createEmployees = $filterEmployees;
+            $activeEmployeeMap = $this->employeeOptions()->pluck('display_name', 'id')->toArray();
+            $filterEmployees = $activeEmployeeMap;
+            $createEmployees = $activeEmployeeMap;
         } elseif ($isManager) {
             $teamIds = $this->teamEmployeeIds(true);
             $filterEmployees = DB::table('employees_new')
                 ->leftJoin('users', 'users.id', '=', 'employees_new.user_id')
                 ->whereIn('employees_new.id', !empty($teamIds) ? $teamIds : [-1])
+                ->where('employees_new.employment_status', 'active')
+                ->where(function ($q) {
+                    $q->whereNull('employees_new.is_active')
+                      ->orWhere('employees_new.is_active', 1);
+                })
                 ->select('employees_new.id', DB::raw("COALESCE(users.name, employees_new.employee_code, 'N/A') as display_name"))
                 ->orderByRaw("COALESCE(users.name, employees_new.employee_code)")
                 ->pluck('display_name', 'id')
@@ -567,7 +578,68 @@ class HolidayWorkRequestC extends Controller
             $createEmployees = $filterEmployees;
         }
 
-        $years = ['all' => 'All Years'] + get_filter_years(1, 4);
+        // Include exited employees in filter only if they have holiday work records in the selected period
+        if ($isHrOrAdmin || $isManager) {
+            $exitedQuery = DB::table('holiday_work_requests as hwr')
+                ->join('employees_new as emp', 'emp.id', '=', 'hwr.employee_id')
+                ->leftJoin('users as u', 'u.id', '=', 'emp.user_id')
+                ->whereNull('hwr.deleted_at')
+                ->where(function ($q) {
+                    $q->where('emp.employment_status', '!=', 'active')
+                      ->orWhereNull('emp.employment_status')
+                      ->orWhere('emp.is_active', 0);
+                });
+
+            if ($isManager) {
+                $exitedQuery->whereIn('hwr.employee_id', !empty($teamIds) ? $teamIds : [-1]);
+            }
+
+            if ($selectedYear && $selectedYear !== 'all' && is_numeric($selectedYear)) {
+                $y = (int) $selectedYear;
+                if ($selectedMonth && $selectedMonth !== 'all' && $selectedMonth !== 'custom' && is_numeric($selectedMonth)) {
+                    $m = max(1, min(12, (int) $selectedMonth));
+                    $start = Carbon::create($y, $m, 1)->startOfMonth()->toDateString();
+                    $end = Carbon::create($y, $m, 1)->endOfMonth()->toDateString();
+                    $exitedQuery->whereBetween('hwr.worked_date', [$start, $end]);
+                } else {
+                    $exitedQuery->whereBetween('hwr.worked_date', ["{$y}-01-01", "{$y}-12-31"]);
+                }
+            }
+
+            $exitedEmployees = $exitedQuery
+                ->select('emp.id', DB::raw("CONCAT(COALESCE(u.name, emp.employee_code, 'N/A'), ' [Exited]') as display_name"))
+                ->distinct()
+                ->orderByRaw("COALESCE(u.name, emp.employee_code)")
+                ->pluck('display_name', 'id')
+                ->toArray();
+
+            foreach ($exitedEmployees as $id => $name) {
+                if (!isset($filterEmployees[$id])) {
+                    $filterEmployees[$id] = $name;
+                }
+            }
+        }
+
+        $dbYears = DB::table('holiday_work_requests')
+            ->whereNull('deleted_at')
+            ->whereNotNull('worked_date')
+            ->selectRaw('DISTINCT YEAR(worked_date) as yr')
+            ->orderByDesc('yr')
+            ->pluck('yr')
+            ->map(fn ($y) => (string) $y)
+            ->filter()
+            ->values()
+            ->all();
+        $currentYr = (string) now()->year;
+        if (!in_array($currentYr, $dbYears, true)) {
+            array_unshift($dbYears, $currentYr);
+        }
+        rsort($dbYears);
+        $yearOptions = [];
+        foreach ($dbYears as $y) {
+            $yearOptions[$y] = $y;
+        }
+        $years = ['all' => 'All Years'] + $yearOptions;
 
         $months = [
             'all' => 'All Months',

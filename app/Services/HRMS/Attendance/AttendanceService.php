@@ -1722,6 +1722,26 @@ class AttendanceService
             ];
         }
 
+        if (
+            DB::table('attendance_violations')
+                ->where('attendance_id', $attendance->id)
+                ->where('converted_to_lwp', 1)
+                ->where('policy_action', 'lwp')
+                ->exists()
+        ) {
+            return [
+                'status_code' => 'lwp',
+                'status_name' => 'LWP',
+            ];
+        }
+
+        if ((bool) ($attendance->missed_punch ?? $attendance->is_missed_punch ?? false) || ($attendance->attendance_status ?? '') === 'missed_punch') {
+            return [
+                'status_code' => 'missed_punch',
+                'status_name' => 'Missed Punch',
+            ];
+        }
+
         $employee = $attendance->employee ?: Employee::find($attendance->employee_id);
         $date = Carbon::parse($attendance->attendance_date, $this->attendanceTimezone());
         if ($employee) {

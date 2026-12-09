@@ -29,8 +29,8 @@ class CompanySettingsController extends Controller
               ->whereNotIn('employees_new.employment_status', ['exited', 'terminated']);
         };
 
-        $ftTerms = CompanyTermsM::fullTime()->where('status', 'published')->orderByDesc('id')->first() ?: $currentTerms;
         $ftDraft = CompanyTermsM::fullTime()->where('status', 'draft')->orderByDesc('id')->first();
+        $ftTerms = CompanyTermsM::fullTime()->where('status', 'published')->orderByDesc('id')->first() ?: $ftDraft ?: $currentTerms;
         $ftVersions = CompanyTermsM::fullTime()->withCount('acceptances')->orderByDesc('id')->get();
         $totalFt = DB::table('employees_new')
             ->where($activeWorkingFilter)
@@ -56,8 +56,8 @@ class CompanySettingsController extends Controller
         $ftComplianceRate = $totalFt > 0 ? round(($acceptedFt / $totalFt) * 100, 1) : 0;
 
         // Dual Policy Entities: Intern
-        $internTerms = CompanyTermsM::intern()->where('status', 'published')->orderByDesc('id')->first();
         $internDraft = CompanyTermsM::intern()->where('status', 'draft')->orderByDesc('id')->first();
+        $internTerms = CompanyTermsM::intern()->where('status', 'published')->orderByDesc('id')->first() ?: $internDraft;
         $internVersions = CompanyTermsM::intern()->withCount('acceptances')->orderByDesc('id')->get();
         $totalInterns = DB::table('employees_new')
             ->where($activeWorkingFilter)

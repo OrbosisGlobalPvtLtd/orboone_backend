@@ -25,7 +25,11 @@ require __DIR__ . '/Web/reporting/reporting.php';
 
 
 use App\Http\Controllers\Public\PublicBirthdayShareController;
+use App\Http\Controllers\Public\AdvisorCheckoutController;
 use Illuminate\Support\Facades\Route;
 
+Route::post('/advisor-orders', [AdvisorCheckoutController::class, 'store'])
+    ->middleware('throttle:10,1')
+    ->name('advisor-orders.store');
 Route::get('/birthday/{token}', [PublicBirthdayShareController::class, 'show'])->name('public.birthday.share');
 Route::get('/birthday/{token}/image.png', [PublicBirthdayShareController::class, 'image'])->name('public.birthday.image');

@@ -8,7 +8,11 @@ use App\Http\Controllers\Web\HRMS\Document\EmployeeDocumentsC;
 use App\Http\Controllers\Web\HRMS\Document\EmployeePolicyC;
 use App\Http\Controllers\Web\HRMS\Document\HRDocumentC;
 use App\Http\Controllers\Web\HRMS\Employee\EmployeeC;
+use App\Models\Core\UserM;
+use App\Models\HRMS\Document\EmployeeDocumentM;
+use App\Models\HRMS\Employee\EmployeeM;
 use App\Services\HRMS\Storage\HrmsFileResolverS;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\DB;
 
@@ -24,7 +28,8 @@ Route::middleware(['auth', 'module:hrms'])
     ->name('hrms.')
     ->group(function () {
         Route::get('/employee/file/{path}', function ($path) {
-            $user = auth()->user();
+            /** @var UserM|null $user */
+            $user = Auth::user();
             if (!$user) {
                 abort(401, 'Unauthenticated.');
             }
@@ -169,6 +174,52 @@ Route::middleware(['auth', 'module:hrms'])
         })
             ->where('path', '.*')
             ->name('documents.file');
+
+        Route::get('/employee/secure-file/{path}', function (string $path) {
+            $path = ltrim($path, '/');
+            /** @var UserM|null $user */
+            $user = Auth::user();
+            $hasPermission = false;
+
+            if ($user->isAdmin() || $user->hasPermission('documents.verify') || $user->hasPermission('employees.view')) {
+                $hasPermission = true;
+            } else {
+                $emp = EmployeeM::where('user_id', $user->id)->first();
+                if ($emp) {
+                    $ownDoc = EmployeeDocumentM::where('employee_id', $emp->id)
+                        ->where('file_path', $path)
+                        ->exists();
+                    if ($ownDoc) {
+                        $hasPermission = true;
+                    }
+                }
+            }
+
+            if (!$hasPermission) {
+                abort(403, 'Unauthorized access to employee document.');
+            }
+
+            $resolver = app(HrmsFileResolverS::class);
+            $resolved = $resolver->resolve($path);
+            if (! $resolved) {
+                abort(404, 'File not found.');
+            }
+
+            $fileName = basename($resolved['absolute']);
+            $ext = strtolower(pathinfo($resolved['absolute'], PATHINFO_EXTENSION));
+            $mime = mime_content_type($resolved['absolute']) ?: 'application/octet-stream';
+            if ($ext === 'pdf') {
+                $mime = 'application/pdf';
+            }
+
+            return response()->file($resolved['absolute'], [
+                'Content-Type' => $mime,
+                'Content-Disposition' => 'inline; filename="' . $fileName . '"',
+            ]);
+        })
+            ->middleware('signed')
+            ->where('path', '.*')
+            ->name('documents.signed-file');
 
         Route::get('/company-documents/{id}/preview', [CompanyDocumentC::class, 'preview'])->name('company-documents.preview');
         Route::get('/company-documents/{id}/download', [CompanyDocumentC::class, 'download'])->name('company-documents.download');

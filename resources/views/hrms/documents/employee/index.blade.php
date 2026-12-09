@@ -187,6 +187,70 @@ $isDisabled = ($employee->profile && in_array($employee->profile->profile_status
     </div>
     @endif
 
+    @php
+        $uploadableTypes = $documentTypes->filter(function ($t) use ($documents, $isDisabled) {
+            $d = $documents->get($t->id);
+            $locked = $isDisabled && ($d || $t->is_mandatory);
+            return !$d && !$locked;
+        });
+    @endphp
+
+    <!-- Upload Document Card -->
+    <div class="dm-card mb-4">
+        <div class="dm-table-header">
+            <div class="dm-table-head-left">
+                <div class="dm-icon-box"><i class="fas fa-cloud-upload-alt"></i></div>
+                <div>
+                    <h5 class="dm-table-title">Upload Document</h5>
+                    <p class="dm-table-subtitle">Select a missing document type from the list to upload your file.</p>
+                </div>
+            </div>
+        </div>
+        <div style="padding: 22px 26px 26px;">
+            @if($uploadableTypes->isNotEmpty())
+                <form action="{{ route('hrms.documents.self.upload') }}" method="POST" enctype="multipart/form-data" class="row align-items-end">
+                    @csrf
+                    <div class="col-lg-4 col-md-6 mb-3 mb-lg-0">
+                        <label class="font-weight-bold text-muted small text-uppercase d-block mb-2">Document Type <span class="text-danger">*</span></label>
+                        <select name="document_type_id" class="form-control select2-searchable" required style="height: 42px; border-radius: 12px;">
+                            <option value="">Select Missing Document</option>
+                            @foreach($uploadableTypes as $mType)
+                                <option value="{{ $mType->id }}">
+                                    {{ $mType->name }}{{ $mType->is_mandatory ? ' (Mandatory)' : ' (Optional)' }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-lg-3 col-md-6 mb-3 mb-lg-0">
+                        <label class="font-weight-bold text-muted small text-uppercase d-block mb-2">Upload File <span class="text-danger">*</span></label>
+                        <label for="top_upload_file" class="d-flex align-items-center justify-content-between m-0 px-3" style="height: 42px; border-radius: 12px; border: 1px solid #E2E8F0; background: #fff; cursor: pointer; gap: 8px;">
+                            <span class="d-flex align-items-center text-truncate" style="gap: 8px; min-width: 0;">
+                                <i class="fas fa-paperclip text-primary" style="font-size: 13px; flex-shrink: 0;"></i>
+                                <span id="top_upload_file_label" class="font-weight-bold text-dark text-truncate" style="font-size: 12.5px;">Choose Document...</span>
+                            </span>
+                            <span class="badge badge-light text-muted font-weight-bold" style="font-size: 9.5px; flex-shrink: 0;">PDF/JPG/PNG</span>
+                        </label>
+                        <input type="file" id="top_upload_file" name="file" class="d-none" required accept=".pdf,.jpg,.jpeg,.png" onchange="document.getElementById('top_upload_file_label').textContent = (this.files && this.files[0]) ? this.files[0].name : 'Choose Document...';">
+                    </div>
+                    <div class="col-lg-3 col-md-6 mb-3 mb-lg-0">
+                        <label class="font-weight-bold text-muted small text-uppercase d-block mb-2">Expiry Date</label>
+                        <x-form.date-picker name="expiry_date" id="top_upload_expiry_date" placeholder="dd-mm-yyyy" class="form-control" style="height: 42px; border-radius: 12px;" />
+                    </div>
+                    <div class="col-lg-2 col-md-6">
+                        <button type="submit" class="btn text-white font-weight-bold w-100 shadow-sm d-flex align-items-center justify-content-center" style="height: 42px; border-radius: 12px; background: linear-gradient(135deg, var(--orb-primary, #4B00E8) 0%, var(--orb-secondary, #FF5252) 100%); border: none;">
+                            <i class="fas fa-cloud-upload-alt mr-2"></i> Upload
+                        </button>
+                    </div>
+                </form>
+            @else
+                <div class="text-muted font-weight-bold small d-flex align-items-center" style="gap: 8px;">
+                    <i class="fas fa-check-circle text-success"></i>
+                    <span>All available document types have already been uploaded.</span>
+                </div>
+            @endif
+        </div>
+    </div>
+
     <!-- Checklist Card -->
     <div class="dm-card">
         <div class="dm-table-header">
@@ -199,117 +263,436 @@ $isDisabled = ($employee->profile && in_array($employee->profile->profile_status
             </div>
         </div>
 
-        <div class="doc-grid">
+        <style>
+            /*
+             * From Uiverse.io by Cobp - https://uiverse.io/Cobp/mighty-pig-13
+             * MIT License, Copyright (c) Cobp (Fabio Cobb)
+             * Adapted for OrboOne HRMS Employee Document Checklist
+             */
+            .doc-grid.ef-folder-grid {
+                display: grid !important;
+                grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+                gap: 24px 20px;
+                padding: 24px 22px 28px;
+            }
+            @media (max-width: 1199px) {
+                .doc-grid.ef-folder-grid {
+                    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+                }
+            }
+            @media (max-width: 879px) {
+                .doc-grid.ef-folder-grid {
+                    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+                }
+            }
+            @media (max-width: 575px) {
+                .doc-grid.ef-folder-grid {
+                    grid-template-columns: 1fr !important;
+                }
+            }
+            .ef-folder-wrap {
+                width: 100%;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                padding-top: 14px;
+            }
+            .ef-folder-file {
+                position: relative;
+                width: 100%;
+                max-width: 310px;
+                height: 185px;
+                cursor: pointer;
+                transform-origin: bottom;
+                perspective: 1500px;
+                z-index: 10;
+            }
+            .ef-work-5 {
+                background-color: #3600AD;
+                width: 100%;
+                height: 100%;
+                transform-origin: top;
+                border-radius: 18px;
+                border-top-left-radius: 0;
+                transition: all 0.3s ease;
+                position: relative;
+            }
+            .ef-work-5::after {
+                content: "";
+                position: absolute;
+                bottom: 99%;
+                left: 0;
+                width: 88px;
+                height: 16px;
+                background-color: #3600AD;
+                border-radius: 16px 16px 0 0;
+            }
+            .ef-work-5::before {
+                content: "";
+                position: absolute;
+                top: -15px;
+                left: 83.5px;
+                width: 16px;
+                height: 16px;
+                background-color: #3600AD;
+                clip-path: polygon(0 35%, 0% 100%, 50% 100%);
+            }
+            .ef-folder-wrap:hover .ef-work-5 {
+                box-shadow: 0 20px 40px rgba(75, 0, 232, 0.25);
+            }
+            .ef-work-4,
+            .ef-work-3,
+            .ef-work-2 {
+                position: absolute;
+                inset: 4px;
+                border-radius: 16px;
+                transform-origin: bottom;
+                transition: all 0.3s ease;
+                user-select: none;
+            }
+            .ef-work-4 { background-color: #a1a1aa; }
+            .ef-work-3 { background-color: #d4d4d8; }
+            .ef-work-2 {
+                background-color: #ffffff;
+                border: 1px solid #E2E8F0;
+                padding: 12px 15px;
+                display: flex;
+                flex-direction: column;
+                gap: 5px;
+            }
+            .ef-sheet-head {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+            }
+            .ef-sheet-type {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                font-size: 10.5px;
+                font-weight: 850;
+                letter-spacing: 0.4px;
+                text-transform: uppercase;
+                padding: 3px 9px;
+                border-radius: 7px;
+            }
+            .ef-type-pdf { background: #FEE2E2; color: #DC2626; }
+            .ef-type-img { background: #EDE9FE; color: #6D28D9; }
+            .ef-type-none { background: #F1F5F9; color: #64748B; }
+            .ef-sheet-name {
+                font-size: 11px;
+                font-weight: 700;
+                color: #475569;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            .ef-sheet-line {
+                display: block;
+                height: 4px;
+                border-radius: 999px;
+                background: #E2E8F0;
+            }
+            .ef-folder-wrap:hover .ef-work-4 { transform: rotateX(-20deg); }
+            .ef-folder-wrap:hover .ef-work-3 { transform: rotateX(-30deg); }
+            .ef-folder-wrap:hover .ef-work-2 { transform: rotateX(-38deg); }
+
+            .ef-work-1 {
+                position: absolute;
+                bottom: 0;
+                width: 100%;
+                height: 176px;
+                background: linear-gradient(to top, var(--orb-primary, #4B00E8) 0%, #9D2EC5 56%, var(--orb-secondary, #FF5252) 100%);
+                border-radius: 18px;
+                border-top-right-radius: 0;
+                transform-origin: bottom;
+                transition: all 0.3s ease;
+                display: flex;
+                align-items: stretch;
+                padding: 13px 15px;
+            }
+            .ef-work-1::after {
+                content: "";
+                position: absolute;
+                bottom: 99%;
+                right: 0;
+                width: 170px;
+                height: 16px;
+                background-color: var(--orb-secondary, #FF5252);
+                border-radius: 16px 16px 0 0;
+            }
+            .ef-work-1::before {
+                content: "";
+                position: absolute;
+                top: -10px;
+                right: 166px;
+                width: 12px;
+                height: 12px;
+                background-color: var(--orb-secondary, #FF5252);
+                clip-path: polygon(100% 14%, 50% 100%, 100% 100%);
+            }
+            .ef-folder-wrap:hover .ef-work-1 {
+                box-shadow: inset 0 20px 40px rgba(255, 82, 82, 0.55), inset 0 -20px 40px rgba(75, 0, 232, 0.78);
+                transform: rotateX(-46deg) translateY(1px);
+            }
+            .ef-flap-inner {
+                display: flex;
+                flex-direction: column;
+                width: 100%;
+                height: 100%;
+            }
+            .ef-flap-top {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 6px;
+                margin-bottom: 8px;
+            }
+            .ef-pill {
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+                font-size: 9px;
+                font-weight: 850;
+                letter-spacing: 0.4px;
+                text-transform: uppercase;
+                padding: 3px 8px;
+                border-radius: 7px;
+            }
+            .ef-pill-mandatory { background: rgba(255, 255, 255, 0.94); color: #DC2626; }
+            .ef-pill-optional { background: rgba(255, 255, 255, 0.24); color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.3); }
+            .ef-pill-verified { background: #DCFCE7; color: #15803D; }
+            .ef-pill-pending { background: #FEF3C7; color: #B45309; }
+            .ef-pill-rejected { background: #FEE2E2; color: #B91C1C; }
+            .ef-pill-missing { background: rgba(255, 255, 255, 0.22); color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.3); }
+
+            .ef-title {
+                font-size: 14.5px;
+                font-weight: 850;
+                color: #ffffff;
+                line-height: 1.35;
+                margin: 0 0 6px 0;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+            }
+            .ef-file-chip {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                font-size: 11px;
+                font-weight: 650;
+                color: rgba(255, 255, 255, 0.92);
+                background: rgba(15, 23, 42, 0.24);
+                border: 1px solid rgba(255, 255, 255, 0.18);
+                border-radius: 9px;
+                padding: 5px 10px;
+                margin-bottom: 6px;
+            }
+            .ef-file-chip span {
+                flex: 1;
+                min-width: 0;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            .ef-actions {
+                display: flex;
+                align-items: center;
+                justify-content: flex-end;
+                gap: 7px;
+                margin-top: auto;
+                padding-top: 8px;
+                border-top: 1px solid rgba(255, 255, 255, 0.22);
+            }
+            .ef-icon-btn {
+                width: 36px;
+                height: 36px;
+                border-radius: 11px;
+                border: 1px solid rgba(255, 255, 255, 0.42);
+                background: rgba(255, 255, 255, 0.22);
+                backdrop-filter: blur(12px);
+                -webkit-backdrop-filter: blur(12px);
+                box-shadow: 0 4px 12px rgba(15, 23, 42, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+                color: #ffffff !important;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 13px;
+                cursor: pointer;
+                transition: all 0.2s ease;
+                text-decoration: none !important;
+            }
+            .ef-icon-btn:hover {
+                background: rgba(255, 255, 255, 0.36);
+                border-color: rgba(255, 255, 255, 0.65);
+                transform: translateY(-1px);
+            }
+            .ef-btn-delete:hover {
+                background: rgba(239, 68, 68, 0.85);
+                border-color: rgba(255, 255, 255, 0.5);
+                color: #ffffff !important;
+            }
+            .ef-btn-upload {
+                height: 36px;
+                padding: 0 15px;
+                border-radius: 11px;
+                border: 1px solid rgba(255, 255, 255, 0.45);
+                background: rgba(255, 255, 255, 0.24);
+                backdrop-filter: blur(12px);
+                -webkit-backdrop-filter: blur(12px);
+                box-shadow: 0 4px 12px rgba(15, 23, 42, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+                color: #ffffff;
+                font-size: 12px;
+                font-weight: 800;
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                cursor: pointer;
+                transition: all 0.2s ease;
+            }
+            .ef-btn-upload:hover {
+                background: rgba(255, 255, 255, 0.38);
+                border-color: rgba(255, 255, 255, 0.7);
+                transform: translateY(-1px);
+            }
+            .ef-locked-pill {
+                height: 34px;
+                font-size: 10.5px;
+                font-weight: 800;
+                padding: 0 12px;
+                border-radius: 10px;
+                background: rgba(255, 255, 255, 0.18);
+                backdrop-filter: blur(10px);
+                -webkit-backdrop-filter: blur(10px);
+                border: 1px solid rgba(255, 255, 255, 0.34);
+                color: #ffffff;
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+            }
+        </style>
+
+        <div class="doc-grid ef-folder-grid">
+            @php $uploadedCount = 0; @endphp
             @foreach($documentTypes as $type)
             @php
-            $doc = $documents->get($type->id);
-            // Lock only if the profile is disabled AND (the document already exists OR the document is mandatory).
-            // If the document is optional AND has not been uploaded yet, do NOT lock it!
-            $isCardLocked = $isDisabled && ($doc || $type->is_mandatory);
-            
-            // Resolve Status Class
-            $statusClass = 'status-missing';
-            if ($doc) {
-                if ($doc->verification_status == 'verified') $statusClass = 'status-verified';
-                elseif ($doc->verification_status == 'pending') $statusClass = 'status-pending';
-                else $statusClass = 'status-rejected';
-            }
+                $doc = $documents->get($type->id);
+                if (!$doc || !$doc->file_path) {
+                    continue;
+                }
+                $uploadedCount++;
+                $isCardLocked = $isDisabled && ($doc || $type->is_mandatory);
+                $fileExt = strtolower(pathinfo($doc->file_path, PATHINFO_EXTENSION));
+                $isPdf = $fileExt === 'pdf';
+                $isImage = in_array($fileExt, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true);
             @endphp
 
-            <div class="doc-card {{ $statusClass }}">
-                <div class="doc-top" style="display: flex !important; align-items: center !important; justify-content: space-between !important; width: 100% !important; margin-bottom: 0 !important;">
-                    <div class="d-flex align-items-center gap-3" style="min-width: 0; flex: 1;">
-                        <div class="doc-avatar-box shadow-sm">
-                            <i class="fas fa-file-alt"></i>
+            <div class="ef-folder-wrap">
+                <div class="ef-folder-file">
+                    <div class="ef-work-5"></div>
+                    <div class="ef-work-4"></div>
+                    <div class="ef-work-3"></div>
+                    <div class="ef-work-2">
+                        <div class="ef-sheet-head">
+                            @if($isPdf)
+                                <span class="ef-sheet-type ef-type-pdf"><i class="fas fa-file-pdf"></i> PDF Document</span>
+                            @elseif($isImage)
+                                <span class="ef-sheet-type ef-type-img"><i class="fas fa-file-image"></i> Image ({{ strtoupper($fileExt) }})</span>
+                            @elseif($doc && $doc->file_path)
+                                <span class="ef-sheet-type ef-type-img"><i class="fas fa-file-alt"></i> {{ strtoupper($fileExt ?: 'FILE') }}</span>
+                            @else
+                                <span class="ef-sheet-type ef-type-none"><i class="fas fa-folder-open"></i> Empty</span>
+                            @endif
                         </div>
-                        <div class="doc-name-wrapper" style="min-width: 0; flex: 1;">
-                            <h5 style="font-size: 14px; font-weight: 850; color: var(--dm-text); margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="{{ $type->name }}">
-                                {{ $type->name }}
-                            </h5>
-                            <div class="d-flex flex-wrap gap-2 mt-1">
-                                @if($type->is_mandatory)
-                                <span class="dm-badge dm-badge-danger" style="font-size: 8px; font-weight: 850; padding: 2px 6px; border-radius: 5px; letter-spacing: 0.02em;">MANDATORY</span>
+                        <div class="ef-sheet-name">
+                            {{ ($doc && $doc->file_path) ? ($doc->file_original_name ?? basename($doc->file_path)) : 'No file uploaded yet' }}
+                        </div>
+                        <span class="ef-sheet-line" style="width: 65%;"></span>
+                    </div>
+
+                    <div class="ef-work-1">
+                        <div class="ef-flap-inner">
+                            <div class="ef-flap-top">
+                                <div class="d-flex align-items-center" style="gap: 4px;">
+                                    @if($type->is_mandatory)
+                                        <span class="ef-pill ef-pill-mandatory">Mandatory</span>
+                                    @else
+                                        <span class="ef-pill ef-pill-optional">Optional</span>
+                                    @endif
+                                </div>
+
+                                @if($doc)
+                                    @if($doc->verification_status == 'pending')
+                                        <span class="ef-pill ef-pill-pending"><i class="fas fa-hourglass-half"></i> Pending</span>
+                                    @elseif($doc->verification_status == 'verified')
+                                        <span class="ef-pill ef-pill-verified"><i class="fas fa-check-circle"></i> Verified</span>
+                                    @else
+                                        <span class="ef-pill ef-pill-rejected"><i class="fas fa-times-circle"></i> Rejected</span>
+                                    @endif
                                 @else
-                                <span class="dm-badge dm-badge-secondary" style="font-size: 8px; font-weight: 850; padding: 2px 6px; border-radius: 5px; letter-spacing: 0.02em; background: #F1F5F9 !important; color: #475569 !important;">OPTIONAL</span>
+                                    <span class="ef-pill ef-pill-missing"><i class="fas fa-minus-circle"></i> Missing</span>
+                                @endif
+                            </div>
+
+                            <h5 class="ef-title" title="{{ $type->name }}">{{ $type->name }}</h5>
+
+                            @if($doc && $doc->file_path)
+                                <div class="ef-file-chip">
+                                    <i class="fas fa-paperclip"></i>
+                                    <span title="{{ $doc->file_original_name ?? basename($doc->file_path) }}">
+                                        {{ $doc->file_original_name ?? basename($doc->file_path) }}
+                                    </span>
+                                </div>
+                            @else
+                                <div class="ef-file-chip" style="opacity: 0.78;">
+                                    <i class="fas fa-cloud-upload-alt"></i>
+                                    <span>No file uploaded</span>
+                                </div>
+                            @endif
+
+                            <div class="ef-actions">
+                                @if($doc && $doc->file_path)
+                                    <a href="{{ \Illuminate\Support\Facades\URL::temporarySignedRoute('hrms.documents.signed-file', now()->addMinutes(5), ['path' => $doc->file_path]) }}" target="_blank" class="ef-icon-btn ef-btn-view" title="View Document (Link expires in 5 mins)" aria-label="View Document">
+                                        <i class="fas fa-eye"></i>
+                                    </a>
                                 @endif
 
-                                @if(($type->has_expiry_date ?? false) || ($type->has_expiry ?? false))
-                                <span class="dm-badge dm-badge-warning" style="font-size: 8px; font-weight: 850; padding: 2px 6px; border-radius: 5px; letter-spacing: 0.02em;">EXPIRY REQ</span>
+                                @if(!$isCardLocked || ($doc && $doc->verification_status == 'rejected'))
+                                    @if($doc)
+                                        <button type="button" class="ef-icon-btn ef-btn-replace" data-toggle="modal" data-target="#replaceModal{{ $type->id }}" title="Replace Document" aria-label="Replace Document">
+                                            <i class="fas fa-sync-alt"></i>
+                                        </button>
+                                        <form action="{{ route('hrms.documents.self.destroy', $doc->id) }}" method="POST" class="m-0 d-inline-flex">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="ef-icon-btn ef-btn-delete" onclick="return confirm('Delete this document?')" title="Delete Document" aria-label="Delete Document">
+                                                <i class="fas fa-trash-alt"></i>
+                                            </button>
+                                        </form>
+                                    @else
+                                        <button type="button" class="ef-btn-upload" data-toggle="modal" data-target="#uploadModal{{ $type->id }}">
+                                            <i class="fas fa-cloud-upload-alt"></i> Upload
+                                        </button>
+                                    @endif
+                                @else
+                                    <span class="ef-locked-pill" title="Locked for Verification">
+                                        <i class="fas fa-lock"></i> Locked
+                                    </span>
                                 @endif
                             </div>
                         </div>
                     </div>
-
-                    <div style="flex-shrink: 0; margin-left: 8px;">
-                        @if($doc)
-                        @if($doc->verification_status == 'pending')
-                        <span class="dm-badge dm-badge-warning" style="font-size: 9px; font-weight: 850; padding: 4px 10px; border-radius: 8px;"><i class="fas fa-hourglass-half mr-1"></i> PENDING</span>
-                        @elseif($doc->verification_status == 'verified')
-                        <span class="dm-badge dm-badge-success" style="font-size: 9px; font-weight: 850; padding: 4px 10px; border-radius: 8px;"><i class="fas fa-check-circle mr-1"></i> VERIFIED</span>
-                        @else
-                        <span class="dm-badge dm-badge-danger" style="font-size: 9px; font-weight: 850; padding: 4px 10px; border-radius: 8px;"><i class="fas fa-times-circle mr-1"></i> REJECTED</span>
-                        @endif
-                        @else
-                        <span class="dm-badge dm-badge-secondary" style="font-size: 9px; font-weight: 850; padding: 4px 10px; border-radius: 8px; background: #F1F5F9 !important; color: #64748B !important;"><i class="fas fa-minus-circle mr-1"></i> MISSING</span>
-                        @endif
-                    </div>
-                </div>
-
-                <div class="doc-middle" style="margin: 18px 0 !important;">
-                    @if($doc && $doc->file_path)
-                    <div class="doc-file-info">
-                        <div class="d-flex align-items-center gap-2" style="min-width: 0; flex: 1;">
-                            <i class="fas fa-paperclip text-muted" style="font-size: 14px; flex-shrink: 0;"></i>
-                            <span class="doc-file-name" title="{{ $doc->file_original_name ?? basename($doc->file_path) }}" style="flex: 1; min-width: 0;">
-                                {{ $doc->file_original_name ?? basename($doc->file_path) }}
-                            </span>
-                        </div>
-                        <a href="{{ route('hrms.documents.file', $doc->file_path) }}" target="_blank" class="dm-action-btn-pill dm-action-btn-primary" style="height: 28px; padding: 0 10px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; gap: 4px; font-weight: 850;">
-                            <i class="fas fa-eye" style="font-size: 11px;"></i> View
-                        </a>
-                    </div>
-                    @else
-                    <div class="text-center py-3 text-muted" style="font-size: 12px; font-weight: 850; border: 1.5px dashed #E2E8F0; border-radius: 14px; background: #F8FAFC; color: #94A3B8;">
-                        <i class="fas fa-cloud-upload-alt mr-1" style="font-size: 14px;"></i> No file uploaded
-                    </div>
-                    @endif
-
-                    @if($doc && $doc->rejection_reason)
-                    <div class="text-danger mt-2 p-2.5 rounded" style="font-size: 11px; font-weight: 800; background: #FFF5F5; border-left: 3px solid #E53E3E; line-height: 1.4;">
-                        <strong>Reason:</strong> {{ $doc->rejection_reason }}
-                    </div>
-                    @endif
-                </div>
-
-                <div class="doc-bottom">
-                    <div class="d-flex align-items-center gap-2 w-100 justify-content-end">
-                        @if(!$isCardLocked || ($doc && $doc->verification_status == 'rejected'))
-                        @if($doc)
-                        <button type="button" class="dm-action-btn-pill dm-action-btn-light" data-toggle="modal" data-target="#replaceModal{{ $type->id }}" style="height: 32px; font-size: 12px; padding: 0 14px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; gap: 4px;">
-                            <i class="fas fa-sync-alt text-warning"></i> Replace
-                        </button>
-
-                        <form action="{{ route('hrms.documents.self.destroy', $doc->id) }}" method="POST" style="display:inline;">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit" class="dm-action-btn-pill dm-action-btn-danger" onclick="return confirm('Delete this document?')" style="height: 32px; font-size: 12px; padding: 0 14px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; gap: 4px;">
-                                <i class="fas fa-trash"></i> Delete
-                            </button>
-                        </form>
-                        @else
-                        <button type="button" class="dm-action-btn-pill dm-action-btn-primary" data-toggle="modal" data-target="#uploadModal{{ $type->id }}" style="height: 32px; font-size: 12px; padding: 0 16px; border-radius: 10px; background: var(--dm-primary); color: #fff; box-shadow: 0 4px 10px rgba(75, 0, 232, 0.15); display: inline-flex; align-items: center; justify-content: center; gap: 4px;">
-                            <i class="fas fa-cloud-upload-alt mr-1"></i> Upload Document
-                        </button>
-                        @endif
-                        @else
-                        <span class="dm-badge dm-badge-secondary" style="font-size: 10px; font-weight: 850; padding: 6px 14px; border-radius: 8px; background: #F8FAFC !important; border: 1px solid #E2E8F0; color: #64748B !important; display: inline-flex; align-items: center; gap: 6px;">
-                            <i class="fas fa-lock text-muted" style="font-size: 11px;"></i> Locked for Verification
-                        </span>
-                        @endif
-                    </div>
                 </div>
             </div>
             @endforeach
+            @if($uploadedCount === 0)
+                <div style="grid-column: 1 / -1;" class="text-center py-4 text-muted font-weight-bold">
+                    <i class="fas fa-folder-open mr-1"></i> No documents uploaded yet. Use the Upload Document section above to upload your files.
+                </div>
+            @endif
         </div>
     </div>
 </div>

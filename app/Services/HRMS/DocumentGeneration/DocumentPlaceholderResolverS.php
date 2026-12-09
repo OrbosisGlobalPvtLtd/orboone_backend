@@ -188,7 +188,7 @@ class DocumentPlaceholderResolverS
         }
         $conveyanceAnnual = $conveyanceMonthly * 12;
 
-        $ptaxMonthly = $monthlyGross > 15000 ? 200.0 : 0.0;
+        $ptaxMonthly = $this->resolveProfessionalTaxFromSlabs($monthlyGross);
         if (isset($manualFields['professional_tax_monthly']) && is_numeric($manualFields['professional_tax_monthly'])) {
             $ptaxMonthly = (float) $manualFields['professional_tax_monthly'];
         }
@@ -233,11 +233,6 @@ class DocumentPlaceholderResolverS
                 if (is_file($fullPath)) {
                     $sealImage = 'data:image/' . pathinfo($fullPath, PATHINFO_EXTENSION) . ';base64,' . base64_encode(file_get_contents($fullPath));
                 }
-            }
-        } elseif ($company && !empty($company->seal)) {
-            $sealPath = storage_path('app/public/' . $company->seal);
-            if (is_file($sealPath)) {
-                $sealImage = 'data:image/' . pathinfo($sealPath, PATHINFO_EXTENSION) . ';base64,' . base64_encode(file_get_contents($sealPath));
             }
         }
 
@@ -445,5 +440,31 @@ class DocumentPlaceholderResolverS
         }
 
         return trim($res);
+    }
+
+    private function resolveProfessionalTaxFromSlabs(float $monthlyGross): float
+    {
+        if ($monthlyGross <= 0) {
+            return 0.0;
+        }
+
+        if (Schema::hasTable('enterprise_professional_tax_slabs')) {
+            $slab = DB::table('enterprise_professional_tax_slabs')
+                ->where('is_active', true)
+                ->where('monthly_gross_min', '<=', $monthlyGross)
+                ->where(function ($q) use ($monthlyGross) {
+                    $q->whereNull('monthly_gross_max')
+                        ->orWhere('monthly_gross_max', '>=', $monthlyGross);
+                })
+                ->orderByDesc('effective_from')
+                ->orderByDesc('monthly_gross_min')
+                ->first();
+
+            if ($slab) {
+                return (float) $slab->monthly_tax_amount;
+            }
+        }
+
+        return $monthlyGross > 15000 ? 200.0 : 0.0;
     }
 }

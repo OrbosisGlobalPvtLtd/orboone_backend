@@ -19,7 +19,7 @@
     @if(auth()->user() && auth()->user()->hasPermission('enterprise_payroll_run.generate'))
         <div class="ep-card">
             <div class="ep-card-body ep-form">
-                <form method="POST" action="{{ route('enterprise-payroll.runs.preview') }}" class="row align-items-end">
+                <form method="POST" action="{{ route('enterprise-payroll.runs.preview') }}" class="row align-items-end" id="payrollPreviewForm">
                     @csrf
                     <div class="col-md-3 mb-3">
                         <label>Month</label>
@@ -39,7 +39,7 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-md-3 mb-3"><button class="ep-btn ep-btn-gradient w-100"><i class="fas fa-search"></i> Preview Payroll</button></div>
+                    <div class="col-md-3 mb-3"><button type="submit" id="payrollPreviewBtn" class="ep-btn ep-btn-gradient w-100"><i class="fas fa-search"></i> <span>Preview Payroll</span></button></div>
                 </form>
             </div>
         </div>
@@ -65,7 +65,7 @@
             <form method="GET" action="{{ route('enterprise-payroll.runs.index') }}" class="row align-items-end ep-form" id="filterForm">
                 <div class="col-md-3 mb-2 mb-md-0">
                     <label>Month</label>
-                    <select name="month" class="form-control select2-searchable" onchange="this.form.submit()">
+                    <select name="month" class="form-control select2-searchable">
                         <option value="">All Months</option>
                         @for($i=1; $i<=12; $i++)
                             <option value="{{ $i }}" {{ request('month') == $i ? 'selected' : '' }}>{{ \Carbon\Carbon::create()->month($i)->format('F') }}</option>
@@ -74,11 +74,11 @@
                 </div>
                 <div class="col-md-3 mb-2 mb-md-0">
                     <label>Year</label>
-                    <input type="number" name="year" class="form-control" value="{{ request('year') }}" onkeyup="if(event.keyCode === 13) this.form.submit()" placeholder="Year">
+                    <input type="number" min="2020" name="year" class="form-control" value="{{ request('year', now('Asia/Kolkata')->year) }}" placeholder="Year">
                 </div>
                 <div class="col-md-3 mb-2 mb-md-0">
                     <label>Status</label>
-                    <select name="status" class="form-control select2-searchable" onchange="this.form.submit()">
+                    <select name="status" class="form-control select2-searchable">
                         <option value="">All Status</option>
                         <option value="draft" {{ request('status') == 'draft' ? 'selected' : '' }}>Draft</option>
                         <option value="processed" {{ request('status') == 'processed' ? 'selected' : '' }}>Processed</option>
@@ -86,8 +86,13 @@
                         <option value="locked" {{ request('status') == 'locked' ? 'selected' : '' }}>Locked</option>
                     </select>
                 </div>
-                <div class="col-md-3 text-right">
-                    <a href="{{ route('enterprise-payroll.runs.index') }}" class="ep-btn ep-btn-light w-100"><i class="fas fa-sync-alt"></i> Reset</a>
+                <div class="col-md-3 d-flex align-items-center" style="gap: 8px;">
+                    <button type="submit" class="ep-btn ep-btn-gradient flex-fill">
+                        <i class="fas fa-search"></i> Search
+                    </button>
+                    <a href="{{ route('enterprise-payroll.runs.index') }}" class="ep-btn ep-btn-light" title="Reset Filters" aria-label="Reset Filters">
+                        <i class="fas fa-undo"></i>
+                    </a>
                 </div>
             </form>
         </div>
@@ -164,5 +169,18 @@
             });
         });
     }
+    (function() {
+        var previewForm = document.getElementById('payrollPreviewForm');
+        var previewBtn = document.getElementById('payrollPreviewBtn');
+        if (previewForm && previewBtn) {
+            previewForm.addEventListener('submit', function() {
+                previewBtn.disabled = true;
+                var icon = previewBtn.querySelector('i');
+                var label = previewBtn.querySelector('span');
+                if (icon) icon.className = 'fas fa-spinner fa-spin';
+                if (label) label.textContent = 'Calculating Preview...';
+            });
+        }
+    })();
 </script>
 @endsection

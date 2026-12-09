@@ -8,12 +8,17 @@ use App\Models\HRMS\Employee\EmployeeM;
 use App\Services\HRMS\Attendance\AttendanceSyncFromLeaveService;
 use App\Services\HRMS\Employee\EmployeeEligibilityS;
 use Carbon\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 class PayrollAttendanceSummaryService
 {
+    private ?bool $hasLeaveMonthlyBalancesTable = null;
+    private array $holidayDaysCache = [];
+
     public function __construct(
         private AttendancePayableDayResolver $payableDayResolver,
         private EmployeeEligibilityS $eligibilityService,
@@ -25,30 +30,64 @@ class PayrollAttendanceSummaryService
     {
         $startOfMonth = Carbon::createFromDate($year, $month, 1)->startOfMonth()->toDateString();
         $endOfMonth = Carbon::createFromDate($year, $month, 1)->endOfMonth()->toDateString();
-        $this->leaveSyncService->syncMissingApprovedLeaves($startOfMonth, $endOfMonth);
+        Cache::remember("att_leave_sync_{$startOfMonth}_{$endOfMonth}", 60, function () use ($startOfMonth, $endOfMonth) {
+            $this->leaveSyncService->syncMissingApprovedLeaves($startOfMonth, $endOfMonth);
+            return true;
+        });
 
         $employees = EmployeeM::query()
+            ->with(['user', 'profile'])
             ->when($employeeId, fn ($query) => $query->where('id', $employeeId))
             ->where(function ($query) {
                 $query->where('employment_status', 'active')->orWhereNull('employment_status');
             })
             ->get();
 
+        $eligibleEmployees = $employees->filter(
+            fn ($emp) => $this->eligibilityService->canUsePayroll($emp, $month, $year)
+        )->values();
+
+        if ($eligibleEmployees->isEmpty()) {
+            return 0;
+        }
+
+        $eligibleIds = $eligibleEmployees->pluck('id')->all();
+
+        // Batch preload existing monthly summaries and attendance rows to eliminate N+1 queries
+        $existingSummaries = MonthlyAttendanceSummaryM::query()
+            ->where('month', $month)
+            ->where('year', $year)
+            ->whereIn('employee_id', $eligibleIds)
+            ->get()
+            ->keyBy('employee_id');
+
+        $allAttendances = AttendanceM::with('attendanceType')
+            ->whereIn('employee_id', $eligibleIds)
+            ->whereBetween('attendance_date', [$startOfMonth, $endOfMonth])
+            ->get();
+
+        $this->payableDayResolver->preloadForPeriod($eligibleIds, $startOfMonth, $endOfMonth, $allAttendances);
+        $attendancesByEmployee = $allAttendances->groupBy('employee_id');
+
         $count = 0;
-        foreach ($employees as $employee) {
-            if (!$this->eligibilityService->canUsePayroll($employee, $month, $year)) {
-                continue;
-            }
-            $this->generateForEmployee($employee, $month, $year);
+        foreach ($eligibleEmployees as $employee) {
+            $summary = $existingSummaries->get($employee->id);
+            $empAttendances = $attendancesByEmployee->get($employee->id, collect());
+            $this->generateForEmployee($employee, $month, $year, $summary, $empAttendances);
             $count++;
         }
 
         return $count;
     }
 
-    public function generateForEmployee(EmployeeM $employee, int $month, int $year): MonthlyAttendanceSummaryM
-    {
-        $summary = MonthlyAttendanceSummaryM::firstOrNew([
+    public function generateForEmployee(
+        EmployeeM $employee,
+        int $month,
+        int $year,
+        ?MonthlyAttendanceSummaryM $preloadedSummary = null,
+        ?Collection $preloadedAttendances = null
+    ): MonthlyAttendanceSummaryM {
+        $summary = $preloadedSummary ?: MonthlyAttendanceSummaryM::firstOrNew([
             'employee_id' => $employee->id,
             'month' => $month,
             'year' => $year,
@@ -58,19 +97,27 @@ class PayrollAttendanceSummaryService
             return $summary;
         }
 
-        if (Schema::hasTable('leave_monthly_balances')) {
-            app(\App\Services\HRMS\Leave\LeaveMonthlyBalanceService::class)
-                ->rebuildEmployeeThrough($employee, $year, $month);
+        if ($this->hasLeaveMonthlyBalancesTable === null) {
+            $this->hasLeaveMonthlyBalancesTable = Schema::hasTable('leave_monthly_balances');
         }
 
-        $attendances = AttendanceM::with('attendanceType')
-            ->where('employee_id', $employee->id)
-            ->whereMonth('attendance_date', $month)
-            ->whereYear('attendance_date', $year)
-            ->get();
+        $leaveBalanceService = app(\App\Services\HRMS\Leave\LeaveMonthlyBalanceService::class);
+        if ($this->hasLeaveMonthlyBalancesTable) {
+            $leaveBalanceService->rebuildEmployeeThrough($employee, $year, $month);
+        }
 
-        $leaveRows = app(\App\Services\HRMS\Leave\LeaveMonthlyBalanceService::class)
-            ->leaveTotalsForEmployeeMonth($employee, $year, $month);
+        if ($preloadedAttendances !== null) {
+            $attendances = $preloadedAttendances;
+        } else {
+            $startOfMonth = Carbon::createFromDate($year, $month, 1)->startOfMonth()->toDateString();
+            $endOfMonth = Carbon::createFromDate($year, $month, 1)->endOfMonth()->toDateString();
+            $attendances = AttendanceM::with('attendanceType')
+                ->where('employee_id', $employee->id)
+                ->whereBetween('attendance_date', [$startOfMonth, $endOfMonth])
+                ->get();
+        }
+
+        $leaveRows = $leaveBalanceService->leaveTotalsForEmployeeMonth($employee, $year, $month);
 
         $present = 0;
         $holidayFromAtt = 0.0;
@@ -159,19 +206,26 @@ class PayrollAttendanceSummaryService
 
     private function activeHolidayDays(EmployeeM $employee, int $month, int $year): float
     {
-        if (! Schema::hasTable('holidays')) {
-            return 0.0;
+        $cacheKey = "{$year}-{$month}";
+        if (array_key_exists($cacheKey, $this->holidayDaysCache)) {
+            return $this->holidayDaysCache[$cacheKey];
         }
 
+        if (! Schema::hasTable('holidays')) {
+            return $this->holidayDaysCache[$cacheKey] = 0.0;
+        }
+
+        $startOfMonth = Carbon::createFromDate($year, $month, 1)->startOfMonth()->toDateString();
+        $endOfMonth = Carbon::createFromDate($year, $month, 1)->endOfMonth()->toDateString();
+
         $query = DB::table('holidays')
-            ->whereMonth('holiday_date', $month)
-            ->whereYear('holiday_date', $year);
+            ->whereBetween('holiday_date', [$startOfMonth, $endOfMonth]);
 
         if (Schema::hasColumn('holidays', 'is_active')) {
             $query->where('is_active', 1);
         }
 
-        return (float) $query->count();
+        return $this->holidayDaysCache[$cacheKey] = (float) $query->count();
     }
 
     public function lock(int $month, int $year, int $userId, ?int $employeeId = null): int

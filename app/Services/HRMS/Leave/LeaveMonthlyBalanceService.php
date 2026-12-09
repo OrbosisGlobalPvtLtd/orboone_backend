@@ -107,14 +107,6 @@ final class LeaveMonthlyBalanceService
             }
 
             if ($startMonth > $throughMonth) {
-                if ($allocation?->id) {
-                    LeaveMonthlyBalanceM::query()
-                        ->where('employee_id', $employee->id)
-                        ->where('year', $year)
-                        ->where('leave_allocation_id', $allocation->id)
-                        ->where('is_locked', false)
-                        ->delete();
-                }
                 return;
             }
 

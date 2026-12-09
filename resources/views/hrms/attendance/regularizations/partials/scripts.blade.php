@@ -104,6 +104,9 @@ document.addEventListener('DOMContentLoaded', function () {
         };
 
         typeSelect.addEventListener('change', updateFields);
+        if (window.jQuery) {
+            window.jQuery(typeSelect).on('change', updateFields);
+        }
         updateFields();
 
         form.addEventListener('submit', function(e) {

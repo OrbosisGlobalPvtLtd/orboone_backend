@@ -22,6 +22,7 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -59,21 +60,31 @@ class AttendancesC extends Controller
      */
     private function lazySyncApprovedLeaves(?string $singleDate = null, ?string $fromDate = null, ?string $toDate = null, ?string $month = null, ?string $year = null): void
     {
+        $syncStart = null;
+        $syncEnd = null;
+
         if (!empty($singleDate)) {
-            $this->leaveSyncService->syncMissingApprovedLeaves($singleDate, $singleDate);
+            $syncStart = $singleDate;
+            $syncEnd = $singleDate;
         } elseif (!empty($fromDate) && !empty($toDate)) {
-            $this->leaveSyncService->syncMissingApprovedLeaves($fromDate, $toDate);
+            $syncStart = $fromDate;
+            $syncEnd = $toDate;
         } elseif (!empty($month) && str_contains($month, '-')) {
             $parts = explode('-', $month);
             if (count($parts) === 2) {
-                $startM = Carbon::createFromDate((int) $parts[0], (int) $parts[1], 1)->startOfMonth()->toDateString();
-                $endM = Carbon::createFromDate((int) $parts[0], (int) $parts[1], 1)->endOfMonth()->toDateString();
-                $this->leaveSyncService->syncMissingApprovedLeaves($startM, $endM);
+                $syncStart = Carbon::createFromDate((int) $parts[0], (int) $parts[1], 1)->startOfMonth()->toDateString();
+                $syncEnd = Carbon::createFromDate((int) $parts[0], (int) $parts[1], 1)->endOfMonth()->toDateString();
             }
         } elseif (!empty($year) && !empty($month) && $year !== 'all' && $month !== 'all' && $month !== 'custom') {
-            $startM = Carbon::createFromDate((int) $year, (int) $month, 1)->startOfMonth()->toDateString();
-            $endM = Carbon::createFromDate((int) $year, (int) $month, 1)->endOfMonth()->toDateString();
-            $this->leaveSyncService->syncMissingApprovedLeaves($startM, $endM);
+            $syncStart = Carbon::createFromDate((int) $year, (int) $month, 1)->startOfMonth()->toDateString();
+            $syncEnd = Carbon::createFromDate((int) $year, (int) $month, 1)->endOfMonth()->toDateString();
+        }
+
+        if ($syncStart && $syncEnd) {
+            Cache::remember("att_leave_sync_{$syncStart}_{$syncEnd}", 120, function () use ($syncStart, $syncEnd) {
+                $this->leaveSyncService->syncMissingApprovedLeaves($syncStart, $syncEnd);
+                return true;
+            });
         }
     }
 
@@ -109,6 +120,7 @@ class AttendancesC extends Controller
             'unlockedBy',
             'hrApprovedBy',
             'violations',
+            'regularizations',
         ]);
     }
 
@@ -155,18 +167,25 @@ class AttendancesC extends Controller
             if (count($parts) === 2) {
                 $year = (int) $parts[0];
                 $month = (int) $parts[1];
-                $query->whereYear('attendance_date', $year)->whereMonth('attendance_date', $month);
+                $start = Carbon::createFromDate($year, $month, 1)->startOfMonth()->toDateString();
+                $end = Carbon::createFromDate($year, $month, 1)->endOfMonth()->toDateString();
+                $query->whereBetween('attendance_date', [$start, $end]);
             }
         } elseif ($request->filled('month') && $request->month !== 'all' && $request->month !== 'custom') {
             if (str_contains($request->month, '-')) {
                 $parts = explode('-', $request->month);
                 if (count($parts) === 2) {
-                    $query->whereYear('attendance_date', (int) $parts[0])->whereMonth('attendance_date', (int) $parts[1]);
+                    $start = Carbon::createFromDate((int) $parts[0], (int) $parts[1], 1)->startOfMonth()->toDateString();
+                    $end = Carbon::createFromDate((int) $parts[0], (int) $parts[1], 1)->endOfMonth()->toDateString();
+                    $query->whereBetween('attendance_date', [$start, $end]);
                 }
             } else {
-                $query->whereMonth('attendance_date', (int) $request->month);
-                if ($request->filled('year')) {
-                    $query->whereYear('attendance_date', (int) $request->year);
+                if ($request->filled('year') && $request->year !== 'all') {
+                    $start = Carbon::createFromDate((int) $request->year, (int) $request->month, 1)->startOfMonth()->toDateString();
+                    $end = Carbon::createFromDate((int) $request->year, (int) $request->month, 1)->endOfMonth()->toDateString();
+                    $query->whereBetween('attendance_date', [$start, $end]);
+                } else {
+                    $query->whereMonth('attendance_date', (int) $request->month);
                 }
             }
         } else {
@@ -1202,11 +1221,29 @@ class AttendancesC extends Controller
 
         $attendances = $this->orderAttendanceQuery($query, $filterRequest)->paginate($perPage)->appends($request->query());
         $this->normalizeAttendanceCollection($attendances->getCollection());
+        $canManageAttendance = $this->canManageAttendance();
+
+        if ($request->ajax() || $request->boolean('ajax_partial')) {
+            $attendanceTypes = $this->activeAttendanceTypes();
+            $statsHtml = view('hrms.attendance.records._stats', compact('attendances', 'stats'))->render();
+            $tableHtml = view('hrms.attendance.records._table', compact(
+                'attendances',
+                'attendanceTypes',
+                'canManageAttendance',
+                'isMyAttendance'
+            ))->render();
+
+            return response()->json([
+                'stats_html' => $statsHtml,
+                'table_html' => $tableHtml,
+                'total' => $stats['total'],
+            ]);
+        }
+
         $employees = $this->attendanceEmployees(true, $selectedYear, $selectedMonth);
         $attendanceTypes = $this->activeAttendanceTypes();
         $attendanceTimes = AttendanceTime::where('is_active', true)->orderByDesc('is_default')->orderBy('name')->get();
         $departments = DepartmentM::orderBy('name')->get();
-        $canManageAttendance = $this->canManageAttendance();
         $availableYears = $this->availableAttendanceYears();
 
         return view('hrms.attendance.records.index', compact(

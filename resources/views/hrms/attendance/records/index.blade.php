@@ -5,7 +5,6 @@
 @section('_head')
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css">
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/dataTables.bootstrap4.min.css">
-<link rel="stylesheet" href="https://cdn.datatables.net/buttons/2.4.2/css/buttons.bootstrap4.min.css">
 <style>
     .select2-container--default .select2-selection--single {
         height: 43px !important;
@@ -1031,23 +1030,75 @@
             gap: 10px !important;
         }
     }
+
+    /* Smooth AJAX Loading & Skeleton Shimmer */
+    .att-stats-loading {
+        opacity: 0.55;
+        transition: opacity 0.2s ease;
+        pointer-events: none;
+    }
+
+    .att-table-section {
+        position: relative;
+        min-height: 220px;
+    }
+
+    .att-loading-overlay {
+        position: absolute;
+        inset: 0;
+        z-index: 30;
+        background: rgba(255, 255, 255, 0.88);
+        backdrop-filter: blur(2px);
+        border-radius: 16px;
+        padding: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .att-loading-pill {
+        position: sticky;
+        top: 84px;
+        z-index: 35;
+        align-self: center;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 16px;
+        border-radius: 999px;
+        background: #ffffff;
+        border: 1px solid #E4E7EC;
+        box-shadow: 0 8px 20px rgba(16, 24, 40, 0.08);
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--orb-primary, #4B00E8);
+        margin-bottom: 4px;
+    }
+
+    .att-skeleton-row {
+        display: grid;
+        grid-template-columns: 0.5fr 1.8fr 1fr 0.8fr 1.2fr 0.9fr 0.9fr 1fr 1fr;
+        gap: 12px;
+        padding: 10px 8px;
+        border-bottom: 1px solid #F2F4F7;
+    }
+
+    .att-skeleton-bar {
+        height: 14px;
+        border-radius: 6px;
+        background: linear-gradient(90deg, #F2F4F7 25%, #E4E7EC 50%, #F2F4F7 75%);
+        background-size: 200% 100%;
+        animation: attShimmer 1.25s infinite linear;
+    }
+
+    @keyframes attShimmer {
+        0% { background-position: 200% 0; }
+        100% { background-position: -200% 0; }
+    }
 </style>
 
 <div class="att-page">
     <div class="att-container">
-
-        @php
-        $isPaginator = $attendances instanceof \Illuminate\Pagination\AbstractPaginator;
-        $recordItems = $isPaginator ? collect($attendances->items()) : collect($attendances);
-        $totalRecords = isset($stats['total']) ? (int) $stats['total'] : ($isPaginator ? $attendances->total() : $recordItems->count());
-        $presentRecords = isset($stats['present']) ? (int) $stats['present'] : $recordItems->filter(fn($a) => optional($a->attendanceType)->code === 'present' || ($a->attendance_status ?? '') === 'present')->count();
-        $lateRecords = isset($stats['late']) ? (int) $stats['late'] : $recordItems->filter(fn($a) => ($a->is_late ?? $a->late_mark ?? false))->count();
-        $blockedRecords = isset($stats['blocked']) ? (int) $stats['blocked'] : $recordItems->filter(fn($a) => ($a->is_blocked ?? $a->is_punch_blocked ?? false))->count();
-        $missedRecords = isset($stats['missed_punch']) ? (int) $stats['missed_punch'] : $recordItems->filter(fn($a) => ($a->missed_punch ?? $a->is_missed_punch ?? false) || ($a->attendance_status ?? '') === 'missed_punch')->count();
-        $halfDayRecords = isset($stats['half_day']) ? (int) $stats['half_day'] : $recordItems->filter(fn($a) => ($a->is_half_day ?? false) || ($a->attendance_status ?? '') === 'half_day')->count();
-        $wfoRecords = isset($stats['wfo']) ? (int) $stats['wfo'] : $recordItems->filter(fn($a) => strtolower($a->work_mode ?? '') === 'wfo')->count();
-        $wfhRecords = isset($stats['wfh']) ? (int) $stats['wfh'] : $recordItems->filter(fn($a) => strtolower($a->work_mode ?? '') === 'wfh')->count();
-        @endphp
 
         <div class="att-hero">
             <div>
@@ -1071,63 +1122,8 @@
             @endif
         </div>
 
-        <div class="att-metric-grid">
-            <div class="att-metric" style="--metric-color:#12B76A;--metric-soft:#E8F8EF;">
-                <div class="att-metric-top">
-                    <div class="att-metric-icon"><i class="fas fa-list"></i></div>
-                    <div class="att-metric-value">{{ $totalRecords }}</div>
-                </div>
-                <div class="att-metric-label">Total Records</div>
-                <div class="att-metric-line"></div>
-            </div>
-            <div class="att-metric" style="--metric-color:#16A34A;--metric-soft:#DCFCE7;">
-                <div class="att-metric-top">
-                    <div class="att-metric-icon"><i class="fas fa-check-circle"></i></div>
-                    <div class="att-metric-value">{{ $presentRecords }}</div>
-                </div>
-                <div class="att-metric-label">Present</div>
-                <div class="att-metric-line"></div>
-            </div>
-            <div class="att-metric" style="--metric-color:#F97316;--metric-soft:#FFF7ED;">
-                <div class="att-metric-top">
-                    <div class="att-metric-icon"><i class="fas fa-user-clock"></i></div>
-                    <div class="att-metric-value">{{ $lateRecords }}</div>
-                </div>
-                <div class="att-metric-label">Late</div>
-                <div class="att-metric-line"></div>
-            </div>
-            <div class="att-metric" style="--metric-color:#D97706;--metric-soft:#FEF3C7;">
-                <div class="att-metric-top">
-                    <div class="att-metric-icon"><i class="fas fa-exclamation-circle"></i></div>
-                    <div class="att-metric-value">{{ $missedRecords }}</div>
-                </div>
-                <div class="att-metric-label">Missed Punch</div>
-                <div class="att-metric-line"></div>
-            </div>
-            <div class="att-metric" style="--metric-color:#F59E0B;--metric-soft:#FEF3C7;">
-                <div class="att-metric-top">
-                    <div class="att-metric-icon"><i class="fas fa-business-time"></i></div>
-                    <div class="att-metric-value">{{ $halfDayRecords }}</div>
-                </div>
-                <div class="att-metric-label">Half Day</div>
-                <div class="att-metric-line"></div>
-            </div>
-            <div class="att-metric" style="--metric-color:#4F46E5;--metric-soft:#EEF2FF;">
-                <div class="att-metric-top">
-                    <div class="att-metric-icon"><i class="fas fa-building"></i></div>
-                    <div class="att-metric-value">{{ $wfoRecords }}</div>
-                </div>
-                <div class="att-metric-label">WFO</div>
-                <div class="att-metric-line"></div>
-            </div>
-            <div class="att-metric" style="--metric-color:#0E7490;--metric-soft:#ECFEFF;">
-                <div class="att-metric-top">
-                    <div class="att-metric-icon"><i class="fas fa-home"></i></div>
-                    <div class="att-metric-value">{{ $wfhRecords }}</div>
-                </div>
-                <div class="att-metric-label">WFH</div>
-                <div class="att-metric-line"></div>
-            </div>
+        <div id="attStatsContainer">
+            @include('hrms.attendance.records._stats')
         </div>
 
         @if(session('status'))
@@ -1285,10 +1281,10 @@
                         </div>
 
                         <div class="att-filter-group att-filter-actions">
-                            <button type="submit" class="btn text-white font-weight-bold shadow-sm" style="height:38px; padding: 0 14px; border-radius:10px; background:linear-gradient(135deg, var(--orb-primary, #4B00E8) 0%, var(--orb-secondary, #FF5252) 100%); border:none; display:inline-flex; align-items:center; justify-content:center; gap:5px; font-size:12px; white-space:nowrap;">
-                                <i class="fas fa-search"></i> Search
+                            <button type="submit" id="attSearchBtn" class="btn text-white font-weight-bold shadow-sm" style="height:38px; padding: 0 14px; border-radius:10px; background:linear-gradient(135deg, var(--orb-primary, #4B00E8) 0%, var(--orb-secondary, #FF5252) 100%); border:none; display:inline-flex; align-items:center; justify-content:center; gap:5px; font-size:12px; white-space:nowrap;">
+                                <i class="fas fa-search"></i> <span>Search</span>
                             </button>
-                            <a href="{{ $isMyAttendance ? route('hrms.attendance.my') : route('attendances.record') }}" class="btn btn-light" style="height:38px; width:38px; border-radius:10px; display:inline-flex; align-items:center; justify-content:center; font-weight:750; border:1px solid #E4E7EC; background:#fff; color:#344054; flex-shrink:0;" title="Reset Filters">
+                            <a href="{{ $isMyAttendance ? route('hrms.attendance.my') : route('attendances.record') }}" id="resetAttendanceFiltersBtn" class="btn btn-light" style="height:38px; width:38px; border-radius:10px; display:inline-flex; align-items:center; justify-content:center; font-weight:750; border:1px solid #E4E7EC; background:#fff; color:#344054; flex-shrink:0;" title="Reset Filters">
                                 <i class="fas fa-undo"></i>
                             </a>
                         </div>
@@ -1335,458 +1331,32 @@
                 </div>
             </div>
 
-            <div class="att-table-wrap">
-                <table class="table att-table" id="dailyAttendanceDataTable">
-                    <thead>
-                        <tr>
-                            <th>S.No</th>
-                            @if(!$isMyAttendance)
-                            <th>Employee</th>
-                            @endif
-                            <th>Date</th>
-                            <th>Mode</th>
-                            <th>Shift</th>
-                            <th>Punch In</th>
-                            <th>Punch Out</th>
-                            <th>Target Out</th>
-                            <th>Gross</th>
-                            <th>Net</th>
-                            <th>Status</th>
-                            <th>Reason</th>
-                            <th>Flags</th>
-                            <th>Work Report</th>
-                            <th class="no-export text-right">Action</th>
-                        </tr>
-                    </thead>
+            <div id="attTableSection" class="att-table-section">
+                <div id="attLoadingOverlay" class="att-loading-overlay d-none" aria-hidden="true">
+                    <div class="att-loading-pill">
+                        <i class="fas fa-spinner fa-spin"></i>
+                        <span>Loading attendance records...</span>
+                    </div>
+                    @for($sk = 0; $sk < 6; $sk++)
+                    <div class="att-skeleton-row">
+                        <div class="att-skeleton-bar"></div>
+                        <div class="att-skeleton-bar"></div>
+                        <div class="att-skeleton-bar"></div>
+                        <div class="att-skeleton-bar"></div>
+                        <div class="att-skeleton-bar"></div>
+                        <div class="att-skeleton-bar"></div>
+                        <div class="att-skeleton-bar"></div>
+                        <div class="att-skeleton-bar"></div>
+                        <div class="att-skeleton-bar"></div>
+                    </div>
+                    @endfor
+                </div>
 
-                    <tbody>
-                        @foreach($attendances as $attendance)
-                        @php
-                        $rawStatus = strtolower($attendance->attendance_status ?? '');
-                        if (empty($rawStatus)) {
-                            $rawStatus = optional($attendance->attendanceType)->code ?? 'default';
-                        }
-                        if (($attendance->is_admin_unlocked || $attendance->unlocked_at || $attendance->unlock_type) && ($rawStatus === 'punch_blocked' || empty($rawStatus))) {
-                            $rawStatus = $attendance->punch_in_time ? 'present' : 'unlocked';
-                        }
-                        if ($rawStatus === 'absent') {
-                            $typeCode = 'absent';
-                            $statusName = 'ABSENT';
-                        } elseif ($rawStatus === 'lwp') {
-                            $typeCode = 'lwp';
-                            $statusName = 'LWP';
-                        } else {
-                            $statusMap = [
-                                'present'           => ['present', 'PRESENT'],
-                                'half_day'          => ['half_day', 'HALF DAY'],
-                                'absent'            => ['absent', 'ABSENT'],
-                                'lwp'               => ['lwp', 'LWP'],
-                                'missed_punch'      => ['missed_punch', 'MISSED PUNCH'],
-                                'leave'             => ['leave', 'LEAVE'],
-                                'holiday'           => ['holiday', 'HOLIDAY'],
-                                'week_off'          => ['week_off', 'WEEK OFF'],
-                                'punch_blocked'     => ['punch_blocked', 'PUNCH BLOCKED'],
-                                'unlocked'          => ['unlocked', 'UNLOCKED'],
-                                'awaiting_punch_in' => ['unlocked', 'UNLOCKED'],
-                                
-                            ];
-                            $mapped = $statusMap[$rawStatus] ?? null;
-                            if ($mapped) {
-                                $typeCode = $mapped[0];
-                                $statusName = $mapped[1];
-                            } else {
-                                $typeCode = optional($attendance->attendanceType)->code ?? ($rawStatus ?: 'default');
-                                $statusName = strtoupper(optional($attendance->attendanceType)->name ?? ($attendance->attendance_status ?? 'N/A'));
-                            }
-                        }
-
-                        $modeCode = strtolower($attendance->work_mode ?? '');
-                        $modeLabel = $modeCode === 'wfh' ? 'WFH' : ($modeCode === 'wfo' ? 'WFO' : '-');
-                        $modeClass = in_array($modeCode, ['wfo','wfh']) ? 'mode-'.$modeCode : 'mode-default';
-
-                        $employeeName = optional($attendance->user)->name
-                        ?? optional(optional($attendance->employee)->user)->name
-                        ?? 'Employee';
-
-                        $employeeCode = optional($attendance->employee)->employee_code ?? 'N/A';
-
-                        $attDate = $attendance->attendance_date
-                        ? \Carbon\Carbon::parse($attendance->attendance_date)->format('d M Y')
-                        : '-';
-
-                        $punchIn = $attendance->punch_in_time ?? $attendance->punch_in ?? null;
-                        $punchOut = $attendance->punch_out_time ?? $attendance->punch_out ?? null;
-
-                        $gross = $attendance->gross_duration
-                        ?? (isset($attendance->gross_work_minutes) ? floor($attendance->gross_work_minutes / 60).'h '.($attendance->gross_work_minutes % 60).'m' : '-');
-
-                        $net = $attendance->net_duration
-                        ?? (isset($attendance->working_minutes) ? floor($attendance->working_minutes / 60).'h '.($attendance->working_minutes % 60).'m' : '-');
-
-                        $workSummary = optional($attendance->workLogs->first())->work_summary
-                        ?? $attendance->punch_out_note
-                        ?? '-';
-
-                        $violations = $attendance->relationLoaded('violations') ? $attendance->violations : collect();
-
-                        $isBlocked = (bool) ($attendance->is_blocked ?? $attendance->is_punch_blocked ?? false)
-                            || in_array(strtolower((string)($attendance->attendance_status ?? '')), ['punch_blocked', 'blocked'], true)
-                            || $violations->whereIn('type', ['punch_blocked', 'blocked_punch'])->whereNotIn('status', ['resolved', 'regularized'])->isNotEmpty();
-
-                        $isLate = (bool) ($attendance->is_late ?? $attendance->late_mark ?? false)
-                            || ((int)($attendance->late_minutes ?? 0) > 0)
-                            || $violations->whereIn('type', ['late', 'late_login', 'late_mark'])->whereNotIn('status', ['resolved', 'regularized'])->isNotEmpty();
-
-                        // Display early only when attendance classification explicitly marked an
-                        // early logout. A punch-out before target can be a Half Day classification
-                        // and must not also show an Early flag or active early violation.
-                        $isEarly = (bool) ($attendance->is_early_out ?? $attendance->early_leave_mark ?? false)
-                            && (int) ($attendance->early_out_minutes ?? 0) > 0
-                            && ! (bool) ($attendance->is_half_day ?? false)
-                            && ! (bool) ($attendance->is_lwp ?? false)
-                            && ! in_array(strtolower((string) ($attendance->attendance_status ?? '')), ['half_day', 'lwp', 'absent'], true);
-
-                        $isMissed = (bool) ($attendance->missed_punch ?? $attendance->is_missed_punch ?? false)
-                            || in_array(strtolower((string)($attendance->attendance_status ?? '')), ['missed_punch', 'missed'], true)
-                            || $violations->where('type', 'missed_punch')->whereNotIn('status', ['resolved', 'regularized'])->isNotEmpty();
-                        @endphp
-
-                        <tr>
-                            <td>{{ $loop->iteration }}</td>
-
-                            @if(!$isMyAttendance)
-                            <td>
-                                <div class="att-emp">
-                                    <div>
-                                        <div class="att-emp-name" title="{{ $employeeName }}">
-                                            {{ $employeeName }}
-                                        </div>
-                                        <div class="att-emp-code" title="{{ $employeeCode }}">
-                                            {{ $employeeCode }}
-                                        </div>
-                                    </div>
-                                </div>
-                            </td>
-                            @endif
-
-                            <td><strong>{{ $attDate }}</strong></td>
-
-                            <td>
-                                <span class="mode-badge {{ $modeClass }}">
-                                    {{ $modeLabel }}
-                                </span>
-                            </td>
-
-                            <td>{{ optional($attendance->attendanceTime)->name ?? '-' }}</td>
-
-                            <td>{{ $punchIn ? \Carbon\Carbon::parse($punchIn)->format('h:i A') : '-' }}</td>
-
-                            <td>{{ $punchOut ? \Carbon\Carbon::parse($punchOut)->format('h:i A') : '-' }}</td>
-
-                            <td>
-                                {{ $attendance->target_punch_out_time
-                                        ? \Carbon\Carbon::parse($attendance->target_punch_out_time)->format('h:i A')
-                                        : '-' }}
-                            </td>
-
-                            <td>{{ $gross }}</td>
-
-                            <td><strong>{{ $net }}</strong></td>
-
-                             <td>
-                                <span class="att-badge badge-{{ $typeCode }}">
-                                    {{ $statusName }}
-                                </span>
-                            </td>
-
-                            <td>
-                                @php
-                                    $hasApprovedReg = optional($attendance->regularizations)->where('status', 'approved')->first();
-                                    $isRegApproved = ($attendance->unlock_type === 'regularization_approval' || $attendance->attendance_source === 'regularization' || !empty($hasApprovedReg));
-
-                                    $reasonText = match ($typeCode) {
-                                        'lwp' => $attendance->lwp_reason ?: ($attendance->status_reason ?: ($attendance->remarks ?: ($attendance->half_day_reason ?: null))),
-                                        'half_day' => $attendance->half_day_reason ?: ($attendance->status_reason ?: ($attendance->remarks ?: ($attendance->lwp_reason ?: null))),
-                                        'absent' => $attendance->status_reason ?: ($attendance->remarks ?: ($attendance->lwp_reason ?: null)),
-                                        'punch_blocked' => $attendance->blocked_reason ?: ($attendance->block_reason ?: ($attendance->status_reason ?: ($attendance->remarks ?: null))),
-                                        'missed_punch' => $attendance->missed_punch_reason ?: ($attendance->lwp_reason ?: ($attendance->status_reason ?: ($attendance->remarks ?: null))),
-                                        'unlocked', 'awaiting_punch_in' => $attendance->unlock_remarks ?: ($attendance->approval_remarks ?: ($attendance->status_reason ?: null)),
-                                        default => $attendance->half_day_reason 
-                                            ?: ($attendance->lwp_reason 
-                                            ?: ($attendance->missed_punch_reason
-                                            ?: ($attendance->status_reason 
-                                            ?: ($attendance->remarks 
-                                            ?: ($attendance->blocked_reason
-                                            ?: ($attendance->block_reason
-                                            ?: ($attendance->unlock_remarks 
-                                            ?: ($attendance->approval_remarks ?: null)))))))),
-                                    };
-
-                                    if ($isRegApproved) {
-                                        if (empty($reasonText) || str_contains(strtolower((string) $reasonText), 'auto marked absent') || str_contains(strtolower((string) $reasonText), 'never punched in')) {
-                                            $reasonText = $attendance->hr_approval_note 
-                                                ?: ($attendance->unlock_remarks 
-                                                ?: (!empty($hasApprovedReg) ? ($hasApprovedReg->reason ? 'Regularization: ' . $hasApprovedReg->reason : 'Approved via Regularization') : 'Regularization Approved'));
-                                        }
-                                    }
-                                @endphp
-                                @if(!empty($reasonText))
-                                    <div style="min-width: 180px; max-width: 340px; font-size: 12px; color: #344054; font-weight: 500; line-height: 1.45; white-space: normal; word-break: break-word;" title="{{ $reasonText }}">
-                                        {{ $reasonText }}
-                                    </div>
-                                @else
-                                    <span class="text-muted" style="font-size: 12px;">-</span>
-                                @endif
-                            </td>
-
-                            <td style="min-width: 120px;">
-                                <div style="display: flex; gap: 4px; align-items: center; flex-wrap: wrap;">
-                                    @if($isLate)
-                                    <span class="flag flag-late">Late</span>
-                                    @endif
-
-                                    @if($isEarly)
-                                    <span class="flag flag-early">Early</span>
-                                    @endif
-
-                                    @if($isBlocked)
-                                    <span class="flag flag-blocked">Blocked</span>
-                                    @endif
-
-                                    @if($isMissed)
-                                    <span class="flag flag-missed">Missed</span>
-                                    @endif
-
-                                    @if(!$isLate && !$isEarly && !$isBlocked && !$isMissed)
-                                    <span class="flag flag-clear">Clear</span>
-                                    @endif
-                                </div>
-                            </td>
-
-                            <td>
-                                @php
-                                    $firstLog = $attendance->workLogs->first();
-                                    $logPayload = null;
-                                    $repTitle = 'Work Report Submitted';
-                                    $repDesc = null;
-                                    $repStatus = 'Completed';
-                                    $projectsList = [];
-                                    $requirementsList = [];
-                                    $testStatus = ['tested' => false, 'completed' => false];
-                                    $issues = [];
-                                    $notes = null;
-
-                                    if ($firstLog) {
-                                        $tasks = $firstLog->work_summary_json;
-                                        if (is_string($tasks)) {
-                                            $tasks = json_decode($tasks, true);
-                                        }
-
-                                        if (is_array($tasks)) {
-                                            if (isset($tasks['projects']) && is_array($tasks['projects'])) {
-                                                $projectsList = $tasks['projects'];
-                                                foreach ($projectsList as $p) {
-                                                    $pName = $p['project_name'] ?? $p['name'] ?? 'Project';
-                                                    if (!empty($pName) && $repTitle === 'Work Report Submitted') {
-                                                        $repTitle = $pName;
-                                                    }
-                                                    if (isset($p['tasks']) && is_array($p['tasks'])) {
-                                                        foreach ($p['tasks'] as $t) {
-                                                            $tName = $t['task_name'] ?? $t['description'] ?? $t['task'] ?? $t['title'] ?? 'Task';
-                                                            $tDone = (isset($t['is_completed']) ? ($t['is_completed'] == 1 || $t['is_completed'] === true || $t['is_completed'] === 'true') : (isset($t['completed']) ? ($t['completed'] == 1 || $t['completed'] === true || $t['completed'] === 'true') : true));
-                                                            $requirementsList[] = [
-                                                                'text' => $tName,
-                                                                'done' => $tDone,
-                                                                'project' => $pName
-                                                            ];
-                                                        }
-                                                    }
-                                                }
-                                            }
-
-                                            if (empty($requirementsList)) {
-                                                $reqItems = $tasks['requirements'] ?? ($tasks['tasks'] ?? []);
-                                                if (is_array($reqItems)) {
-                                                    $requirementsList = $reqItems;
-                                                }
-                                            }
-
-                                            if (isset($tasks['today_work_status']) && !empty($tasks['today_work_status'])) {
-                                                $repStatus = ucfirst($tasks['today_work_status']);
-                                            } elseif (isset($tasks['current_status']) && !empty($tasks['current_status'])) {
-                                                $repStatus = ucfirst($tasks['current_status']);
-                                            } elseif (isset($tasks['status']) && !empty($tasks['status'])) {
-                                                $repStatus = ucfirst($tasks['status']);
-                                            }
-
-                                            if ($repTitle === 'Work Report Submitted' && !empty($tasks['task_name'])) {
-                                                $repTitle = $tasks['task_name'];
-                                            } elseif ($repTitle === 'Work Report Submitted' && !empty($tasks['title'])) {
-                                                $repTitle = $tasks['title'];
-                                            }
-
-                                            $rawDesc = $tasks['description'] ?? ($tasks['today_work_description'] ?? null);
-                                            if ($rawDesc && !str_contains($rawDesc, '☑') && !str_contains($rawDesc, '☐')) {
-                                                $repDesc = $rawDesc;
-                                            } else {
-                                                if ($repStatus) {
-                                                    $repDesc = "Today's Work Status: " . ucfirst($repStatus);
-                                                } else {
-                                                    $repDesc = "Work report submitted with project tasks.";
-                                                }
-                                            }
-
-                                            if (isset($tasks['test_status']) && is_array($tasks['test_status'])) {
-                                                $testStatus = [
-                                                    'tested' => $tasks['test_status']['tested'] ?? false,
-                                                    'completed' => $tasks['test_status']['completed'] ?? false,
-                                                ];
-                                            } else {
-                                                $stLower = strtolower($repStatus);
-                                                $isTested = in_array($stLower, ['testing', 'done', 'completed', 'tested', 'yes'], true);
-                                                $isCompleted = in_array($stLower, ['done', 'completed', 'yes'], true);
-                                                $testStatus = [
-                                                    'tested' => $isTested,
-                                                    'completed' => $isCompleted,
-                                                ];
-                                            }
-
-                                            $rawIssues = $tasks['issues_blockers'] ?? ($tasks['issues'] ?? []);
-                                            if (is_array($rawIssues)) {
-                                                $issues = $rawIssues;
-                                            } elseif (is_string($rawIssues) && trim($rawIssues) !== '' && strtolower(trim($rawIssues)) !== 'no issues' && strtolower(trim($rawIssues)) !== 'none') {
-                                                $issues = [$rawIssues];
-                                            }
-
-                                            $notes = $tasks['additional_notes'] ?? ($tasks['remarks'] ?? ($tasks['notes'] ?? null));
-                                        } else {
-                                            $repDesc = $firstLog->work_summary ?? 'No summary provided.';
-                                        }
-
-                                        $logPayload = [
-                                            'id' => $firstLog->id,
-                                            'work_log_id' => $firstLog->id,
-                                            'employee_name' => $employeeName,
-                                            'employee_code' => $employeeCode,
-                                            'passport_photo_url' => null,
-                                            'employee_initial' => resolveEmployeeInitials($attendance->employee ?? $attendance),
-                                            'department' => optional(optional($attendance->employee)->department)->name ?? 'Staff',
-                                            'designation' => optional(optional($attendance->employee)->designation)->name ?? 'Member',
-                                            'work_date' => $attendance->attendance_date ? \Carbon\Carbon::parse($attendance->attendance_date)->format('d M Y') : '-',
-                                            'shift_name' => optional($attendance->attendanceTime)->name ?? 'Default Shift',
-                                            'attendance_status' => ($attendance->attendance_status ?? 'present') === 'absent' && ($attendance->is_lwp ?? false) ? '🔴 ABSENT' : ($attendance->attendance_status ?? 'present'),
-                                            'is_lwp' => (bool) ($attendance->is_lwp ?? false),
-                                            'title' => $repTitle,
-                                            'description' => $repDesc,
-                                            'status' => $repStatus,
-                                            'work_mode' => strtoupper($attendance->work_mode ?? 'WFO'),
-                                            'submitted_time' => $firstLog->created_at ? $firstLog->created_at->format('h:i A') : '-',
-                                            'projects' => $projectsList,
-                                            'requirements' => $requirementsList,
-                                            'test_status' => $testStatus,
-                                            'issues' => $issues,
-                                            'notes' => $notes,
-                                        ];
-                                    }
-                                @endphp
-                                @if($firstLog && $logPayload)
-                                    @php
-                                        $taskCount = is_array($requirementsList) ? count($requirementsList) : 0;
-                                        $tasksLabel = $taskCount . ' ' . \Illuminate\Support\Str::plural('Task', $taskCount);
-                                        $stLower = strtolower($repStatus);
-                                        $statusClass = ($stLower === 'completed' || $stLower === 'done') ? 'badge-present' : ($stLower === 'testing' ? 'badge-info' : 'badge-half_day');
-                                    @endphp
-                                    <div role="button" class="d-flex flex-column gap-1" style="max-width: 200px; cursor: pointer;" 
-                                         data-work-log="{{ json_encode($logPayload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) }}"
-                                         onclick="parseAndOpenWorkReport(this)"
-                                         title="Click to view work report">
-                                        <div style="font-size: 12px; font-weight: 700; color: #1D2939; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="{{ $repTitle }}">
-                                            {{ $repTitle }}
-                                        </div>
-                                        <div class="d-flex align-items-center gap-1 mt-1">
-                                            <span class="badge-premium-pill badge-wfo" style="font-size: 9px; padding: 3px 8px; font-weight: 800; border-radius: 6px;">
-                                                <i class="fas fa-list-check" style="font-size: 8px;"></i> {{ $tasksLabel }}
-                                            </span>
-                                            <span class="badge-premium-pill {{ $statusClass }}" style="font-size: 9px; padding: 3px 8px; font-weight: 800; border-radius: 6px; text-transform: uppercase;">
-                                                {{ $repStatus }}
-                                            </span>
-                                        </div>
-                                    </div>
-                                @else
-                                    <span class="text-muted" style="font-size: 12px; font-style: italic;">No Report</span>
-                                @endif
-                            </td>
-
-                            <td>
-                                <div class="att-action-wrap dropdown">
-                                    <button type="button" class="action-dot" data-toggle="dropdown">
-                                        <i class="fas fa-ellipsis-v"></i>
-                                    </button>
-
-                                    <div class="dropdown-menu dropdown-menu-right att-action-menu">
-                                        <button type="button"
-                                            class="dropdown-item"
-                                            data-toggle="modal"
-                                            data-target="#viewModal{{ $attendance->id }}">
-                                            <i class="fas fa-eye text-info"></i>
-                                            <span>View Details</span>
-                                        </button>
-
-                                        @if($firstLog && $logPayload)
-                                            <button type="button"
-                                                class="dropdown-item"
-                                                data-work-log="{{ json_encode($logPayload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) }}"
-                                                onclick="parseAndOpenWorkReport(this)">
-                                                <i class="fas fa-clipboard-list text-primary"></i>
-                                                <span>View Work Report</span>
-                                            </button>
-                                        @else
-                                            <button type="button" class="dropdown-item disabled" disabled>
-                                                <i class="fas fa-clipboard-list text-muted"></i>
-                                                <span>No Work Report</span>
-                                            </button>
-                                        @endif
-
-                                        @if(!$isMyAttendance)
-                                            {{-- Direct unlock disabled: Unlock must be done via Regularization Request Approval --}}
-
-                                            @if(($canManageAttendance ?? false) || (auth()->user() && method_exists(auth()->user(), 'hasRole') && auth()->user()->hasRole('super_admin')))
-                                            <button type="button"
-                                                class="dropdown-item"
-                                                data-toggle="modal"
-                                                data-target="#editModal{{ $attendance->id }}">
-                                                <i class="fas fa-edit text-warning"></i>
-                                                <span>Edit Attendance</span>
-                                            </button>
-                                            @endif
-                                        @endif
-                                    </div>
-                                </div>
-                            </td>
-                        </tr>
-                        @endforeach
-                    </tbody>
-                </table>
+                <div id="attTableContainer">
+                    @include('hrms.attendance.records._table')
+                </div>
             </div>
-
-            @if($attendances instanceof \Illuminate\Pagination\AbstractPaginator && $attendances->hasPages())
-            <div class="border-top bg-white" style="border-bottom-left-radius:18px; border-bottom-right-radius:18px;">
-                {{ $attendances->appends(request()->query())->links('vendor.pagination.orbo') }}
-            </div>
-            @endif
         </div>
-
-        @foreach($attendances as $attendance)
-            @include('hrms.attendance.partials.view-modal', ['attendance' => $attendance])
-
-            @if(!$isMyAttendance)
-                @if(($canManageAttendance ?? false) || (auth()->user() && method_exists(auth()->user(), 'hasRole') && auth()->user()->hasRole('super_admin')))
-                    @include('hrms.attendance.partials.edit-modal', ['attendance' => $attendance])
-                @endif
-
-                @include('hrms.attendance.partials.unlock-modal', ['attendance' => $attendance])
-            @endif
-        @endforeach
 
     </div>
 </div>
@@ -1798,13 +1368,6 @@
 @section('_script')
 <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
 <script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap4.min.js"></script>
-<script src="https://cdn.datatables.net/buttons/2.4.2/js/dataTables.buttons.min.js"></script>
-<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.bootstrap4.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/pdfmake.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/vfs_fonts.js"></script>
-<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.html5.min.js"></script>
-<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.print.min.js"></script>
 
 <script>
     $(function() {
@@ -1820,10 +1383,13 @@
                 containerCssClass: 'select2-container--per-page'
             });
         }
+
         const form = document.getElementById('dailyAttendanceFilterForm');
-        const filters = document.querySelectorAll('.auto-filter');
-        const searchInput = document.querySelector('.auto-filter-input');
-        let typingTimer = null;
+        const searchBtn = document.getElementById('attSearchBtn');
+        const resetBtn = document.getElementById('resetAttendanceFiltersBtn');
+        const statsContainer = document.getElementById('attStatsContainer');
+        const tableContainer = document.getElementById('attTableContainer');
+        const loadingOverlay = document.getElementById('attLoadingOverlay');
 
         const dateInput = document.querySelector('input[name="date"]');
         const fromDateInput = document.querySelector('input[name="from_date"]');
@@ -1831,6 +1397,8 @@
         const monthSelect = document.getElementById('monthSelect') || document.getElementById('monthYearSelect');
         const customDateFilters = document.querySelectorAll('.custom-date-filter');
         const dateFilterGroup = document.querySelector('.att-filter-date');
+
+        let activeController = null;
 
         $('#yearSelect, #monthSelect').each(function () {
             if ($(this).hasClass('select2-hidden-accessible')) {
@@ -1845,18 +1413,10 @@
 
         function toggleCustomDateFilters(show) {
             customDateFilters.forEach(function(el) {
-                if (show) {
-                    el.classList.remove('d-none');
-                } else {
-                    el.classList.add('d-none');
-                }
+                el.classList.toggle('d-none', !show);
             });
             if (dateFilterGroup) {
-                if (show) {
-                    dateFilterGroup.classList.add('d-none');
-                } else {
-                    dateFilterGroup.classList.remove('d-none');
-                }
+                dateFilterGroup.classList.toggle('d-none', show);
             }
         }
 
@@ -1885,87 +1445,234 @@
 
         if (fromDateInput) {
             fromDateInput.addEventListener('change', function() {
-                if (this.value && dateInput) {
-                    dateInput.value = '';
-                }
+                if (this.value && dateInput) dateInput.value = '';
             });
         }
 
         if (toDateInput) {
             toDateInput.addEventListener('change', function() {
-                if (this.value && dateInput) {
-                    dateInput.value = '';
+                if (this.value && dateInput) dateInput.value = '';
+            });
+        }
+
+        function initAttendanceDataTable() {
+            const $table = $('#dailyAttendanceDataTable');
+            if (!$table.length) return;
+
+            if ($.fn.DataTable.isDataTable('#dailyAttendanceDataTable')) {
+                $table.DataTable().destroy();
+            }
+
+            const currentPerPage = $('#recordsPerPageSelect').val() || "{{ request('per_page', '50') }}";
+
+            $table.DataTable({
+                destroy: true,
+                pageLength: currentPerPage === 'all' || currentPerPage === '-1' ? -1 : parseInt(currentPerPage, 10) || 50,
+                ordering: true,
+                order: [],
+                responsive: false,
+                autoWidth: false,
+                scrollX: true,
+                scrollCollapse: true,
+                paging: false,
+                info: false,
+                searching: false,
+                deferRender: true,
+                dom: 'rt',
+                language: {
+                    emptyTable: 'No attendance records found.'
+                }
+            });
+
+            requestAnimationFrame(function() {
+                if ($.fn.DataTable.isDataTable('#dailyAttendanceDataTable')) {
+                    $('#dailyAttendanceDataTable').DataTable().columns.adjust();
                 }
             });
         }
 
-        if ($.fn.DataTable.isDataTable('#dailyAttendanceDataTable')) {
-            $('#dailyAttendanceDataTable').DataTable().destroy();
+        function syncExportLinks() {
+            if (!form) return;
+            const formData = $(form).serializeArray();
+            $('.orb-table-export-buttons a').each(function() {
+                const href = $(this).attr('href');
+                if (!href || href === '#' || href.startsWith('javascript:')) return;
+                const url = new URL(href, window.location.origin);
+                formData.forEach(function(item) {
+                    if (item.value && item.value !== 'all' && item.value !== '') {
+                        url.searchParams.set(item.name, item.value);
+                    } else {
+                        url.searchParams.delete(item.name);
+                    }
+                });
+                $(this).attr('href', url.toString());
+            });
         }
 
-        const currentPerPage = "{{ request('per_page', '50') }}";
-
-        const dtTable = $('#dailyAttendanceDataTable').DataTable({
-            destroy: true,
-            pageLength: currentPerPage === 'all' || currentPerPage === '-1' ? -1 : parseInt(currentPerPage) || 50,
-            lengthMenu: [
-                [10, 25, 50, 100, 250, 500, -1],
-                [10, 25, 50, 100, 250, 500, 'All']
-            ],
-            ordering: true,
-            order: [],
-            responsive: false,
-            autoWidth: false,
-            scrollX: true,
-            scrollCollapse: true,
-            paging: false,
-            info: false,
-            searching: false,
-            dom: 'rt',
-            language: {
-                emptyTable: 'No attendance records found.'
+        function setLoadingState(isLoading) {
+            if (loadingOverlay) {
+                loadingOverlay.classList.toggle('d-none', !isLoading);
             }
-        });
+            if (statsContainer) {
+                statsContainer.classList.toggle('att-stats-loading', isLoading);
+            }
+            if (searchBtn) {
+                searchBtn.disabled = isLoading;
+                const icon = searchBtn.querySelector('i');
+                const label = searchBtn.querySelector('span');
+                if (icon) {
+                    icon.className = isLoading ? 'fas fa-spinner fa-spin' : 'fas fa-search';
+                }
+                if (label) {
+                    label.textContent = isLoading ? 'Loading...' : 'Search';
+                }
+            }
+        }
+
+        async function loadAttendanceRecords(targetUrl, pushHistory = true) {
+            if (!tableContainer) {
+                window.location.href = targetUrl;
+                return;
+            }
+
+            if (activeController) {
+                activeController.abort();
+            }
+            const controller = new AbortController();
+            activeController = controller;
+
+            setLoadingState(true);
+
+            try {
+                const response = await fetch(targetUrl, {
+                    method: 'GET',
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'Accept': 'application/json'
+                    },
+                    signal: controller.signal
+                });
+
+                if (!response.ok) {
+                    throw new Error('Request failed with status ' + response.status);
+                }
+
+                const contentType = response.headers.get('content-type') || '';
+                if (!contentType.includes('application/json')) {
+                    window.location.href = targetUrl;
+                    return;
+                }
+
+                const data = await response.json();
+                if (activeController !== controller) return;
+
+                if (typeof data.stats_html === 'string' && statsContainer) {
+                    statsContainer.innerHTML = data.stats_html;
+                }
+                if (typeof data.table_html === 'string') {
+                    // Close any open modals before replacing DOM
+                    $('.modal.show').modal('hide');
+                    $('.modal-backdrop').remove();
+                    $('body').removeClass('modal-open').css('padding-right', '');
+
+                    tableContainer.innerHTML = data.table_html;
+                    initAttendanceDataTable();
+                }
+
+                if (pushHistory && window.history && typeof window.history.pushState === 'function') {
+                    window.history.pushState({ url: targetUrl }, '', targetUrl);
+                }
+
+                syncExportLinks();
+            } catch (err) {
+                if (err.name === 'AbortError') return;
+                window.location.href = targetUrl;
+                return;
+            } finally {
+                if (activeController === controller) {
+                    setLoadingState(false);
+                }
+            }
+        }
+
+        function buildFilterUrl(resetPage = true) {
+            const url = new URL(form ? form.action : window.location.pathname, window.location.origin);
+            if (form) {
+                const params = new URLSearchParams(new FormData(form));
+                params.forEach(function(val, key) {
+                    if (val !== '') {
+                        url.searchParams.set(key, val);
+                    }
+                });
+            }
+            const perPageVal = $('#recordsPerPageSelect').val();
+            if (perPageVal) {
+                url.searchParams.set('per_page', perPageVal === '-1' ? 'all' : perPageVal);
+            }
+            if (resetPage) {
+                url.searchParams.delete('page');
+            }
+            return url.toString();
+        }
+
+        if (form) {
+            form.addEventListener('submit', function(e) {
+                e.preventDefault();
+                loadAttendanceRecords(buildFilterUrl(true), true);
+            });
+        }
+
+        if (resetBtn) {
+            resetBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+                const baseHref = this.getAttribute('href');
+                if (form) {
+                    form.reset();
+                    $(form).find('select').each(function() {
+                        const firstOpt = $(this).find('option:first').val();
+                        if ($(this).attr('id') === 'yearSelect') {
+                            $(this).val('{{ (int) \Carbon\Carbon::now()->format("Y") }}').trigger('change.select2');
+                        } else if ($(this).attr('id') === 'monthSelect') {
+                            $(this).val('{{ (int) \Carbon\Carbon::now()->format("m") }}').trigger('change.select2');
+                            toggleCustomDateFilters(false);
+                        } else {
+                            $(this).val(firstOpt).trigger('change.select2');
+                        }
+                    });
+                }
+                loadAttendanceRecords(baseHref, true);
+            });
+        }
 
         $('#recordsPerPageSelect').on('change', function() {
             let val = $(this).val();
             let url = new URL(window.location.href);
             if (val === '-1') val = 'all';
             url.searchParams.set('per_page', val);
-            url.searchParams.delete('page'); 
-            window.location.href = url.toString();
+            url.searchParams.delete('page');
+            loadAttendanceRecords(url.toString(), true);
         });
 
-        $('.dataTables_length select').off('change').on('change', function() {
-            let val = $(this).val();
-            let url = new URL(window.location.href);
-            if (val === '-1') val = 'all';
-            url.searchParams.set('per_page', val);
-            url.searchParams.delete('page'); 
-            window.location.href = url.toString();
-        });
-
-        // Dynamically sync form filters with export buttons on click
-        $('.orb-table-export-buttons a').on('click', function(e) {
-            var href = $(this).attr('href');
-            if (!href || href === '#' || href.startsWith('javascript:')) return;
-            
-            var url = new URL(href, window.location.origin);
-            var form = $('#dailyAttendanceFilterForm');
-            if (form.length) {
-                var formData = form.serializeArray();
-                formData.forEach(function(item) {
-                    if (item.value && item.value !== 'all' && item.value !== '') {
-                        url.searchParams.set(item.name, item.value);
-                    }
-                });
-                $(this).attr('href', url.toString());
+        $(document).on('click', '#attTableContainer .pagination a', function(e) {
+            const href = $(this).attr('href');
+            if (!href || href === '#') return;
+            e.preventDefault();
+            loadAttendanceRecords(href, true);
+            const cardTop = document.querySelector('.att-card');
+            if (cardTop) {
+                cardTop.scrollIntoView({ behavior: 'smooth', block: 'start' });
             }
         });
 
-        setTimeout(function() {
-            $('#dailyAttendanceDataTable').DataTable().columns.adjust();
-        }, 250);
+        window.addEventListener('popstate', function() {
+            loadAttendanceRecords(window.location.href, false);
+        });
+
+        $('.orb-table-export-buttons a').on('click', function() {
+            syncExportLinks();
+        });
+
+        initAttendanceDataTable();
     });
 </script>
 @endsection

@@ -66,6 +66,32 @@ class WfhRequestC extends Controller
             $request->merge(['employee_id' => $ownEmployeeId]);
         }
 
+        $now = Carbon::now('Asia/Kolkata');
+        $hasCustomDateRange = $request->input('month') === 'custom'
+            || $request->filled('from')
+            || $request->filled('to')
+            || $request->filled('from_date')
+            || $request->filled('to_date');
+
+        if (! $hasCustomDateRange) {
+            $selectedYear = $request->filled('year') ? (string) $request->input('year') : (string) $now->year;
+            $selectedMonth = $request->filled('month') ? (string) $request->input('month') : (string) $now->month;
+
+            if ($selectedYear !== 'all' && $selectedMonth !== 'all' && is_numeric($selectedYear) && is_numeric($selectedMonth)) {
+                $start = Carbon::createFromDate((int) $selectedYear, (int) $selectedMonth, 1)->startOfMonth()->toDateString();
+                $end = Carbon::createFromDate((int) $selectedYear, (int) $selectedMonth, 1)->endOfMonth()->toDateString();
+                $query->whereBetween('wfh_requests.request_date', [$start, $end]);
+            } elseif ($selectedYear !== 'all' && is_numeric($selectedYear)) {
+                $yr = (int) $selectedYear;
+                $query->whereBetween('wfh_requests.request_date', ["{$yr}-01-01", "{$yr}-12-31"]);
+            } elseif ($selectedMonth !== 'all' && is_numeric($selectedMonth)) {
+                $query->whereMonth('wfh_requests.request_date', (int) $selectedMonth);
+            }
+        } else {
+            $selectedYear = (string) $request->input('year', 'all');
+            $selectedMonth = 'custom';
+        }
+
         $this->applyCommonFilters($query, $request, [
             'filterMap' => [
                 'employee_id' => 'wfh_requests.employee_id',
@@ -685,6 +711,32 @@ class WfhRequestC extends Controller
         $query = $this->employeeJoinedQuery('wfh_requests')
             ->where('wfh_requests.employee_id', $employee->id);
 
+        $now = Carbon::now('Asia/Kolkata');
+        $hasCustomDateRange = $request->input('month') === 'custom'
+            || $request->filled('from')
+            || $request->filled('to')
+            || $request->filled('from_date')
+            || $request->filled('to_date');
+
+        if (! $hasCustomDateRange) {
+            $selectedYear = $request->filled('year') ? (string) $request->input('year') : (string) $now->year;
+            $selectedMonth = $request->filled('month') ? (string) $request->input('month') : (string) $now->month;
+
+            if ($selectedYear !== 'all' && $selectedMonth !== 'all' && is_numeric($selectedYear) && is_numeric($selectedMonth)) {
+                $start = Carbon::createFromDate((int) $selectedYear, (int) $selectedMonth, 1)->startOfMonth()->toDateString();
+                $end = Carbon::createFromDate((int) $selectedYear, (int) $selectedMonth, 1)->endOfMonth()->toDateString();
+                $query->whereBetween('wfh_requests.request_date', [$start, $end]);
+            } elseif ($selectedYear !== 'all' && is_numeric($selectedYear)) {
+                $yr = (int) $selectedYear;
+                $query->whereBetween('wfh_requests.request_date', ["{$yr}-01-01", "{$yr}-12-31"]);
+            } elseif ($selectedMonth !== 'all' && is_numeric($selectedMonth)) {
+                $query->whereMonth('wfh_requests.request_date', (int) $selectedMonth);
+            }
+        } else {
+            $selectedYear = (string) $request->input('year', 'all');
+            $selectedMonth = 'custom';
+        }
+
         $this->applyCommonFilters($query, $request, [
             'dateColumn' => 'wfh_requests.request_date',
             'filterMap' => [
@@ -744,6 +796,8 @@ class WfhRequestC extends Controller
             'rows' => $rows,
             'balance' => $balance,
             'isPermanentWfh' => $isPermanentWfh,
+            'selectedYear' => $selectedYear,
+            'selectedMonth' => $selectedMonth,
             'accesses' => $this->accesses(),
             'active' => 'attendance',
         ]);

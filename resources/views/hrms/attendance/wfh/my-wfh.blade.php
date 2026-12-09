@@ -97,41 +97,122 @@
             @endif
         </div>
 
+        @php
+            $isCustomDateRange = ($selectedMonth ?? '') === 'custom' || request('month') === 'custom' || request()->filled('from') || request()->filled('to');
+        @endphp
+        <style>
+            .wfh-filter-grid {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: flex-end;
+                gap: 12px;
+            }
+            .wfh-filter-item {
+                flex: 1 1 150px;
+                min-width: 0;
+            }
+            .wfh-filter-item.wfh-filter-year {
+                flex: 0 1 115px;
+            }
+            .wfh-filter-item.wfh-filter-month {
+                flex: 1 1 170px;
+            }
+            .wfh-filter-item.wfh-filter-date {
+                flex: 1 1 150px;
+            }
+            .wfh-filter-actions {
+                flex: 0 0 auto;
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                min-width: 155px;
+            }
+            .wfh-filter-grid label {
+                display: block;
+                margin-bottom: 6px;
+                font-size: 11px;
+                font-weight: 800;
+                text-transform: uppercase;
+                letter-spacing: 0.4px;
+                color: #64748B;
+            }
+            @media (max-width: 991px) {
+                .wfh-filter-item,
+                .wfh-filter-item.wfh-filter-year,
+                .wfh-filter-item.wfh-filter-month,
+                .wfh-filter-item.wfh-filter-date {
+                    flex: 1 1 calc(50% - 8px);
+                }
+                .wfh-filter-actions {
+                    flex: 1 1 100%;
+                }
+            }
+            @media (max-width: 575px) {
+                .wfh-filter-item,
+                .wfh-filter-item.wfh-filter-year,
+                .wfh-filter-item.wfh-filter-month,
+                .wfh-filter-item.wfh-filter-date,
+                .wfh-filter-actions {
+                    flex: 1 1 100%;
+                }
+            }
+        </style>
         <div class="ep-card-filters">
-            <form method="GET" action="{{ route('hrms.attendance.my-wfh.index') }}" class="row align-items-end ep-form">
-                <div class="col-xl-3 col-lg-3 col-md-6 col-12 mb-3 mb-xl-0">
-                    <label class="font-weight-bold text-muted small">Status</label>
-                    <select name="status" class="form-control select2-searchable" style="height: 42px; border-radius: 12px;">
-                        <option value="">All Status</option>
-                        @foreach(['pending','manager_approved','hr_approved','approved','rejected','cancelled'] as $s)
-                        <option value="{{ $s }}" @selected(request('status') === $s)>{{ ucwords(str_replace('_', ' ', $s)) }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div class="col-xl-3 col-lg-3 col-md-6 col-12 mb-3 mb-xl-0">
-                    <label class="font-weight-bold text-muted small">Reason Category</label>
-                    <select name="reason_category" class="form-control select2-searchable" style="height: 42px; border-radius: 12px;">
-                        <option value="">All Reason</option>
-                        @foreach(['normal','personal_reason','internet_issue','electricity_issue','other'] as $r)
-                        <option value="{{ $r }}" @selected(request('reason_category') === $r)>{{ ucwords(str_replace('_', ' ', $r)) }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div class="col-xl-2 col-lg-2 col-md-4 col-sm-6 col-12 mb-3 mb-xl-0">
-                    <label class="font-weight-bold text-muted small">Date From</label>
-                    <x-form.date-picker name="from" id="wfh_filter_from" :value="request('from')" placeholder="dd-mm-yyyy" class="form-control" style="height: 42px; border-radius: 12px;" />
-                </div>
-                <div class="col-xl-2 col-lg-2 col-md-4 col-sm-6 col-12 mb-3 mb-xl-0">
-                    <label class="font-weight-bold text-muted small">Date To</label>
-                    <x-form.date-picker name="to" id="wfh_filter_to" :value="request('to')" placeholder="dd-mm-yyyy" class="form-control" style="height: 42px; border-radius: 12px;" />
-                </div>
-                <div class="col-xl-2 col-lg-2 col-md-4 col-12 d-flex align-items-end gap-2">
-                    <button type="submit" class="btn text-white font-weight-bold mr-2 shadow-sm d-flex align-items-center justify-content-center" style="background: linear-gradient(135deg, var(--orb-primary, #4B00E8) 0%, var(--orb-secondary, #FF5252) 100%); border: none; height: 42px; border-radius: 12px; flex: 1;" title="Search Filters">
-                        <i class="fas fa-search mr-1"></i> Search
-                    </button>
-                    <a href="{{ route('hrms.attendance.my-wfh.index') }}" class="btn btn-outline-secondary font-weight-bold d-flex align-items-center justify-content-center shadow-sm" style="border-radius: 12px; height: 42px; width: 42px; flex-shrink: 0;" title="Reset All Filters">
-                        <i class="fas fa-undo"></i>
-                    </a>
+            <form method="GET" action="{{ route('hrms.attendance.my-wfh.index') }}" class="ep-form">
+                <div class="wfh-filter-grid">
+                    <div class="wfh-filter-item wfh-filter-year">
+                        <label>Year</label>
+                        <select name="year" id="wfhYearSelect" class="form-control select2-searchable" data-allow-clear="false" style="height: 42px; border-radius: 12px;">
+                            <option value="all" @selected(($selectedYear ?? '') === 'all')>All Years</option>
+                            @foreach(get_filter_years(0, 1) as $y)
+                                <option value="{{ $y }}" @selected((string) ($selectedYear ?? now('Asia/Kolkata')->year) === (string) $y)>{{ $y }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="wfh-filter-item wfh-filter-month">
+                        <label>Month</label>
+                        <select name="month" id="wfhMonthSelect" class="form-control select2-searchable" data-allow-clear="false" style="height: 42px; border-radius: 12px;">
+                            <option value="all" @selected(($selectedMonth ?? '') === 'all')>All Months</option>
+                            <option value="custom" @selected($isCustomDateRange)>Custom Date Range</option>
+                            @foreach(get_filter_months(false) as $num => $fullMonthName)
+                                <option value="{{ $num }}" @selected(!$isCustomDateRange && (string) ($selectedMonth ?? now('Asia/Kolkata')->month) === (string) $num)>{{ $fullMonthName }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="wfh-filter-item">
+                        <label>Status</label>
+                        <select name="status" class="form-control select2-searchable" style="height: 42px; border-radius: 12px;">
+                            <option value="">All Status</option>
+                            @foreach(['pending','manager_approved','hr_approved','approved','rejected','cancelled'] as $s)
+                            <option value="{{ $s }}" @selected(request('status') === $s)>{{ ucwords(str_replace('_', ' ', $s)) }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="wfh-filter-item">
+                        <label>Reason Category</label>
+                        <select name="reason_category" class="form-control select2-searchable" style="height: 42px; border-radius: 12px;">
+                            <option value="">All Reason</option>
+                            @foreach(['normal','personal_reason','internet_issue','electricity_issue','other'] as $r)
+                            <option value="{{ $r }}" @selected(request('reason_category') === $r)>{{ ucwords(str_replace('_', ' ', $r)) }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="wfh-filter-item wfh-filter-date wfh-custom-date-filter {{ $isCustomDateRange ? '' : 'd-none' }}">
+                        <label>Date From</label>
+                        <x-form.date-picker name="from" id="wfh_filter_from" :value="request('from')" placeholder="dd-mm-yyyy" class="form-control" style="height: 42px; border-radius: 12px;" />
+                    </div>
+                    <div class="wfh-filter-item wfh-filter-date wfh-custom-date-filter {{ $isCustomDateRange ? '' : 'd-none' }}">
+                        <label>Date To</label>
+                        <x-form.date-picker name="to" id="wfh_filter_to" :value="request('to')" placeholder="dd-mm-yyyy" class="form-control" style="height: 42px; border-radius: 12px;" />
+                    </div>
+                    <div class="wfh-filter-actions">
+                        <button type="submit" class="btn text-white font-weight-bold shadow-sm d-flex align-items-center justify-content-center" style="background: linear-gradient(135deg, var(--orb-primary, #4B00E8) 0%, var(--orb-secondary, #FF5252) 100%); border: none; height: 42px; border-radius: 12px; flex: 1; padding: 0 16px;" title="Search Filters">
+                            <i class="fas fa-search mr-1"></i> Search
+                        </button>
+                        <a href="{{ route('hrms.attendance.my-wfh.index') }}" class="btn btn-outline-secondary font-weight-bold d-flex align-items-center justify-content-center shadow-sm" style="border-radius: 12px; height: 42px; width: 42px; flex-shrink: 0;" title="Reset All Filters">
+                            <i class="fas fa-undo"></i>
+                        </a>
+                    </div>
                 </div>
             </form>
         </div>
@@ -176,16 +257,25 @@
                             </td>
                             <td><span class="ep-badge {{ in_array($row->status, ['pending','manager_approved','hr_approved']) ? 'ep-badge-warning' : (in_array($row->status, ['approved']) ? 'ep-badge-success' : 'ep-badge-danger') }}">{{ ucwords(str_replace('_', ' ', $row->status)) }}</span></td>
                             <td>{{ $row->approved_by_label ?? '-' }}</td>
-                            <td>{{ optional($row->created_at)->format('d M Y h:i A') }}</td>
+                            <td>{{ !empty($row->created_at) ? \Carbon\Carbon::parse($row->created_at)->format('d M Y h:i A') : '-' }}</td>
                             <td>
-                                <div class="dropdown">
-                                    <button class="ep-btn ep-btn-light dropdown-toggle" data-toggle="dropdown" style="height:32px;padding:0 10px;">Action</button>
-                                    <div class="dropdown-menu dropdown-menu-right">
-                                        <button type="button" class="dropdown-item js-view-details" data-row='@json($row)'>View Details</button>
+                                <div class="dropdown wfh-action-dropdown">
+                                    <button class="wfh-action-btn" type="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" title="Actions">
+                                        <i class="fas fa-ellipsis-v"></i>
+                                    </button>
+                                    <div class="dropdown-menu dropdown-menu-right wfh-action-menu">
+                                        <button type="button" class="dropdown-item js-view-details" data-row='@json($row)'>
+                                            <i class="fas fa-eye text-primary"></i>
+                                            <span>View Details</span>
+                                        </button>
                                         @if(in_array($row->status, ['pending','manager_approved']))
-                                        <form method="POST" action="{{ route('hrms.attendance.my-wfh.cancel', ['id' => $row->id]) }}" class="d-inline" onsubmit="return confirm('Are you sure you want to cancel this request?');">
+                                        <div class="dropdown-divider my-1"></div>
+                                        <form method="POST" action="{{ route('hrms.attendance.my-wfh.cancel', ['id' => $row->id]) }}" class="d-block m-0" onsubmit="return confirm('Are you sure you want to cancel this request?');">
                                             @csrf
-                                            <button type="submit" class="dropdown-item text-danger">Cancel Request</button>
+                                            <button type="submit" class="dropdown-item text-danger">
+                                                <i class="fas fa-times-circle"></i>
+                                                <span>Cancel Request</span>
+                                            </button>
                                         </form>
                                         @endif
                                     </div>
@@ -354,49 +444,276 @@
     </div>
 </div>
 
-<div class="modal fade" id="wfhDetailsModal" tabindex="-1">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
-        <div class="modal-content ep-form border-0 shadow-lg">
-            <div class="ep-modal-header">
-                <h5 class="modal-title">WFH Request Details</h5>
-                <p>View complete request information, days breakdown, and approval history.</p>
-                <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+<div class="modal fade" id="wfhDetailsModal" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
+        <div class="modal-content wfh-details-content border-0">
+            <div class="wfh-details-header">
+                <div class="d-flex align-items-center" style="gap: 12px;">
+                    <div class="wfh-details-icon">
+                        <i class="fas fa-laptop-house"></i>
+                    </div>
+                    <div>
+                        <h5 class="modal-title mb-0 text-white font-weight-bold">WFH Request Details</h5>
+                        <p class="mb-0 text-white-50" style="font-size: 12px;">Complete request summary, days breakdown, and approval timeline.</p>
+                    </div>
+                </div>
+                <button type="button" class="wfh-details-close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
             </div>
-            <div class="ep-modal-body">
-                <div class="ep-section-card mb-3">
-                    <div class="ep-section-title"><i class="fas fa-user"></i> Application Overview</div>
-                    <div class="row">
-                        <div class="col-md-6 mb-2"><small class="text-muted d-block">From Date</small><strong id="d_from_date">-</strong></div>
-                        <div class="col-md-6 mb-2"><small class="text-muted d-block">To Date</small><strong id="d_to_date">-</strong></div>
-                        <div class="col-md-3 mb-2"><small class="text-muted d-block">Total Calendar Days</small><strong id="d_total_days">-</strong></div>
-                        <div class="col-md-3 mb-2"><small class="text-muted d-block">Total Working Days</small><strong id="d_working_days">-</strong></div>
-                        <div class="col-md-3 mb-2"><small class="text-muted d-block">Weekend Count</small><strong id="d_weekoff_days">-</strong></div>
-                        <div class="col-md-3 mb-2"><small class="text-muted d-block">Holiday Count</small><strong id="d_holiday_days">-</strong></div>
-                        <div class="col-md-6 mb-2"><small class="text-muted d-block">Reason Category</small><strong id="d_reason_cat">-</strong></div>
-                        <div class="col-md-6 mb-2"><small class="text-muted d-block">Request Type</small><strong id="d_type">-</strong></div>
-                        <div class="col-md-12 mb-2"><small class="text-muted d-block">Reason</small><strong id="d_reason">-</strong></div>
-                        <div class="col-md-6 mb-2"><small class="text-muted d-block">Quota Impact</small><strong id="d_quota">-</strong></div>
-                        <div class="col-md-6 mb-2"><small class="text-muted d-block">Payroll Impact</small><strong id="d_payroll">-</strong></div>
-                        <div class="col-md-6 mb-2"><small class="text-muted d-block">LWP Reason</small><strong id="d_lwp_reason">-</strong></div>
-                        <div class="col-md-6 mb-2"><small class="text-muted d-block">Assigned By</small><strong id="d_assigned_by">-</strong></div>
-                        <div class="col-md-12 mb-2"><small class="text-muted d-block">Remarks</small><strong id="d_remarks">-</strong></div>
+
+            <div class="wfh-details-body">
+                {{-- Days Breakdown Strip --}}
+                <div class="wfh-days-strip mb-3">
+                    <div class="wfh-day-tile">
+                        <span class="wfh-day-lbl">Calendar Days</span>
+                        <strong class="wfh-day-val" id="d_total_days">-</strong>
+                    </div>
+                    <div class="wfh-day-tile wfh-day-accent">
+                        <span class="wfh-day-lbl">Working Days</span>
+                        <strong class="wfh-day-val" id="d_working_days">-</strong>
+                    </div>
+                    <div class="wfh-day-tile">
+                        <span class="wfh-day-lbl">Weekends</span>
+                        <strong class="wfh-day-val" id="d_weekoff_days">-</strong>
+                    </div>
+                    <div class="wfh-day-tile">
+                        <span class="wfh-day-lbl">Holidays</span>
+                        <strong class="wfh-day-val" id="d_holiday_days">-</strong>
                     </div>
                 </div>
-                <div class="ep-section-card mb-0">
-                    <div class="ep-section-title"><i class="fas fa-history"></i> Status & Approval History</div>
-                    <div class="row">
-                        <div class="col-md-6 mb-2"><small class="text-muted d-block">Applied Date</small><strong id="d_applied_at">-</strong></div>
-                        <div class="col-md-6 mb-2"><small class="text-muted d-block">Current Status</small><strong id="d_status">-</strong></div>
-                        <div class="col-md-6 mb-2"><small class="text-muted d-block">Manager Approved At</small><strong id="d_mgr_at">-</strong></div>
-                        <div class="col-md-6 mb-2"><small class="text-muted d-block">HR Approved At</small><strong id="d_hr_at">-</strong></div>
-                        <div class="col-md-6 mb-2"><small class="text-muted d-block">Rejected At</small><strong id="d_rej_at">-</strong></div>
-                        <div class="col-md-6 mb-2"><small class="text-muted d-block">Rejection Reason</small><strong id="d_rej_reason">-</strong></div>
+
+                {{-- Application Overview Card --}}
+                <div class="wfh-info-card mb-3">
+                    <div class="wfh-info-head">
+                        <i class="fas fa-file-alt text-primary"></i>
+                        <span>Application Overview</span>
+                    </div>
+                    <div class="wfh-info-grid">
+                        <div class="wfh-info-item"><span class="wfh-info-lbl">From Date</span><strong id="d_from_date">-</strong></div>
+                        <div class="wfh-info-item"><span class="wfh-info-lbl">To Date</span><strong id="d_to_date">-</strong></div>
+                        <div class="wfh-info-item"><span class="wfh-info-lbl">Request Type</span><strong id="d_type">-</strong></div>
+                        <div class="wfh-info-item"><span class="wfh-info-lbl">Reason Category</span><strong id="d_reason_cat">-</strong></div>
+                        <div class="wfh-info-item"><span class="wfh-info-lbl">Quota Impact</span><strong id="d_quota">-</strong></div>
+                        <div class="wfh-info-item"><span class="wfh-info-lbl">Payroll Impact</span><strong id="d_payroll">-</strong></div>
+                        <div class="wfh-info-item"><span class="wfh-info-lbl">Assigned By</span><strong id="d_assigned_by">-</strong></div>
+                        <div class="wfh-info-item"><span class="wfh-info-lbl">LWP Reason</span><strong id="d_lwp_reason">-</strong></div>
+                        <div class="wfh-info-item wfh-span-2"><span class="wfh-info-lbl">Reason</span><strong id="d_reason">-</strong></div>
+                        <div class="wfh-info-item wfh-span-2"><span class="wfh-info-lbl">Remarks</span><strong id="d_remarks">-</strong></div>
                     </div>
                 </div>
+
+                {{-- Status & Approval History Card --}}
+                <div class="wfh-info-card mb-0">
+                    <div class="wfh-info-head">
+                        <i class="fas fa-history text-primary"></i>
+                        <span>Status &amp; Approval History</span>
+                    </div>
+                    <div class="wfh-info-grid">
+                        <div class="wfh-info-item"><span class="wfh-info-lbl">Applied Date</span><strong id="d_applied_at">-</strong></div>
+                        <div class="wfh-info-item"><span class="wfh-info-lbl">Current Status</span><strong id="d_status">-</strong></div>
+                        <div class="wfh-info-item"><span class="wfh-info-lbl">Manager Approved At</span><strong id="d_mgr_at">-</strong></div>
+                        <div class="wfh-info-item"><span class="wfh-info-lbl">HR Approved At</span><strong id="d_hr_at">-</strong></div>
+                        <div class="wfh-info-item"><span class="wfh-info-lbl">Rejected At</span><strong id="d_rej_at">-</strong></div>
+                        <div class="wfh-info-item"><span class="wfh-info-lbl">Rejection Reason</span><strong id="d_rej_reason">-</strong></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="wfh-details-footer">
+                <button type="button" class="btn btn-light font-weight-bold px-4" data-dismiss="modal" style="border-radius: 10px; border: 1px solid #E2E8F0; color: #334155;">
+                    Close
+                </button>
             </div>
         </div>
     </div>
 </div>
+
+<style>
+    .wfh-action-btn {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        border: 1px solid #E2E8F0;
+        background: #F8FAFC;
+        color: #475569;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.18s ease;
+    }
+    .wfh-action-btn:hover {
+        background: #EEF2FF;
+        border-color: rgba(75, 0, 232, 0.25);
+        color: var(--orb-primary, #4B00E8);
+    }
+    .wfh-action-menu {
+        border: 1px solid #E2E8F0 !important;
+        border-radius: 14px !important;
+        padding: 6px !important;
+        min-width: 170px !important;
+        box-shadow: 0 14px 32px rgba(15, 23, 42, 0.14) !important;
+    }
+    .wfh-action-menu .dropdown-item {
+        border-radius: 9px;
+        padding: 8px 12px;
+        font-size: 12.5px;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: #334155;
+    }
+    .wfh-action-menu .dropdown-item:hover {
+        background: #F8FAFC;
+    }
+
+    .wfh-details-content {
+        border-radius: 22px !important;
+        overflow: hidden !important;
+        box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22) !important;
+    }
+    .wfh-details-header {
+        background: linear-gradient(135deg, var(--orb-primary, #4B00E8) 0%, var(--orb-secondary, #FF5252) 100%);
+        padding: 20px 24px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+    }
+    .wfh-details-icon {
+        width: 42px;
+        height: 42px;
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.2);
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 17px;
+        flex-shrink: 0;
+    }
+    .wfh-details-close {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        background: rgba(255, 255, 255, 0.16);
+        color: #ffffff;
+        font-size: 20px;
+        line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: background 0.18s ease;
+    }
+    .wfh-details-close:hover {
+        background: rgba(255, 255, 255, 0.28);
+    }
+    .wfh-details-body {
+        padding: 20px 24px;
+        background: #F8FAFC;
+        max-height: 70vh;
+        overflow-y: auto;
+    }
+    .wfh-days-strip {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 10px;
+    }
+    .wfh-day-tile {
+        background: #ffffff;
+        border: 1px solid #E2E8F0;
+        border-radius: 14px;
+        padding: 12px 14px;
+        text-align: center;
+    }
+    .wfh-day-tile.wfh-day-accent {
+        border-color: rgba(75, 0, 232, 0.25);
+        background: linear-gradient(180deg, #F5F3FF 0%, #FFFFFF 100%);
+    }
+    .wfh-day-lbl {
+        display: block;
+        font-size: 10.5px;
+        font-weight: 750;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        color: #64748B;
+        margin-bottom: 4px;
+    }
+    .wfh-day-val {
+        font-size: 18px;
+        font-weight: 850;
+        color: #0F172A;
+    }
+    .wfh-day-tile.wfh-day-accent .wfh-day-val {
+        color: var(--orb-primary, #4B00E8);
+    }
+    .wfh-info-card {
+        background: #ffffff;
+        border: 1px solid #E2E8F0;
+        border-radius: 16px;
+        padding: 16px 18px;
+    }
+    .wfh-info-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+        font-weight: 800;
+        color: #0F172A;
+        padding-bottom: 10px;
+        margin-bottom: 12px;
+        border-bottom: 1px solid #F1F5F9;
+    }
+    .wfh-info-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 12px 16px;
+    }
+    .wfh-info-item {
+        min-width: 0;
+    }
+    .wfh-info-item.wfh-span-2 {
+        grid-column: 1 / -1;
+    }
+    .wfh-info-lbl {
+        display: block;
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.35px;
+        color: #64748B;
+        margin-bottom: 3px;
+    }
+    .wfh-info-item strong {
+        font-size: 13px;
+        font-weight: 700;
+        color: #1E293B;
+        word-break: break-word;
+    }
+    .wfh-details-footer {
+        background: #ffffff;
+        border-top: 1px solid #E2E8F0;
+        padding: 14px 24px;
+        display: flex;
+        justify-content: flex-end;
+    }
+    @media (max-width: 575px) {
+        .wfh-days-strip {
+            grid-template-columns: repeat(2, 1fr);
+        }
+        .wfh-info-grid {
+            grid-template-columns: 1fr;
+        }
+        .wfh-info-item.wfh-span-2 {
+            grid-column: auto;
+        }
+    }
+</style>
 @endsection
 
 @section('_script')
@@ -460,6 +777,27 @@
             fromInput.addEventListener('change', calcWfhDays);
             toInput.addEventListener('change', calcWfhDays);
             calcWfhDays();
+        }
+
+        var wfhMonthEl = document.getElementById('wfhMonthSelect');
+        var wfhCustomDateEls = document.querySelectorAll('.wfh-custom-date-filter');
+        var wfhFromFilter = document.getElementById('wfh_filter_from');
+        var wfhToFilter = document.getElementById('wfh_filter_to');
+
+        function toggleWfhCustomDates(isCustom) {
+            wfhCustomDateEls.forEach(function(el) {
+                el.classList.toggle('d-none', !isCustom);
+            });
+            if (!isCustom) {
+                if (wfhFromFilter) wfhFromFilter.value = '';
+                if (wfhToFilter) wfhToFilter.value = '';
+            }
+        }
+
+        if (wfhMonthEl) {
+            $(wfhMonthEl).on('change', function() {
+                toggleWfhCustomDates($(this).val() === 'custom');
+            });
         }
 
         $('#applyWfhModal').on('shown.bs.modal', function() {

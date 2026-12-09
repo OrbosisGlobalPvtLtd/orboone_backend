@@ -14,6 +14,7 @@ use App\Models\HRMS\Attendance\AttendanceRegularizationM;
 use App\Services\HRMS\Attendance\AttendanceStateResolverService;
 use App\Models\HRMS\Employee\EmployeeM as Employee;
 use App\Models\HRMS\Attendance\AttendanceDailyStatusLogM;
+use App\Models\HRMS\EnterprisePayroll\EnterprisePayrollRunM;
 use App\Services\HRMS\Payroll\PayrollCalculationService;
 use App\Services\HRMS\Leave\CompOffService;
 
@@ -594,14 +595,23 @@ class AttendanceRegularizationService
         $summaryService = app(PayrollAttendanceSummaryService::class);
         $summaryService->generateForEmployee($employee, $month, $year);
 
-        // 5. Synchronize Payroll if unlocked
+        // 5. Synchronize Payroll only if an unlocked payroll run already exists for this month/year
         if (! $isPayrollLocked) {
-            try {
-                if (class_exists(PayrollCalculationService::class)) {
-                    app(PayrollCalculationService::class)->generateMonth($month, $year, $employee->id, $approvedByUserId);
+            $hasExistingUnlockedRun = Schema::hasTable('enterprise_payroll_runs')
+                && EnterprisePayrollRunM::query()
+                    ->where('month', $month)
+                    ->where('year', $year)
+                    ->whereNotIn('status', ['approved', 'locked', 'paid'])
+                    ->exists();
+
+            if ($hasExistingUnlockedRun) {
+                try {
+                    if (class_exists(PayrollCalculationService::class)) {
+                        app(PayrollCalculationService::class)->generateMonth($month, $year, $employee->id, $approvedByUserId);
+                    }
+                } catch (\Throwable $e) {
+                    // Ignore payroll generation errors if salary structure is missing
                 }
-            } catch (\Throwable $e) {
-                // Ignore payroll generation errors if salary structure is missing
             }
         }
 

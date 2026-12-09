@@ -485,11 +485,16 @@ class AttendanceRuleResolverService
 
         $cacheKeyViolation = $employee->id . '_' . $today;
         if (! array_key_exists($cacheKeyViolation, $this->violationBlockedCache)) {
-            $this->violationBlockedCache[$cacheKeyViolation] = DB::table('attendance_violations')
-                ->where('employee_id', $employee->id)
-                ->where('type', 'blocked_punch')
-                ->whereDate('violation_date', $today)
-                ->first();
+            if ($attendance && $attendance->relationLoaded('violations')) {
+                $this->violationBlockedCache[$cacheKeyViolation] = $attendance->violations
+                    ->first(fn ($v) => ($v->type ?? null) === 'blocked_punch');
+            } else {
+                $this->violationBlockedCache[$cacheKeyViolation] = DB::table('attendance_violations')
+                    ->where('employee_id', $employee->id)
+                    ->where('type', 'blocked_punch')
+                    ->whereDate('violation_date', $today)
+                    ->first();
+            }
         }
         $blockedViolation = $this->violationBlockedCache[$cacheKeyViolation];
 

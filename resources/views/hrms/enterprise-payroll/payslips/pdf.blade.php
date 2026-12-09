@@ -284,20 +284,13 @@
         ? $payrollPolicy->payslip_signatory_designation
         : ($activeHr?->designation?->name ?? ($activeHr ? 'Human Resource Manager' : 'Authorized Signatory'));
 
-    // Signature from DB (Payroll Policy signature -> Company Seal fallback)
+    // Signature from DB (Payroll Policy signature only; no company seal fallback)
     $signatureSrc = null;
     if (!empty($payrollPolicy->payslip_signature_path)) {
         $policySigPath = storage_path('app/public/' . $payrollPolicy->payslip_signature_path);
         if (is_file($policySigPath)) {
             $mime = mime_content_type($policySigPath) ?: 'image/png';
             $signatureSrc = 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($policySigPath));
-        }
-    }
-    if (!$signatureSrc && !empty($companySettings->seal)) {
-        $sealPath = storage_path('app/public/' . $companySettings->seal);
-        if (is_file($sealPath)) {
-            $mime = mime_content_type($sealPath) ?: 'image/jpeg';
-            $signatureSrc = 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($sealPath));
         }
     }
 

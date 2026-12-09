@@ -1708,6 +1708,17 @@ class AttendanceService
             return ['status_code' => 'not_punched', 'status_name' => 'Not Punched'];
         }
 
+        if (($attendance->attendance_source ?? '') === 'admin_override' && ! empty($attendance->attendance_status)) {
+            $statusCode = strtolower((string) $attendance->attendance_status);
+            $statusName = optional($attendance->attendanceType)->name
+                ?? ($statusCode === 'lwp' ? 'LWP' : ucwords(str_replace('_', ' ', $statusCode)));
+
+            return [
+                'status_code' => $statusCode,
+                'status_name' => $statusName,
+            ];
+        }
+
         $employee = $attendance->employee ?: Employee::find($attendance->employee_id);
         $date = Carbon::parse($attendance->attendance_date, $this->attendanceTimezone());
         if ($employee) {

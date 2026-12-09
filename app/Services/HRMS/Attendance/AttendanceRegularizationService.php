@@ -595,16 +595,19 @@ class AttendanceRegularizationService
         $summaryService = app(PayrollAttendanceSummaryService::class);
         $summaryService->generateForEmployee($employee, $month, $year);
 
-        // 5. Synchronize Payroll only if an unlocked payroll run already exists for this month/year
+        // 5. Synchronize Payroll only if an unlocked payroll run AND an existing entry for this employee already exist
         if (! $isPayrollLocked) {
-            $hasExistingUnlockedRun = Schema::hasTable('enterprise_payroll_runs')
-                && EnterprisePayrollRunM::query()
-                    ->where('month', $month)
-                    ->where('year', $year)
-                    ->whereNotIn('status', ['approved', 'locked', 'paid'])
+            $hasExistingEmployeePayrollEntry = Schema::hasTable('enterprise_payroll_runs')
+                && Schema::hasTable('enterprise_payrolls')
+                && DB::table('enterprise_payrolls')
+                    ->join('enterprise_payroll_runs', 'enterprise_payrolls.payroll_run_id', '=', 'enterprise_payroll_runs.id')
+                    ->where('enterprise_payrolls.employee_id', $employee->id)
+                    ->where('enterprise_payroll_runs.month', $month)
+                    ->where('enterprise_payroll_runs.year', $year)
+                    ->whereNotIn('enterprise_payroll_runs.status', ['approved', 'locked', 'paid'])
                     ->exists();
 
-            if ($hasExistingUnlockedRun) {
+            if ($hasExistingEmployeePayrollEntry) {
                 try {
                     if (class_exists(PayrollCalculationService::class)) {
                         app(PayrollCalculationService::class)->generateMonth($month, $year, $employee->id, $approvedByUserId);

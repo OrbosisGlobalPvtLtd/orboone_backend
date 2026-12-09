@@ -1233,10 +1233,23 @@ class AttendancesC extends Controller
                 'isMyAttendance'
             ))->render();
 
+            $employeesPayload = $this->attendanceEmployees(true, $selectedYear, $selectedMonth)->map(function ($emp) {
+                $empId = optional($emp->employee)->id ?? $emp->id;
+                $empName = $emp->name ?? optional($emp->user)->name ?? 'Employee';
+                $empCode = optional($emp->employee)->employee_code ?? $emp->employee_code ?? '';
+                $isExited = $emp->employee && ! (bool) ($emp->employee->is_active ?? true);
+
+                return [
+                    'id' => (string) $empId,
+                    'label' => $empName . ($empCode ? " ({$empCode})" : '') . ($isExited ? ' [Exited]' : ''),
+                ];
+            })->values();
+
             return response()->json([
                 'stats_html' => $statsHtml,
                 'table_html' => $tableHtml,
                 'total' => $stats['total'],
+                'employees' => $employeesPayload,
             ]);
         }
 

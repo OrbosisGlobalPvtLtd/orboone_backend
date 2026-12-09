@@ -1708,7 +1708,10 @@ class AttendanceService
             return ['status_code' => 'not_punched', 'status_name' => 'Not Punched'];
         }
 
-        if (($attendance->attendance_source ?? '') === 'admin_override' && ! empty($attendance->attendance_status)) {
+        if (
+            (($attendance->attendance_source ?? '') === 'admin_override' || ($attendance->attendance_status ?? '') === 'leave')
+            && ! empty($attendance->attendance_status)
+        ) {
             $statusCode = strtolower((string) $attendance->attendance_status);
             $statusName = optional($attendance->attendanceType)->name
                 ?? ($statusCode === 'lwp' ? 'LWP' : ucwords(str_replace('_', ' ', $statusCode)));

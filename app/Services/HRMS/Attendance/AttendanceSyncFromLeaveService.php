@@ -135,7 +135,7 @@ class AttendanceSyncFromLeaveService
                 'attendance_date' => $leaveDateStr,
             ]);
 
-            if ($attendance->exists && ($attendance->is_locked || $attendance->payroll_processed)) {
+            if ($attendance->exists && ($attendance->payroll_processed || ($attendance->is_locked && ! in_array($attendance->attendance_status, ['punch_blocked', 'absent'], true)))) {
                 return;
             }
 

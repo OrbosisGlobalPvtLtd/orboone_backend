@@ -21,6 +21,10 @@ class RecalculateLeaveBalances extends Command
         $throughMonth = $year < $now->year ? 12 : $now->month;
         $employees = EmployeeM::query()
             ->when($this->option('employee_id'), fn ($query) => $query->where('id', $this->option('employee_id')))
+            ->when(! $this->option('employee_id'), function ($query) {
+                $query->where('is_active', 1)
+                    ->where('employment_status', 'active');
+            })
             ->get();
 
         foreach ($employees as $employee) {

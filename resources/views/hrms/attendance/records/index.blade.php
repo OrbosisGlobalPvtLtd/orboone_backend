@@ -1569,6 +1569,28 @@
                 if (typeof data.stats_html === 'string' && statsContainer) {
                     statsContainer.innerHTML = data.stats_html;
                 }
+                if (Array.isArray(data.employees)) {
+                    const empSelect = document.getElementById('employeeSelect');
+                    if (empSelect) {
+                        const prevVal = empSelect.value || 'all';
+                        empSelect.innerHTML = '<option value="all">All Employees</option>';
+                        let hasPrev = prevVal === 'all';
+                        data.employees.forEach(function(item) {
+                            const opt = document.createElement('option');
+                            opt.value = item.id;
+                            opt.textContent = item.label;
+                            if (String(item.id) === String(prevVal)) {
+                                opt.selected = true;
+                                hasPrev = true;
+                            }
+                            empSelect.appendChild(opt);
+                        });
+                        empSelect.value = hasPrev ? prevVal : 'all';
+                        if (window.jQuery && jQuery.fn.select2) {
+                            jQuery(empSelect).trigger('change.select2');
+                        }
+                    }
+                }
                 if (typeof data.table_html === 'string') {
                     // Close any open modals before replacing DOM
                     $('.modal.show').modal('hide');

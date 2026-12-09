@@ -281,25 +281,9 @@
         </div>
     </div>
 
-    <!-- Tab Filter & Dynamic Search Bar -->
+    <!-- Dynamic Search Bar -->
     <div class="row align-items-center mb-4">
-        <div class="col-lg-6 col-md-7">
-            <div class="tab-pill-container">
-                <button class="tab-pill active" data-filter="all">
-                    <i class="fas fa-th-large me-2"></i> All Docs
-                </button>
-                <button class="tab-pill" data-filter="contract">
-                    <i class="fas fa-file-signature me-2"></i> Contracts
-                </button>
-                <button class="tab-pill" data-filter="service">
-                    <i class="fas fa-history me-2"></i> Service
-                </button>
-                <button class="tab-pill" data-filter="other">
-                    <i class="fas fa-ellipsis-h me-2"></i> Others
-                </button>
-            </div>
-        </div>
-        <div class="col-lg-6 col-md-5 mt-3 mt-md-0">
+        <div class="col-12">
             <div class="search-input-wrapper">
                 <i class="fas fa-search search-icon"></i>
                 <input type="text" id="docSearch" class="search-control" placeholder="Search by title, category, document number...">
@@ -309,67 +293,316 @@
     </div>
 
     <!-- Official Documents Grid -->
-    <div class="row" id="documentsGrid">
+    <style>
+        /*
+         * From Uiverse.io by Cobp - https://uiverse.io/Cobp/mighty-pig-13
+         * MIT License, Copyright (c) Cobp (Fabio Cobb)
+         * Adapted for OrboOne HRMS Verified Document Vault
+         */
+        .sd-folder-grid {
+            display: grid !important;
+            grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+            gap: 24px 20px;
+            padding-top: 12px;
+        }
+        @media (max-width: 1199px) {
+            .sd-folder-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+        }
+        @media (max-width: 879px) {
+            .sd-folder-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+        }
+        @media (max-width: 575px) {
+            .sd-folder-grid { grid-template-columns: 1fr !important; }
+        }
+        .sd-folder-wrap {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding-top: 14px;
+        }
+        .sd-folder-file {
+            position: relative;
+            width: 100%;
+            max-width: 310px;
+            height: 185px;
+            cursor: pointer;
+            transform-origin: bottom;
+            perspective: 1500px;
+            z-index: 10;
+        }
+        .sd-work-5 {
+            background-color: #3600AD;
+            width: 100%;
+            height: 100%;
+            transform-origin: top;
+            border-radius: 18px;
+            border-top-left-radius: 0;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+        .sd-work-5::after {
+            content: "";
+            position: absolute;
+            bottom: 99%;
+            left: 0;
+            width: 88px;
+            height: 16px;
+            background-color: #3600AD;
+            border-radius: 16px 16px 0 0;
+        }
+        .sd-work-5::before {
+            content: "";
+            position: absolute;
+            top: -15px;
+            left: 83.5px;
+            width: 16px;
+            height: 16px;
+            background-color: #3600AD;
+            clip-path: polygon(0 35%, 0% 100%, 50% 100%);
+        }
+        .sd-folder-wrap:hover .sd-work-5 {
+            box-shadow: 0 20px 40px rgba(75, 0, 232, 0.25);
+        }
+        .sd-work-4,
+        .sd-work-3,
+        .sd-work-2 {
+            position: absolute;
+            inset: 4px;
+            border-radius: 16px;
+            transform-origin: bottom;
+            transition: all 0.3s ease;
+            user-select: none;
+        }
+        .sd-work-4 { background-color: #a1a1aa; }
+        .sd-work-3 { background-color: #d4d4d8; }
+        .sd-work-2 {
+            background-color: #ffffff;
+            border: 1px solid #E2E8F0;
+            padding: 12px 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        .sd-sheet-badge {
+            align-self: flex-start;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 10px;
+            font-weight: 850;
+            letter-spacing: 0.4px;
+            text-transform: uppercase;
+            padding: 3px 9px;
+            border-radius: 7px;
+            background: #FEE2E2;
+            color: #DC2626;
+        }
+        .sd-sheet-num {
+            font-size: 11px;
+            font-weight: 700;
+            color: #475569;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        }
+        .sd-folder-wrap:hover .sd-work-4 { transform: rotateX(-20deg); }
+        .sd-folder-wrap:hover .sd-work-3 { transform: rotateX(-30deg); }
+        .sd-folder-wrap:hover .sd-work-2 { transform: rotateX(-38deg); }
+
+        .sd-work-1 {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            height: 176px;
+            background: linear-gradient(to top, var(--orb-primary, #4B00E8) 0%, #9D2EC5 56%, var(--orb-secondary, #FF5252) 100%);
+            border-radius: 18px;
+            border-top-right-radius: 0;
+            transform-origin: bottom;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: stretch;
+            padding: 13px 15px;
+        }
+        .sd-work-1::after {
+            content: "";
+            position: absolute;
+            bottom: 99%;
+            right: 0;
+            width: 170px;
+            height: 16px;
+            background-color: var(--orb-secondary, #FF5252);
+            border-radius: 16px 16px 0 0;
+        }
+        .sd-work-1::before {
+            content: "";
+            position: absolute;
+            top: -10px;
+            right: 166px;
+            width: 12px;
+            height: 12px;
+            background-color: var(--orb-secondary, #FF5252);
+            clip-path: polygon(100% 14%, 50% 100%, 100% 100%);
+        }
+        .sd-folder-wrap:hover .sd-work-1 {
+            box-shadow: inset 0 20px 40px rgba(255, 82, 82, 0.55), inset 0 -20px 40px rgba(75, 0, 232, 0.78);
+            transform: rotateX(-46deg) translateY(1px);
+        }
+        .sd-flap-inner {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            height: 100%;
+        }
+        .sd-flap-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            margin-bottom: 8px;
+        }
+        .sd-type-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 9px;
+            font-weight: 850;
+            letter-spacing: 0.4px;
+            text-transform: uppercase;
+            padding: 3px 8px;
+            border-radius: 7px;
+            background: rgba(255, 255, 255, 0.94);
+            color: var(--orb-primary, #4B00E8);
+            max-width: 145px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .sd-verified-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 9px;
+            font-weight: 850;
+            text-transform: uppercase;
+            padding: 3px 8px;
+            border-radius: 7px;
+            background: #DCFCE7;
+            color: #15803D;
+        }
+        .sd-title {
+            font-size: 14.5px;
+            font-weight: 850;
+            color: #ffffff;
+            line-height: 1.35;
+            margin: 0 0 6px 0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+        }
+        .sd-meta-chip {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 11px;
+            font-weight: 650;
+            color: rgba(255, 255, 255, 0.92);
+            background: rgba(15, 23, 42, 0.24);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 9px;
+            padding: 5px 10px;
+            margin-bottom: 6px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .sd-actions {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 8px;
+            margin-top: auto;
+            padding-top: 8px;
+            border-top: 1px solid rgba(255, 255, 255, 0.22);
+        }
+        .sd-icon-btn {
+            width: 36px;
+            height: 36px;
+            border-radius: 11px;
+            border: 1px solid rgba(255, 255, 255, 0.42);
+            background: rgba(255, 255, 255, 0.22);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+            color: #ffffff !important;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-decoration: none !important;
+        }
+        .sd-icon-btn:hover {
+            background: rgba(255, 255, 255, 0.36);
+            border-color: rgba(255, 255, 255, 0.65);
+            transform: translateY(-1px);
+        }
+    </style>
+
+    <div class="sd-folder-grid" id="documentsGrid">
         @forelse($documents as $doc)
             @php
-                // Standardize category tagging for JS filters
                 $category = 'other';
                 $iconClass = 'fas fa-file-alt';
-                $gradientClass = 'bg-gradient-orange';
                 $typeName = 'Letter';
 
                 if (in_array($doc->document_type, ['offer_letter', 'appointment_letter', 'internship_offer_letter'])) {
                     $category = 'contract';
                     $iconClass = 'fas fa-file-signature';
-                    $gradientClass = 'bg-gradient-indigo';
                     $typeName = str_replace('_', ' ', ucwords($doc->document_type));
                 } elseif (in_array($doc->document_type, ['experience_letter', 'relieving_letter', 'internship_certificate', 'discontinuing_letter'])) {
                     $category = 'service';
                     $iconClass = ($doc->document_type === 'discontinuing_letter') ? 'fas fa-user-times' : 'fas fa-award';
-                    $gradientClass = 'bg-gradient-emerald';
                     $typeName = str_replace('_', ' ', ucwords($doc->document_type));
                 } elseif ($doc->document_type === 'salary_certificate') {
                     $category = 'other';
                     $iconClass = 'fas fa-certificate';
-                    $gradientClass = 'bg-gradient-purple';
                     $typeName = 'Salary Certificate';
                 }
             @endphp
-            <div class="col-lg-4 col-md-6 mb-4 doc-item-card" data-category="{{ $category }}" data-title="{{ strtolower($doc->document_title) }}" data-number="{{ strtolower($doc->document_number) }}" data-type="{{ strtolower($typeName) }}">
-                <div class="doc-grid-item">
-                    <div class="d-flex align-items-start justify-content-between mb-4">
-                        <div class="doc-visual-box {{ $gradientClass }}">
-                            <i class="{{ $iconClass }}"></i>
-                        </div>
-                        <div class="text-end">
-                            <span class="doc-meta-badge badge-soft-indigo-fill">Verified</span>
-                            <div class="font-monospace mt-1" style="font-size: 11px; font-weight: 800; color: var(--set-muted);">{{ $doc->document_number }}</div>
-                        </div>
+            <div class="sd-folder-wrap doc-item-card" data-category="{{ $category }}" data-title="{{ strtolower($doc->document_title) }}" data-number="{{ strtolower($doc->document_number) }}" data-type="{{ strtolower($typeName) }}">
+                <div class="sd-folder-file">
+                    <div class="sd-work-5"></div>
+                    <div class="sd-work-4"></div>
+                    <div class="sd-work-3"></div>
+                    <div class="sd-work-2">
+                        <span class="sd-sheet-badge"><i class="fas fa-file-pdf"></i> Secure PDF</span>
+                        <span class="sd-sheet-num">{{ $doc->document_number }}</span>
                     </div>
 
-                    <div>
-                        <span class="badge badge-gray text-muted mb-2 font-weight-bold" style="font-size: 9px; text-transform: uppercase;">{{ $typeName }}</span>
-                        <h5 class="doc-title" title="{{ $doc->document_title }}">{{ $doc->document_title }}</h5>
-                    </div>
+                    <div class="sd-work-1">
+                        <div class="sd-flap-inner">
+                            <div class="sd-flap-top">
+                                <span class="sd-type-pill"><i class="{{ $iconClass }}"></i> {{ $typeName }}</span>
+                                <span class="sd-verified-pill"><i class="fas fa-check-circle"></i> Verified</span>
+                            </div>
 
-                    <div class="doc-metadata-row">
-                        <div class="doc-meta-item">
-                            <i class="far fa-calendar-alt"></i>
-                            <span>Issued: <strong>{{ $doc->created_at->format('d M, Y') }}</strong></span>
-                        </div>
-                        <div class="doc-meta-item">
-                            <i class="far fa-file-pdf text-danger"></i>
-                            <span>Secure PDF</span>
-                        </div>
-                    </div>
+                            <h5 class="sd-title" title="{{ $doc->document_title }}">{{ $doc->document_title }}</h5>
 
-                    <div class="doc-action-group d-flex gap-2">
-                        <a href="{{ route('hrms.document-generation.self.view', $doc->id) }}" target="_blank" class="btn-premium-download" style="background: var(--set-primary); color: #ffffff; border-color: transparent;">
-                            <i class="fas fa-eye"></i> View
-                        </a>
-                        <a href="{{ route('hrms.document-generation.self.download', $doc->id) }}" class="btn-premium-download">
-                            <i class="fas fa-cloud-download-alt"></i> Download
-                        </a>
+                            <div class="sd-meta-chip">
+                                <i class="far fa-calendar-alt"></i>
+                                <span>Issued: {{ $doc->created_at->format('d M, Y') }} &bull; {{ $doc->document_number }}</span>
+                            </div>
+
+                            <div class="sd-actions">
+                                <a href="{{ route('hrms.document-generation.self.view', $doc->id) }}" target="_blank" class="sd-icon-btn" title="View Document" aria-label="View Document">
+                                    <i class="fas fa-eye"></i>
+                                </a>
+                                <a href="{{ route('hrms.document-generation.self.download', $doc->id) }}" class="sd-icon-btn" title="Download PDF" aria-label="Download PDF">
+                                    <i class="fas fa-download"></i>
+                                </a>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>

@@ -57,6 +57,15 @@ final class LeaveMonthlyBalanceService
                     $permCarbon = Carbon::parse($permDate, 'Asia/Kolkata');
                     if ((int) $permCarbon->year === $year) {
                         $startMonth = (int) $permCarbon->month;
+                        $earlierDate = $employee->joining_date ?: ($employee->probation_start_date ?: $employee->internship_start_date);
+                        if ($earlierDate) {
+                            $earlierCarbon = Carbon::parse($earlierDate, 'Asia/Kolkata');
+                            if ((int) $earlierCarbon->year < $year) {
+                                $startMonth = 1;
+                            } elseif ((int) $earlierCarbon->year === $year) {
+                                $startMonth = min($startMonth, (int) $earlierCarbon->month);
+                            }
+                        }
                     } elseif ((int) $permCarbon->year > $year) {
                         if ($allocation?->id) {
                             LeaveMonthlyBalanceM::query()

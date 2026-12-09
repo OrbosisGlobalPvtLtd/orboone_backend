@@ -25,12 +25,11 @@
                             <label class="font-weight-bold text-dark small text-uppercase">Request Type <span class="text-danger">*</span></label>
                             <select name="request_type" class="form-control custom-select select2-modal-searchable" style="border-radius: 10px;" required>
                                 <option value="">Select Type</option>
+                                <option value="unlock_attendance" {{ $row->request_type === 'unlock_attendance' ? 'selected' : '' }}>Unlock Attendance / Punch Blocked</option>
+                                <option value="regular_attendance" {{ $row->request_type === 'regular_attendance' ? 'selected' : '' }}>Regular Attendance</option>
                                 <option value="missed_punch_in" {{ $row->request_type === 'missed_punch_in' ? 'selected' : '' }}>Missed Punch In</option>
                                 <option value="missed_punch_out" {{ $row->request_type === 'missed_punch_out' ? 'selected' : '' }}>Missed Punch Out</option>
-                                <option value="wrong_punch_time" {{ $row->request_type === 'wrong_punch_time' ? 'selected' : '' }}>Punch Time Correction</option>
-                                <option value="late_mark_exemption" {{ $row->request_type === 'late_mark_exemption' ? 'selected' : '' }}>Late Mark Exemption</option>
-                                <option value="early_logout_correction" {{ $row->request_type === 'early_logout_correction' ? 'selected' : '' }}>Early Logout Exemption</option>
-                                <option value="other" {{ $row->request_type === 'other' ? 'selected' : '' }}>Attendance Status Correction</option>
+                                <option value="attendance_correction" {{ $row->request_type === 'attendance_correction' ? 'selected' : '' }}>Attendance Correction</option>
                             </select>
                         </div>
 

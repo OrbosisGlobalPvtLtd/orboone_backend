@@ -22,6 +22,13 @@ use Illuminate\Support\Facades\Log;
 
 class EnterprisePayrollCalculatorS
 {
+    private array $policyCache = [];
+    private ?EnterpriseSalaryComponentRulesS $componentRulesService = null;
+    private ?array $preloadedBlockedByEmployee = null;
+    private ?array $preloadedBonusIncentive = null;
+    private ?array $preloadedReimbursement = null;
+    private ?array $preloadedSalaryStructures = null;
+
     public function __construct(
         private EnterpriseAttendanceLeaveResolverS $attendanceResolver,
         private EnterprisePayrollPolicyS $policyService,
@@ -36,7 +43,10 @@ class EnterprisePayrollCalculatorS
     {
         $this->attendanceSummaryService->generate($month, $year, $employeeId);
 
-        $employeesQuery = EmployeeM::query()->active()->with('user')->orderBy('id');
+        $employeesQuery = EmployeeM::query()
+            ->active()
+            ->with(['user', 'department', 'designation', 'profile'])
+            ->orderBy('id');
         if ($employeeId) {
             $employeesQuery->where('id', $employeeId);
         }
@@ -45,44 +55,50 @@ class EnterprisePayrollCalculatorS
         $errors = [];
 
         $eligibilityService = app(EmployeeEligibilityS::class);
+        $eligibleEmployees = [];
         foreach ($employees as $employee) {
             if (!$eligibilityService->canUsePayroll($employee, $month, $year)) {
                 Log::info("Payroll generation skipped for employee #{$employee->id} ({$employee->display_name}): Profile pending, exit completed, terminated, unpaid intern, or not onboarded in {$month}/{$year}.");
                 continue;
             }
-            try {
-                $rows[] = $this->calculateEmployee($employee, $month, $year);
-            } catch (ValidationException $e) {
-                $errors[] = [
-                    'employee_id' => $employee->id,
-                    'employee' => $employee->display_name,
-                    'error' => collect($e->errors())->flatten()->first() ?: $e->getMessage(),
-                ];
-            } catch (\Throwable $e) {
-                $errors[] = [
-                    'employee_id' => $employee->id,
-                    'employee' => $employee->display_name,
-                    'error' => $e->getMessage(),
-                ];
-            }
+            $eligibleEmployees[] = $employee;
         }
+
+        $this->preloadBatchData(collect($eligibleEmployees)->pluck('id')->all(), $month, $year);
+        try {
+            foreach ($eligibleEmployees as $employee) {
+                try {
+                    $rows[] = $this->calculateEmployee($employee, $month, $year);
+                } catch (ValidationException $e) {
+                    $errors[] = [
+                        'employee_id' => $employee->id,
+                        'employee' => $employee->display_name,
+                        'error' => collect($e->errors())->flatten()->first() ?: $e->getMessage(),
+                    ];
+                } catch (\Throwable $e) {
+                    $errors[] = [
+                        'employee_id' => $employee->id,
+                        'employee' => $employee->display_name,
+                        'error' => $e->getMessage(),
+                    ];
+                }
+            }
+        } finally {
+            $this->clearBatchData();
+        }
+
+        $periodStart = Carbon::create($year, $month, 1)->startOfMonth()->toDateString();
+        $periodEnd = Carbon::create($year, $month, 1)->endOfMonth()->toDateString();
+        $periodStartDt = $periodStart . ' 00:00:00';
+        $periodEndDt = $periodEnd . ' 23:59:59';
 
         $hasPendingRegularizations = DB::table('attendance_regularizations')
             ->leftJoin('attendances', 'attendances.id', '=', 'attendance_regularizations.attendance_id')
             ->where('attendance_regularizations.status', 'pending')
-            ->where(function ($q) use ($month, $year) {
-                $q->where(function ($sub) use ($month, $year) {
-                    $sub->whereMonth('attendances.attendance_date', $month)
-                        ->whereYear('attendances.attendance_date', $year);
-                })
-                ->orWhere(function ($sub) use ($month, $year) {
-                    $sub->whereMonth('attendance_regularizations.requested_punch_in', $month)
-                        ->whereYear('attendance_regularizations.requested_punch_in', $year);
-                })
-                ->orWhere(function ($sub) use ($month, $year) {
-                    $sub->whereMonth('attendance_regularizations.created_at', $month)
-                        ->whereYear('attendance_regularizations.created_at', $year);
-                });
+            ->where(function ($q) use ($periodStart, $periodEnd, $periodStartDt, $periodEndDt) {
+                $q->whereBetween('attendances.attendance_date', [$periodStart, $periodEnd])
+                    ->orWhereBetween('attendance_regularizations.requested_punch_in', [$periodStartDt, $periodEndDt])
+                    ->orWhereBetween('attendance_regularizations.created_at', [$periodStartDt, $periodEndDt]);
             })
             ->when($employeeId, fn ($q) => $q->where('attendance_regularizations.employee_id', $employeeId))
             ->exists();
@@ -121,7 +137,10 @@ class EnterprisePayrollCalculatorS
             }
             $draftQuery->delete();
 
-            $employeesQuery = EmployeeM::query()->active()->with('user')->orderBy('id');
+            $employeesQuery = EmployeeM::query()
+                ->active()
+                ->with(['user', 'department', 'designation', 'profile'])
+                ->orderBy('id');
             if ($employeeId) {
                 $employeesQuery->where('id', $employeeId);
             }
@@ -129,28 +148,42 @@ class EnterprisePayrollCalculatorS
 
             $runErrors = [];
             $eligibilityService = app(EmployeeEligibilityS::class);
+            $eligibleEmployees = [];
             foreach ($employees as $employee) {
                 if (!$eligibilityService->canUsePayroll($employee, $month, $year)) {
                     Log::info("Payroll generation skipped for employee #{$employee->id} ({$employee->display_name}): Profile pending, exit completed, terminated, unpaid intern, or not onboarded in {$month}/{$year}.");
                     continue;
                 }
-                try {
-                    $calculation = $this->calculateEmployee($employee, $month, $year);
-                    $payroll = $this->storePayroll($run, $employee, $calculation, $actorId);
-                } catch (ValidationException $e) {
-                    $runErrors[] = "{$employee->display_name}: " . (collect($e->errors())->flatten()->first() ?: $e->getMessage());
-                    continue;
-                } catch (\Throwable $e) {
-                    $runErrors[] = "{$employee->display_name}: " . $e->getMessage();
-                    continue;
-                }
+                $eligibleEmployees[] = $employee;
             }
 
+            $this->preloadBatchData(collect($eligibleEmployees)->pluck('id')->all(), $month, $year);
+            try {
+                foreach ($eligibleEmployees as $employee) {
+                    try {
+                        $calculation = $this->calculateEmployee($employee, $month, $year);
+                        $this->storePayroll($run, $employee, $calculation, $actorId);
+                    } catch (ValidationException $e) {
+                        $runErrors[] = "{$employee->display_name}: " . (collect($e->errors())->flatten()->first() ?: $e->getMessage());
+                        continue;
+                    } catch (\Throwable $e) {
+                        $runErrors[] = "{$employee->display_name}: " . $e->getMessage();
+                        continue;
+                    }
+                }
+            } finally {
+                $this->clearBatchData();
+            }
+
+            $agg = EnterprisePayrollM::where('payroll_run_id', $run->id)
+                ->selectRaw('COUNT(*) as total_employees, COALESCE(SUM(gross_salary), 0) as total_gross, COALESCE(SUM(total_deductions), 0) as total_deductions, COALESCE(SUM(net_salary), 0) as total_net')
+                ->first();
+
             $totals = [
-                'total_employees' => (int) EnterprisePayrollM::where('payroll_run_id', $run->id)->count(),
-                'total_gross' => (float) EnterprisePayrollM::where('payroll_run_id', $run->id)->sum('gross_salary'),
-                'total_deductions' => (float) EnterprisePayrollM::where('payroll_run_id', $run->id)->sum('total_deductions'),
-                'total_net' => (float) EnterprisePayrollM::where('payroll_run_id', $run->id)->sum('net_salary'),
+                'total_employees' => (int) ($agg->total_employees ?? 0),
+                'total_gross' => (float) ($agg->total_gross ?? 0),
+                'total_deductions' => (float) ($agg->total_deductions ?? 0),
+                'total_net' => (float) ($agg->total_net ?? 0),
             ];
 
             $remarks = !empty($runErrors) ? "Warnings/Skipped:\n" . implode("\n", $runErrors) : null;
@@ -337,34 +370,50 @@ class EnterprisePayrollCalculatorS
 
     public function calculateEmployee(EmployeeM $employee, int $month, int $year): array
     {
-        $blockedRecord = AttendanceM::query()
-            ->where('employee_id', $employee->id)
-            ->whereMonth('attendance_date', $month)
-            ->whereYear('attendance_date', $year)
-            ->where(function ($q) {
-                $q->where('attendance_status', 'punch_blocked')
-                    ->orWhere('is_punch_blocked', true)
-                    ->orWhere('is_blocked', true);
-            })
-            ->first();
+        if ($this->preloadedBlockedByEmployee !== null) {
+            $blockedDate = $this->preloadedBlockedByEmployee[$employee->id] ?? null;
+            if ($blockedDate) {
+                $formattedDate = Carbon::parse($blockedDate)->format('Y-m-d');
+                throw ValidationException::withMessages([
+                    'attendance' => "Punch blocked attendance exists for {$formattedDate}. HR resolution required before payroll processing.",
+                ]);
+            }
+        } else {
+            $periodStart = Carbon::create($year, $month, 1)->startOfMonth()->toDateString();
+            $periodEnd = Carbon::create($year, $month, 1)->endOfMonth()->toDateString();
+            $blockedRecord = AttendanceM::query()
+                ->where('employee_id', $employee->id)
+                ->whereBetween('attendance_date', [$periodStart, $periodEnd])
+                ->where(function ($q) {
+                    $q->where('attendance_status', 'punch_blocked')
+                        ->orWhere('is_punch_blocked', true)
+                        ->orWhere('is_blocked', true);
+                })
+                ->first();
 
-        if ($blockedRecord) {
-            $formattedDate = Carbon::parse($blockedRecord->attendance_date)->format('Y-m-d');
-            throw ValidationException::withMessages([
-                'attendance' => "Punch blocked attendance exists for {$formattedDate}. HR resolution required before payroll processing.",
-            ]);
+            if ($blockedRecord) {
+                $formattedDate = Carbon::parse($blockedRecord->attendance_date)->format('Y-m-d');
+                throw ValidationException::withMessages([
+                    'attendance' => "Punch blocked attendance exists for {$formattedDate}. HR resolution required before payroll processing.",
+                ]);
+            }
         }
 
         $salary = $this->activeSalaryStructure($employee, $month, $year);
         $attendance = $this->attendanceResolver->resolve($employee, $month, $year);
-        $policy = $this->policyService->getActivePolicy($employee->company_id ?? null);
+        $companyKey = $employee->company_id ?? 0;
+        if (!array_key_exists($companyKey, $this->policyCache)) {
+            $this->policyCache[$companyKey] = $this->policyService->getActivePolicy($employee->company_id ?? null);
+        }
+        $policy = $this->policyCache[$companyKey];
 
         $effectiveDate = Carbon::create($year, $month, 1)->toDateString();
         $monthlyCtc = (float) ($salary->monthly_ctc > 0 ? $salary->monthly_ctc : ($salary->annual_ctc / 12));
         if ($monthlyCtc <= 0) {
             $monthlyCtc = round((float) $salary->basic_monthly + (float) $salary->hra_monthly + (float) $salary->special_allowance_monthly, 2);
         }
-        $breakdown = app(EnterpriseSalaryComponentRulesS::class)->breakdown($monthlyCtc, $policy->id ? (int) $policy->id : null, $effectiveDate);
+        $this->componentRulesService ??= app(EnterpriseSalaryComponentRulesS::class);
+        $breakdown = $this->componentRulesService->breakdown($monthlyCtc, $policy->id ? (int) $policy->id : null, $effectiveDate);
 
         $basicMonthly = (float) ($salary->basic_monthly > 0 ? $salary->basic_monthly : $breakdown['basic']);
         $hraMonthly = (float) ($salary->hra_monthly > 0 ? $salary->hra_monthly : $breakdown['hra']);
@@ -589,9 +638,13 @@ class EnterprisePayrollCalculatorS
         );
 
         $payroll->items()->delete();
-        foreach ($this->items($calculation) as $item) {
-            EnterprisePayrollItemM::create($item + ['payroll_id' => $payroll->id]);
-        }
+        $now = Carbon::now('Asia/Kolkata');
+        $bulkItems = array_map(fn ($item) => $item + [
+            'payroll_id' => $payroll->id,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ], $this->items($calculation));
+        EnterprisePayrollItemM::insert($bulkItems);
 
         $this->audit('employee_generated', $run, $payroll, $employee->id, null, $payload, $actorId);
 
@@ -600,6 +653,16 @@ class EnterprisePayrollCalculatorS
 
     private function activeSalaryStructure(EmployeeM $employee, int $month, int $year): EnterpriseSalaryStructureM
     {
+        if ($this->preloadedSalaryStructures !== null) {
+            $salary = $this->preloadedSalaryStructures[$employee->id] ?? null;
+            if (! $salary) {
+                throw ValidationException::withMessages([
+                    'salary_structure' => "No active salary structure found for {$employee->display_name}.",
+                ]);
+            }
+            return $salary;
+        }
+
         $start = Carbon::create($year, $month, 1)->startOfMonth()->toDateString();
         $end = Carbon::create($year, $month, 1)->endOfMonth()->toDateString();
 
@@ -634,6 +697,10 @@ class EnterprisePayrollCalculatorS
 
     private function approvedBonusIncentiveAmount(int $employeeId, int $month, int $year, string $type): float
     {
+        if ($this->preloadedBonusIncentive !== null) {
+            return (float) ($this->preloadedBonusIncentive[$employeeId][$type] ?? 0.0);
+        }
+
         return (float) EnterpriseBonusIncentiveM::query()
             ->where('employee_id', $employeeId)
             ->where('type', $type)
@@ -650,6 +717,10 @@ class EnterprisePayrollCalculatorS
 
     private function approvedReimbursementAmount(int $employeeId, int $month, int $year): float
     {
+        if ($this->preloadedReimbursement !== null) {
+            return (float) ($this->preloadedReimbursement[$employeeId] ?? 0.0);
+        }
+
         $periodEnd = Carbon::create($year, $month, 1)->endOfMonth()->toDateString();
 
         return (float) EnterpriseReimbursementM::query()
@@ -663,6 +734,118 @@ class EnterprisePayrollCalculatorS
                     });
             })
             ->sum('approved_amount');
+    }
+
+    private function preloadBatchData(array $employeeIds, int $month, int $year): void
+    {
+        if (empty($employeeIds)) {
+            $this->preloadedBlockedByEmployee = [];
+            $this->preloadedBonusIncentive = [];
+            $this->preloadedReimbursement = [];
+            return;
+        }
+
+        $periodStart = Carbon::create($year, $month, 1)->startOfMonth()->toDateString();
+        $periodEnd = Carbon::create($year, $month, 1)->endOfMonth()->toDateString();
+
+        $blockedRows = AttendanceM::query()
+            ->select(['employee_id', 'attendance_date'])
+            ->whereIn('employee_id', $employeeIds)
+            ->whereBetween('attendance_date', [$periodStart, $periodEnd])
+            ->where(function ($q) {
+                $q->where('attendance_status', 'punch_blocked')
+                    ->orWhere('is_punch_blocked', true)
+                    ->orWhere('is_blocked', true);
+            })
+            ->get();
+
+        $this->preloadedBlockedByEmployee = [];
+        foreach ($blockedRows as $row) {
+            if (!isset($this->preloadedBlockedByEmployee[$row->employee_id])) {
+                $this->preloadedBlockedByEmployee[$row->employee_id] = $row->attendance_date;
+            }
+        }
+
+        $bonusRows = EnterpriseBonusIncentiveM::query()
+            ->selectRaw('employee_id, type, COALESCE(SUM(amount), 0) as total')
+            ->whereIn('employee_id', $employeeIds)
+            ->where('status', 'approved')
+            ->whereNull('paid_in_payroll_id')
+            ->where(function ($q) use ($month, $year) {
+                $q->where('year', '<', $year)
+                    ->orWhere(function ($sq) use ($month, $year) {
+                        $sq->where('year', $year)->where('month', '<=', $month);
+                    });
+            })
+            ->groupBy('employee_id', 'type')
+            ->get();
+
+        $this->preloadedBonusIncentive = [];
+        foreach ($bonusRows as $row) {
+            $this->preloadedBonusIncentive[$row->employee_id][$row->type] = (float) $row->total;
+        }
+
+        $reimbursementRows = EnterpriseReimbursementM::query()
+            ->selectRaw('employee_id, COALESCE(SUM(approved_amount), 0) as total')
+            ->whereIn('employee_id', $employeeIds)
+            ->where('status', 'approved')
+            ->whereNull('paid_in_payroll_id')
+            ->where(function ($q) use ($month, $year, $periodEnd) {
+                $q->whereDate('claim_date', '<=', $periodEnd)
+                    ->orWhere(function ($sq) use ($month, $year) {
+                        $sq->whereMonth('approved_at', $month)->whereYear('approved_at', $year);
+                    });
+            })
+            ->groupBy('employee_id')
+            ->get();
+
+        $this->preloadedReimbursement = [];
+        foreach ($reimbursementRows as $row) {
+            $this->preloadedReimbursement[$row->employee_id] = (float) $row->total;
+        }
+
+        $periodStructures = EnterpriseSalaryStructureM::query()
+            ->whereIn('employee_id', $employeeIds)
+            ->whereDate('effective_from', '<=', $periodEnd)
+            ->where(function ($query) use ($periodStart) {
+                $query->whereNull('effective_to')->orWhereDate('effective_to', '>=', $periodStart);
+            })
+            ->orderByDesc('effective_from')
+            ->orderByDesc('id')
+            ->get();
+
+        $this->preloadedSalaryStructures = [];
+        foreach ($periodStructures as $struct) {
+            if (!isset($this->preloadedSalaryStructures[$struct->employee_id])) {
+                $this->preloadedSalaryStructures[$struct->employee_id] = $struct;
+            }
+        }
+
+        $missingIds = array_values(array_diff($employeeIds, array_keys($this->preloadedSalaryStructures)));
+        if (!empty($missingIds)) {
+            $fallbackStructures = EnterpriseSalaryStructureM::query()
+                ->whereIn('employee_id', $missingIds)
+                ->where('status', 'active')
+                ->orderByDesc('effective_from')
+                ->get();
+
+            foreach ($fallbackStructures as $struct) {
+                if (!isset($this->preloadedSalaryStructures[$struct->employee_id])) {
+                    $this->preloadedSalaryStructures[$struct->employee_id] = $struct;
+                }
+            }
+        }
+
+        $this->attendanceResolver->preloadForPeriod($employeeIds, $month, $year);
+    }
+
+    private function clearBatchData(): void
+    {
+        $this->preloadedBlockedByEmployee = null;
+        $this->preloadedBonusIncentive = null;
+        $this->preloadedReimbursement = null;
+        $this->preloadedSalaryStructures = null;
+        $this->attendanceResolver->clearPreload();
     }
 
     private function items(array $calculation): array

@@ -13,13 +13,61 @@ use App\Services\HRMS\Attendance\AttendancePayableDayResolver;
 
 class EnterpriseAttendanceLeaveResolverS
 {
-    public function resolve(EmployeeM $employee, int $month, int $year): array
+    private ?AttendancePayableDayResolver $payableResolver = null;
+    private ?array $preloadedSummaries = null;
+    private ?array $preloadedAttendances = null;
+    private array $holidayDaysCache = [];
+    private ?bool $hasAttendancesTable = null;
+    private ?bool $hasLeaveTables = null;
+
+    public function preloadForPeriod(array $employeeIds, int $month, int $year): void
     {
-        $summary = MonthlyAttendanceSummaryM::query()
-            ->where('employee_id', $employee->id)
+        if (empty($employeeIds)) {
+            $this->preloadedSummaries = [];
+            $this->preloadedAttendances = [];
+            return;
+        }
+
+        $start = Carbon::create($year, $month, 1)->startOfMonth()->toDateString();
+        $end = Carbon::create($year, $month, 1)->endOfMonth()->toDateString();
+
+        $this->preloadedSummaries = MonthlyAttendanceSummaryM::query()
             ->where('month', $month)
             ->where('year', $year)
-            ->first();
+            ->whereIn('employee_id', $employeeIds)
+            ->get()
+            ->keyBy('employee_id')
+            ->all();
+
+        $allAttendances = AttendanceM::query()
+            ->with('attendanceType')
+            ->whereIn('employee_id', $employeeIds)
+            ->whereBetween('attendance_date', [$start, $end])
+            ->get();
+
+        $this->payableResolver ??= app(AttendancePayableDayResolver::class);
+        $this->payableResolver->preloadForPeriod($employeeIds, $start, $end, $allAttendances);
+
+        $this->preloadedAttendances = $allAttendances->groupBy('employee_id')->all();
+    }
+
+    public function clearPreload(): void
+    {
+        $this->preloadedSummaries = null;
+        $this->preloadedAttendances = null;
+    }
+
+    public function resolve(EmployeeM $employee, int $month, int $year): array
+    {
+        if ($this->preloadedSummaries !== null) {
+            $summary = $this->preloadedSummaries[$employee->id] ?? null;
+        } else {
+            $summary = MonthlyAttendanceSummaryM::query()
+                ->where('employee_id', $employee->id)
+                ->where('month', $month)
+                ->where('year', $year)
+                ->first();
+        }
 
         if ($summary && $summary->is_locked) {
             return $this->fromMonthlySummary($summary, $employee);
@@ -98,7 +146,8 @@ class EnterpriseAttendanceLeaveResolverS
 
     private function fromAttendancesAndApprovedLeaves(EmployeeM $employee, int $month, int $year): array
     {
-        if (! Schema::hasTable('attendances')) {
+        $this->hasAttendancesTable ??= Schema::hasTable('attendances');
+        if (! $this->hasAttendancesTable) {
             throw ValidationException::withMessages([
                 'attendance' => 'Attendance summary is unavailable and attendance records cannot be calculated.',
             ]);
@@ -107,11 +156,15 @@ class EnterpriseAttendanceLeaveResolverS
         $start = Carbon::create($year, $month, 1)->startOfMonth();
         $end = $start->copy()->endOfMonth();
 
-        $attendances = AttendanceM::query()
-            ->with('attendanceType')
-            ->where('employee_id', $employee->id)
-            ->whereBetween('attendance_date', [$start->toDateString(), $end->toDateString()])
-            ->get();
+        if ($this->preloadedAttendances !== null) {
+            $attendances = $this->preloadedAttendances[$employee->id] ?? collect();
+        } else {
+            $attendances = AttendanceM::query()
+                ->with('attendanceType')
+                ->where('employee_id', $employee->id)
+                ->whereBetween('attendance_date', [$start->toDateString(), $end->toDateString()])
+                ->get();
+        }
 
         if ($attendances->isEmpty()) {
             throw ValidationException::withMessages([
@@ -138,7 +191,7 @@ class EnterpriseAttendanceLeaveResolverS
         $sundayOffDays = 0.0;
         $missedPunchWarningDays = 0.0;
 
-        $payableResolver = app(AttendancePayableDayResolver::class);
+        $payableResolver = $this->payableResolver ??= app(AttendancePayableDayResolver::class);
         foreach ($attendances as $attendance) {
             $code = strtolower((string) optional($attendance->attendanceType)->code);
             $status = strtolower((string) $attendance->attendance_status);
@@ -240,13 +293,20 @@ class EnterpriseAttendanceLeaveResolverS
 
     private function activeHolidayDays(EmployeeM $employee, int $month, int $year): float
     {
-        if (! Schema::hasTable('holidays')) {
-            return 0.0;
+        $cacheKey = "{$year}-{$month}";
+        if (array_key_exists($cacheKey, $this->holidayDaysCache)) {
+            return $this->holidayDaysCache[$cacheKey];
         }
 
+        if (! Schema::hasTable('holidays')) {
+            return $this->holidayDaysCache[$cacheKey] = 0.0;
+        }
+
+        $start = Carbon::create($year, $month, 1)->startOfMonth()->toDateString();
+        $end = Carbon::create($year, $month, 1)->endOfMonth()->toDateString();
+
         $query = DB::table('holidays')
-            ->whereMonth('holiday_date', $month)
-            ->whereYear('holiday_date', $year);
+            ->whereBetween('holiday_date', [$start, $end]);
 
         if (Schema::hasColumn('holidays', 'is_active')) {
             $query->where('is_active', 1);
@@ -264,7 +324,7 @@ class EnterpriseAttendanceLeaveResolverS
             });
         }
 
-        return (float) $query->count();
+        return $this->holidayDaysCache[$cacheKey] = (float) $query->count();
     }
 
     private function approvedLeaveDays(EmployeeM $employee, int $month, int $year): array
@@ -276,7 +336,8 @@ class EnterpriseAttendanceLeaveResolverS
             'lwp_days' => 0.0,
         ];
 
-        if (! Schema::hasTable('leave_requests') || ! Schema::hasTable('leave_request_dates')) {
+        $this->hasLeaveTables ??= (Schema::hasTable('leave_requests') && Schema::hasTable('leave_request_dates'));
+        if (! $this->hasLeaveTables) {
             return $blank;
         }
 

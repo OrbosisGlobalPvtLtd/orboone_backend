@@ -835,8 +835,25 @@
                         @if(!empty($pTasks) && is_array($pTasks))
                         <ul class="list-unstyled mb-0 mt-2" style="font-size: 12.5px;">
                             @foreach($pTasks as $tsk)
+                            @php
+                                $isTaskDone = true;
+                                if (is_array($tsk)) {
+                                    if (array_key_exists('is_completed', $tsk)) {
+                                        $isTaskDone = ($tsk['is_completed'] == 1 || $tsk['is_completed'] === true || $tsk['is_completed'] === 'true');
+                                    } elseif (array_key_exists('completed', $tsk)) {
+                                        $isTaskDone = ($tsk['completed'] == 1 || $tsk['completed'] === true || $tsk['completed'] === 'true');
+                                    } elseif (!empty($tsk['status'])) {
+                                        $tStatus = strtolower((string) $tsk['status']);
+                                        $isTaskDone = in_array($tStatus, ['completed', 'done', 'yes'], true);
+                                    }
+                                }
+                            @endphp
                             <li class="d-flex align-items-start mb-2">
-                                <i class="fas fa-check-circle text-success mt-1 mr-2" style="font-size: 12px; flex-shrink: 0;"></i>
+                                @if($isTaskDone)
+                                    <i class="fas fa-check-circle text-success mt-1 mr-2" style="font-size: 12px; flex-shrink: 0;" title="Completed"></i>
+                                @else
+                                    <i class="far fa-clock text-warning mt-1 mr-2" style="font-size: 12px; flex-shrink: 0;" title="Pending / In Progress"></i>
+                                @endif
                                 <span class="text-dark">{{ is_array($tsk) ? ($tsk['task_name'] ?? ($tsk['title'] ?? ($tsk['description'] ?? 'Task'))) : $tsk }}</span>
                             </li>
                             @endforeach

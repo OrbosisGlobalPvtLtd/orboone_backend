@@ -67,7 +67,7 @@
                         <th style="min-width: 170px;">Requested Dates</th>
                         <th style="min-width: 90px;">Duration</th>
                         <th style="min-width: 100px;">Status</th>
-                        <th style="min-width: 250px;">Reason / Note</th>
+                        <th style="min-width: 190px; max-width: 280px;">Reason / Note</th>
                         <th class="text-center no-export" style="width: 70px;" data-orderable="false">Actions</th>
                     </tr>
                 </thead>

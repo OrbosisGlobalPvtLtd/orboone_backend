@@ -10,8 +10,59 @@ use Illuminate\Support\Facades\DB;
 
 class AttendancePayableDayResolver
 {
+    private array $workRequestCache = [];
+    private ?array $preloadedRange = null;
+    private array $approvedRegCache = [];
+    private bool $hasPreloadedRegs = false;
+
     public function __construct(private AttendanceRuleResolverService $ruleResolver)
     {
+    }
+
+    public function preloadForPeriod(array $employeeIds, string $startDate, string $endDate, ?Collection $attendances = null): void
+    {
+        if (empty($employeeIds)) {
+            $this->workRequestCache = [];
+            $this->preloadedRange = [$startDate, $endDate];
+            $this->approvedRegCache = [];
+            $this->hasPreloadedRegs = true;
+            return;
+        }
+
+        $workRequests = DB::table('holiday_work_requests')
+            ->whereIn('employee_id', $employeeIds)
+            ->whereBetween('worked_date', [$startDate, $endDate])
+            ->whereIn('status', ['approved', 'completed'])
+            ->whereNull('deleted_at')
+            ->get();
+
+        $this->workRequestCache = [];
+        foreach ($workRequests as $wr) {
+            $d = Carbon::parse($wr->worked_date)->toDateString();
+            $key = $wr->employee_id . '_' . $d;
+            if (!isset($this->workRequestCache[$key])) {
+                $this->workRequestCache[$key] = $wr;
+            }
+        }
+        $this->preloadedRange = [$startDate, $endDate];
+
+        if ($attendances && $attendances->isNotEmpty()) {
+            $attIds = $attendances->pluck('id')->filter()->all();
+            $this->approvedRegCache = [];
+            if (!empty($attIds)) {
+                foreach (array_chunk($attIds, 1000) as $chunk) {
+                    $approvedIds = DB::table('attendance_regularizations')
+                        ->whereIn('attendance_id', $chunk)
+                        ->where('status', 'approved')
+                        ->pluck('attendance_id')
+                        ->all();
+                    foreach ($approvedIds as $aid) {
+                        $this->approvedRegCache[(int) $aid] = true;
+                    }
+                }
+            }
+            $this->hasPreloadedRegs = true;
+        }
     }
 
     public function isCompOffWorkedDay(AttendanceM $attendance): bool
@@ -31,18 +82,21 @@ class AttendancePayableDayResolver
         }
 
         $dateStr = Carbon::parse($attendance->attendance_date)->toDateString();
+        $cacheKey = $attendance->employee_id . '_' . $dateStr;
 
-        $employee = $attendance->employee ?: EmployeeM::find($attendance->employee_id);
-        if (!$employee) {
-            return null;
+        if ($this->preloadedRange !== null && $dateStr >= $this->preloadedRange[0] && $dateStr <= $this->preloadedRange[1]) {
+            $workRequest = $this->workRequestCache[$cacheKey] ?? null;
+        } elseif (array_key_exists($cacheKey, $this->workRequestCache)) {
+            $workRequest = $this->workRequestCache[$cacheKey];
+        } else {
+            $workRequest = DB::table('holiday_work_requests')
+                ->where('employee_id', $attendance->employee_id)
+                ->whereDate('worked_date', $dateStr)
+                ->whereIn('status', ['approved', 'completed'])
+                ->whereNull('deleted_at')
+                ->first();
+            $this->workRequestCache[$cacheKey] = $workRequest;
         }
-
-        $workRequest = DB::table('holiday_work_requests')
-            ->where('employee_id', $attendance->employee_id)
-            ->whereDate('worked_date', $dateStr)
-            ->whereIn('status', ['approved', 'completed'])
-            ->whereNull('deleted_at')
-            ->first();
 
         if (!$workRequest) {
             return null;
@@ -53,6 +107,11 @@ class AttendancePayableDayResolver
         }
         if (($workRequest->work_type ?? '') === 'weekoff_work') {
             return 'week_off';
+        }
+
+        $employee = $attendance->employee ?: EmployeeM::find($attendance->employee_id);
+        if (!$employee) {
+            return null;
         }
 
         $dayContext = $this->ruleResolver->getDayContext($employee, $dateStr);
@@ -91,10 +150,14 @@ class AttendancePayableDayResolver
         }
 
         if ($isPendingHr || $isMissedPunch) {
-            $hasApprovedReg = DB::table('attendance_regularizations')
-                ->where('attendance_id', $attendance->id)
-                ->where('status', 'approved')
-                ->exists();
+            if ($this->hasPreloadedRegs) {
+                $hasApprovedReg = isset($this->approvedRegCache[(int) $attendance->id]);
+            } else {
+                $hasApprovedReg = DB::table('attendance_regularizations')
+                    ->where('attendance_id', $attendance->id)
+                    ->where('status', 'approved')
+                    ->exists();
+            }
 
             if ($hasApprovedReg) {
                 return $this->row(1.0, 'paid', false, 'Missed punch regularized and approved.');

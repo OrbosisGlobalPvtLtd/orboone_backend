@@ -13,14 +13,14 @@
             <p>Calculation preview uses active salary structure, payroll-ready attendance summaries and approved leave/claim data.</p>
         </div>
         @if(auth()->user() && auth()->user()->hasPermission('enterprise_payroll_run.generate'))
-            <form method="POST" action="{{ route('enterprise-payroll.runs.generate') }}">
+            <form method="POST" action="{{ route('enterprise-payroll.runs.generate') }}" id="payrollGenerateForm">
                 @csrf
                 <input type="hidden" name="month" value="{{ $month }}">
                 <input type="hidden" name="year" value="{{ $year }}">
                 @if(!empty($employee_id))
                     <input type="hidden" name="employee_id" value="{{ $employee_id }}">
                 @endif
-                <button class="ep-btn ep-btn-primary"><i class="fas fa-play"></i> Generate Payroll</button>
+                <button type="submit" id="payrollGenerateBtn" class="ep-btn ep-btn-primary"><i class="fas fa-play"></i> <span>Generate Payroll</span></button>
             </form>
         @endif
     </div>
@@ -147,5 +147,18 @@
             });
         });
     }
+    (function() {
+        var genForm = document.getElementById('payrollGenerateForm');
+        var genBtn = document.getElementById('payrollGenerateBtn');
+        if (genForm && genBtn) {
+            genForm.addEventListener('submit', function() {
+                genBtn.disabled = true;
+                var icon = genBtn.querySelector('i');
+                var label = genBtn.querySelector('span');
+                if (icon) icon.className = 'fas fa-spinner fa-spin';
+                if (label) label.textContent = 'Generating Payroll...';
+            });
+        }
+    })();
 </script>
 @endsection

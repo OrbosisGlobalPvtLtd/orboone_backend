@@ -435,13 +435,22 @@
     }
 
     .ep-table-wrap {
-        overflow: visible !important;
+        width: 100%;
+        overflow-x: auto !important;
+        overflow-y: visible !important;
+        -webkit-overflow-scrolling: touch;
     }
 
-    @media (max-width: 991px) {
-        .ep-table-wrap {
-            overflow-x: auto !important;
-        }
+    #employeeLeavesTable {
+        width: 100% !important;
+    }
+
+    #employeeLeavesTable td.leave-reason-cell {
+        white-space: normal !important;
+        min-width: 190px;
+        max-width: 280px;
+        word-break: break-word;
+        line-height: 1.45;
     }
 
     /* Responsive Leave Details Modal Styles (Matched with Leave Approvals) */

@@ -133,7 +133,7 @@
         min-height: calc(100vh - 80px);
         box-sizing: border-box;
         width: 100%;
-        overflow-x: hidden;
+        /* overflow-x: hidden; */
     }
 
     .premium-hero {
@@ -1390,16 +1390,45 @@
         return res.trim();
     }
 
+    @php
+        $activePtSlabs = \Illuminate\Support\Facades\Schema::hasTable('enterprise_professional_tax_slabs')
+            ? \Illuminate\Support\Facades\DB::table('enterprise_professional_tax_slabs')
+                ->where('is_active', true)
+                ->orderBy('monthly_gross_min')
+                ->get(['monthly_gross_min', 'monthly_gross_max', 'monthly_tax_amount'])
+            : collect();
+    @endphp
+    window.__ptSlabs = @json($activePtSlabs);
+
+    function resolvePtFromSlabs(gross) {
+        if (!gross || gross <= 0 || !Array.isArray(window.__ptSlabs) || window.__ptSlabs.length === 0) {
+            return gross > 15000 ? 200 : 0;
+        }
+        for (let i = 0; i < window.__ptSlabs.length; i++) {
+            const s = window.__ptSlabs[i];
+            const min = parseFloat(s.monthly_gross_min) || 0;
+            const max = s.monthly_gross_max !== null ? parseFloat(s.monthly_gross_max) : null;
+            if (gross >= min && (max === null || gross <= max)) {
+                return parseFloat(s.monthly_tax_amount) || 0;
+            }
+        }
+        return 0;
+    }
+
     // Attach calculation calculation handlers based on template keys
     function attachCalculationListeners(docType) {
         if (docType === 'offer_letter') {
             const grossInput = document.getElementById('field_monthly_gross_salary');
             const ptInput = document.getElementById('field_professional_tax_monthly');
+            let ptManuallyEdited = false;
 
-            const calculate = () => {
+            const calculate = (fromGross = false) => {
                 if (!grossInput) return;
                 const gross = parseFloat(grossInput.value) || 0;
-                const pt = parseFloat(ptInput.value) || 0;
+                if (ptInput && (fromGross || !ptManuallyEdited)) {
+                    ptInput.value = resolvePtFromSlabs(gross).toFixed(2);
+                }
+                const pt = parseFloat(ptInput ? ptInput.value : 0) || 0;
                 
                 if (document.getElementById('field_annual_ctc')) document.getElementById('field_annual_ctc').value = gross * 12;
                 if (document.getElementById('field_basic_monthly')) document.getElementById('field_basic_monthly').value = (gross * 0.50).toFixed(2);
@@ -1411,9 +1440,9 @@
                 if (document.getElementById('field_net_pay_monthly')) document.getElementById('field_net_pay_monthly').value = Math.max(0, gross - pt).toFixed(2);
             };
 
-            if (grossInput) grossInput.addEventListener('input', calculate);
-            if (ptInput) ptInput.addEventListener('input', calculate);
-            if (grossInput) calculate();
+            if (grossInput) grossInput.addEventListener('input', () => calculate(true));
+            if (ptInput) ptInput.addEventListener('input', () => { ptManuallyEdited = true; calculate(false); });
+            if (grossInput) calculate(true);
         } else if (docType === 'salary_certificate') {
             const salaryInput = document.getElementById('field_monthly_salary');
             const calculate = () => {

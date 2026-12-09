@@ -298,9 +298,34 @@
             </div>
         </div>
 
+        <div class="ep-card-filters">
+            <form id="payslipFilterForm" class="row align-items-end ep-form">
+                <div class="col-md-5 mb-2 mb-md-0">
+                    <label for="payslipEmployeeFilter">Employee</label>
+                    <input type="text" id="payslipEmployeeFilter" class="form-control" placeholder="Search by employee name or code...">
+                </div>
+                <div class="col-md-4 mb-2 mb-md-0">
+                    <label for="payslipStatusFilter">Payslip Status</label>
+                    <select id="payslipStatusFilter" class="form-control select2-searchable">
+                        <option value="">All Status</option>
+                        <option value="generated">Generated</option>
+                        <option value="pending">Pending</option>
+                    </select>
+                </div>
+                <div class="col-md-3 d-flex align-items-center" style="gap: 8px;">
+                    <button type="submit" class="ep-btn ep-btn-gradient flex-fill">
+                        <i class="fas fa-search"></i> Search
+                    </button>
+                    <button type="button" id="payslipFilterReset" class="ep-btn ep-btn-light" title="Reset Filters" aria-label="Reset Filters">
+                        <i class="fas fa-undo"></i>
+                    </button>
+                </div>
+            </form>
+        </div>
+
         <div class="ep-card-body p-0">
             <div class="ep-table-wrap">
-                <table class="table ep-table js-orb-datatable">
+                <table class="table ep-table js-orb-datatable" id="payslipDistributionTable">
                     <thead>
                         <tr>
                             <th>S.No.</th>
@@ -430,9 +455,35 @@
         </div>
 
         <div class="collapse" id="calculationBreakdown">
+            <div class="ep-card-filters border-top">
+                <form id="breakdownFilterForm" class="row align-items-end ep-form">
+                    <div class="col-md-5 mb-2 mb-md-0">
+                        <label for="breakdownEmployeeFilter">Employee</label>
+                        <input type="text" id="breakdownEmployeeFilter" class="form-control" placeholder="Search by employee name...">
+                    </div>
+                    <div class="col-md-4 mb-2 mb-md-0">
+                        <label for="breakdownMetricFilter">Filter By</label>
+                        <select id="breakdownMetricFilter" class="form-control select2-searchable">
+                            <option value="">All Employees</option>
+                            <option value="has_lwp">Has LWP (&gt; 0)</option>
+                            <option value="has_absent">Has Absent (&gt; 0)</option>
+                            <option value="has_half_day">Has Half Day (&gt; 0)</option>
+                            <option value="has_paid_leave">Has Paid / Sick Leave (&gt; 0)</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3 d-flex align-items-center" style="gap: 8px;">
+                        <button type="submit" class="ep-btn ep-btn-gradient flex-fill">
+                            <i class="fas fa-search"></i> Search
+                        </button>
+                        <button type="button" id="breakdownFilterReset" class="ep-btn ep-btn-light" title="Reset Filters" aria-label="Reset Filters">
+                            <i class="fas fa-undo"></i>
+                        </button>
+                    </div>
+                </form>
+            </div>
             <div class="ep-card-body p-0 border-top">
                 <div class="ep-table-wrap">
-                    <table class="table ep-table js-orb-datatable">
+                    <table class="table ep-table js-orb-datatable" id="calculationBreakdownTable">
                         <thead>
                             <tr>
                                 <th>S.No.</th>
@@ -482,16 +533,52 @@
 @section('_script')
 <script>
     if (window.jQuery && $.fn.DataTable) {
+        $.fn.dataTable.ext.search.push(function(settings, data) {
+            if (!settings.nTable) return true;
+
+            if (settings.nTable.id === 'payslipDistributionTable') {
+                var empQuery = ($('#payslipEmployeeFilter').val() || '').toLowerCase().trim();
+                var statusFilter = ($('#payslipStatusFilter').val() || '').toLowerCase().trim();
+
+                var empCell = (data[1] || '').toLowerCase();
+                var statusCell = (data[6] || '').toLowerCase();
+
+                if (empQuery && empCell.indexOf(empQuery) === -1) return false;
+                if (statusFilter && statusCell.indexOf(statusFilter) === -1) return false;
+                return true;
+            }
+
+            if (settings.nTable.id === 'calculationBreakdownTable') {
+                var bEmpQuery = ($('#breakdownEmployeeFilter').val() || '').toLowerCase().trim();
+                var bMetric = ($('#breakdownMetricFilter').val() || '').trim();
+
+                var bEmpCell = (data[1] || '').toLowerCase();
+                if (bEmpQuery && bEmpCell.indexOf(bEmpQuery) === -1) return false;
+
+                if (bMetric === 'has_lwp' && !(parseFloat(data[8] || 0) > 0)) return false;
+                if (bMetric === 'has_absent' && !(parseFloat(data[9] || 0) > 0)) return false;
+                if (bMetric === 'has_half_day' && !(parseFloat(data[7] || 0) > 0)) return false;
+                if (bMetric === 'has_paid_leave' && !((parseFloat(data[4] || 0) + parseFloat(data[5] || 0)) > 0)) return false;
+
+                return true;
+            }
+
+            return true;
+        });
+
+        var payslipDt = null;
+        var breakdownDt = null;
         $('.js-orb-datatable').each(function() {
             var $table = $(this);
+            var tableId = $table.attr('id');
             var $wrap = $table.closest('.ep-table-wrap');
             if ($wrap.length) {
                 $wrap.addClass('ep-table-dt-active').css({ 'overflow-x': 'visible', 'overflow': 'visible' });
             }
-            $table.DataTable({
+            var dt = $table.DataTable({
                 pageLength: 25,
                 order: [],
-                searching: false,
+                searching: tableId === 'payslipDistributionTable' || tableId === 'calculationBreakdownTable',
                 lengthChange: true,
                 autoWidth: false,
                 lengthMenu: [[10, 25, 50, 100], [10, 25, 50, 100]],
@@ -507,6 +594,34 @@
                     { extend: 'print', text: '<i class="fas fa-print text-primary"></i> Print', className: 'crud-export-btn' }
                 ]
             });
+
+            if (tableId === 'payslipDistributionTable') {
+                payslipDt = dt;
+            } else if (tableId === 'calculationBreakdownTable') {
+                breakdownDt = dt;
+            }
+        });
+
+        $('#payslipFilterForm').on('submit', function(e) {
+            e.preventDefault();
+            if (payslipDt) payslipDt.draw();
+        });
+
+        $('#payslipFilterReset').on('click', function() {
+            $('#payslipEmployeeFilter').val('');
+            $('#payslipStatusFilter').val('').trigger('change');
+            if (payslipDt) payslipDt.draw();
+        });
+
+        $('#breakdownFilterForm').on('submit', function(e) {
+            e.preventDefault();
+            if (breakdownDt) breakdownDt.draw();
+        });
+
+        $('#breakdownFilterReset').on('click', function() {
+            $('#breakdownEmployeeFilter').val('');
+            $('#breakdownMetricFilter').val('').trigger('change');
+            if (breakdownDt) breakdownDt.draw();
         });
     }
 

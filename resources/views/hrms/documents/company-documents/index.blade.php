@@ -195,122 +195,327 @@
     .policies-grid {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-        gap: 18px;
+        gap: 28px 24px;
+        padding-top: 18px;
     }
 
-    /* Policy Card */
-    .policy-card {
-        background: #ffffff;
-        border: 1px solid #E2E8F0;
-        border-radius: 18px;
-        padding: 20px;
-        display: flex;
-        flex-direction: column;
-        height: 100%;
-        box-shadow: 0 4px 16px rgba(16, 24, 40, 0.04);
-        transition: all 0.22s ease;
-        position: relative;
-    }
-
-    .policy-card:hover {
-        transform: translateY(-3px);
-        border-color: rgba(75, 0, 232, 0.25);
-        box-shadow: 0 12px 28px rgba(75, 0, 232, 0.09);
-    }
-
-    .policy-icon-box {
-        width: 38px;
-        height: 38px;
-        border-radius: 10px;
+    /*
+     * From Uiverse.io by Cobp - https://uiverse.io/Cobp/mighty-pig-13
+     * MIT License, Copyright (c) Cobp (Fabio Cobb)
+     * Adapted for OrboOne HRMS Premium UI Theme (Pure Folder Card)
+     */
+    .policy-card-item {
         display: flex;
         align-items: center;
         justify-content: center;
-        background: rgba(239, 68, 68, 0.08);
-        color: #EF4444;
-        font-size: 16px;
-        flex-shrink: 0;
     }
 
-    .policy-rev-pill {
+    .pf-folder-wrap {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding-top: 14px;
+    }
+
+    .pf-folder-file {
+        position: relative;
+        width: 100%;
+        max-width: 285px;
+        height: 192px;
+        cursor: pointer;
+        transform-origin: bottom;
+        perspective: 1500px;
+        z-index: 10;
+    }
+
+    .pf-work-5 {
+        background-color: #3600AD;
+        width: 100%;
+        height: 100%;
+        transform-origin: top;
+        border-radius: 18px;
+        border-top-left-radius: 0;
+        transition: all 0.3s ease;
+        position: relative;
+    }
+
+    .pf-work-5::after {
+        content: "";
+        position: absolute;
+        bottom: 99%;
+        left: 0;
+        width: 88px;
+        height: 16px;
+        background-color: #3600AD;
+        border-radius: 16px 16px 0 0;
+    }
+
+    .pf-work-5::before {
+        content: "";
+        position: absolute;
+        top: -15px;
+        left: 83.5px;
+        width: 16px;
+        height: 16px;
+        background-color: #3600AD;
+        clip-path: polygon(0 35%, 0% 100%, 50% 100%);
+    }
+
+    .pf-folder-wrap:hover .pf-work-5 {
+        box-shadow: 0 20px 40px rgba(75, 0, 232, 0.25);
+    }
+
+    .pf-work-4,
+    .pf-work-3,
+    .pf-work-2 {
+        position: absolute;
+        inset: 4px;
+        border-radius: 16px;
+        transform-origin: bottom;
+        transition: all 0.3s ease;
+        user-select: none;
+    }
+
+    .pf-work-4 {
+        background-color: #a1a1aa;
+    }
+
+    .pf-work-3 {
+        background-color: #d4d4d8;
+    }
+
+    .pf-work-2 {
+        background-color: #e4e4e7;
+        padding: 14px 16px;
+        display: flex;
+        align-items: flex-start;
+    }
+
+    .pf-sheet-preview {
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .pf-sheet-line {
+        display: block;
+        height: 5px;
+        border-radius: 999px;
+        background: #cbd5e1;
+    }
+
+    .pf-sheet-line-lg { width: 65%; }
+    .pf-sheet-line-md { width: 42%; }
+
+    .pf-folder-wrap:hover .pf-work-4 {
+        transform: rotateX(-20deg);
+    }
+
+    .pf-folder-wrap:hover .pf-work-3 {
+        transform: rotateX(-30deg);
+    }
+
+    .pf-folder-wrap:hover .pf-work-2 {
+        transform: rotateX(-38deg);
+    }
+
+    .pf-work-1 {
+        position: absolute;
+        bottom: 0;
+        width: 100%;
+        height: 184px;
+        background: linear-gradient(to top, var(--orb-primary, #4B00E8) 0%, #9D2EC5 56%, var(--orb-secondary, #FF5252) 100%);
+        border-radius: 18px;
+        border-top-right-radius: 0;
+        transform-origin: bottom;
+        transition: all 0.3s ease;
+        display: flex;
+        align-items: stretch;
+        padding: 16px;
+    }
+
+    .pf-work-1::after {
+        content: "";
+        position: absolute;
+        bottom: 99%;
+        right: 0;
+        width: 164px;
+        height: 16px;
+        background-color: var(--orb-secondary, #FF5252);
+        border-radius: 16px 16px 0 0;
+    }
+
+    .pf-work-1::before {
+        content: "";
+        position: absolute;
+        top: -10px;
+        right: 160px;
+        width: 12px;
+        height: 12px;
+        background-color: var(--orb-secondary, #FF5252);
+        clip-path: polygon(100% 14%, 50% 100%, 100% 100%);
+    }
+
+    .pf-folder-wrap:hover .pf-work-1 {
+        box-shadow: inset 0 20px 40px rgba(255, 82, 82, 0.55), inset 0 -20px 40px rgba(75, 0, 232, 0.78);
+        transform: rotateX(-46deg) translateY(1px);
+    }
+
+    .pf-flap-inner {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        height: 100%;
+    }
+
+    .pf-flap-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        margin-bottom: 10px;
+    }
+
+    .pf-cat-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
         font-size: 9.5px;
         font-weight: 800;
-        color: #64748B;
-        background: #F1F5F9;
-        padding: 4px 8px;
+        letter-spacing: 0.4px;
+        text-transform: uppercase;
+        padding: 4px 9px;
+        border-radius: 8px;
+        background: rgba(255, 255, 255, 0.94);
+        color: var(--orb-primary, #4B00E8);
+        max-width: 140px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+    }
+
+    .pf-rev-pill {
+        font-size: 9px;
+        font-weight: 800;
+        color: #ffffff;
+        background: rgba(255, 255, 255, 0.22);
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        padding: 3px 7px;
         border-radius: 6px;
         text-transform: uppercase;
         font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        flex-shrink: 0;
+        backdrop-filter: blur(4px);
     }
 
-    .policy-card-title {
+    .pf-missing-badge {
+        align-self: flex-start;
+        font-size: 9.5px;
+        font-weight: 800;
+        padding: 2px 8px;
+        border-radius: 6px;
+        background: rgba(255, 255, 255, 0.94);
+        color: #B45309;
+        margin-bottom: 6px;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+    }
+
+    .pf-title {
         font-size: 14.5px;
         font-weight: 800;
-        color: #0F172A;
-        line-height: 1.4;
-        margin-top: 12px;
-        margin-bottom: 16px;
+        color: #ffffff;
+        line-height: 1.38;
+        margin: 0;
         display: -webkit-box;
         -webkit-line-clamp: 2;
         -webkit-box-orient: vertical;
         overflow: hidden;
-        min-height: 40px;
+        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
     }
 
-    .policy-btn-split {
+    .pf-actions {
         display: flex;
+        align-items: center;
+        justify-content: flex-end;
         gap: 8px;
         margin-top: auto;
-        padding-top: 14px;
-        border-top: 1px solid #F1F5F9;
+        padding-top: 10px;
+        border-top: 1px solid rgba(255, 255, 255, 0.22);
     }
 
-    .policy-btn {
-        flex: 1;
-        height: 38px;
+    .pf-btn {
+        width: 36px;
+        height: 36px;
+        flex: 0 0 36px;
         border-radius: 10px;
-        font-size: 12px;
-        font-weight: 750;
+        font-size: 13px;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        gap: 6px;
         cursor: pointer;
         transition: all 0.18s ease;
         text-decoration: none !important;
-        white-space: nowrap;
         border: none;
     }
 
-    .policy-btn-view {
-        background: #F8FAFC;
-        color: #334155;
-        border: 1px solid #E2E8F0;
+    .pf-btn-view {
+        background: rgba(255, 255, 255, 0.94);
+        color: var(--orb-primary, #4B00E8) !important;
+        box-shadow: 0 3px 10px rgba(0, 0, 0, 0.14);
     }
 
-    .policy-btn-view:hover {
-        background: #F1F5F9;
-        color: #0F172A;
-        border-color: #CBD5E1;
-    }
-
-    .policy-btn-download {
-        background: linear-gradient(135deg, var(--orb-primary, #4B00E8), var(--orb-secondary, #FF5252));
-        color: #fff !important;
-        box-shadow: 0 4px 12px rgba(75, 0, 232, 0.15);
-    }
-
-    .policy-btn-download:hover {
+    .pf-btn-view:hover {
+        background: #ffffff;
+        color: #3600AD !important;
         transform: translateY(-1px);
-        box-shadow: 0 6px 16px rgba(75, 0, 232, 0.25);
-        color: #fff !important;
     }
 
-    .policy-btn-disabled {
-        background: #F8FAFC;
-        color: #94A3B8;
-        border: 1px solid #E2E8F0;
+    .pf-btn-download {
+        background: rgba(15, 23, 42, 0.85);
+        color: #ffffff !important;
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+    }
+
+    .pf-btn-download:hover {
+        transform: translateY(-1px);
+        background: #0F172A;
+        box-shadow: 0 6px 14px rgba(0, 0, 0, 0.28);
+        color: #ffffff !important;
+    }
+
+    .pf-btn-delete {
+        width: 36px;
+        height: 36px;
+        flex: 0 0 36px;
+        border-radius: 10px;
+        border: none;
+        background: rgba(255, 255, 255, 0.94);
+        color: #EF4444;
+        font-size: 13px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.18s ease;
+        box-shadow: 0 3px 10px rgba(0, 0, 0, 0.14);
+    }
+
+    .pf-btn-delete:hover {
+        background: #EF4444;
+        color: #ffffff;
+        transform: translateY(-1px);
+    }
+
+    .pf-btn-disabled {
+        background: rgba(255, 255, 255, 0.35);
+        color: rgba(255, 255, 255, 0.75);
         cursor: not-allowed;
-        opacity: 0.75;
     }
 
     /* Comprehensive Responsive Queries */
@@ -401,9 +606,9 @@
             gap: 12px;
         }
 
-        .policy-card {
-            padding: 16px;
-            border-radius: 16px;
+        .pf-card {
+            padding: 14px;
+            border-radius: 18px;
         }
 
         .modal-dialog {

@@ -1274,11 +1274,15 @@ class AttendanceService
     {
         $timezone = $this->attendanceTimezone();
         $now = Carbon::now($timezone);
-        $date = $date ?: $now->toDateString();
+        $datesToProcess = $date
+            ? [Carbon::parse($date, $timezone)->toDateString()]
+            : collect(range(3, 0))->map(fn (int $daysAgo) => $now->copy()->subDays($daysAgo)->toDateString())->all();
+
         $absentType = $this->attendanceType('absent');
         $lwpType = $this->attendanceType('lwp');
         $pendingHrType = $this->attendanceType('pending_hr');
-        $skipTypeIds = AttendanceType::whereIn('code', ['leave', 'holiday', 'week_off', 'punch_blocked'])->pluck('id')->all();
+        $skipTypeIds = AttendanceType::whereIn('code', ['leave', 'holiday', 'week_off', 'absent', 'lwp', 'half_day', 'punch_blocked'])->pluck('id')->all();
+        $eligibilityService = app(EmployeeEligibilityS::class);
         $counts = [
             'dry_run' => $dryRun ? 1 : 0,
             'total_checked' => 0,
@@ -1300,152 +1304,186 @@ class AttendanceService
             return $counts;
         }
 
-        $records = Attendance::with(['attendanceType', 'employee'])
-            ->whereDate('attendance_date', $date)
-            ->whereNotNull('punch_in_time')
-            ->whereNull('punch_out_time')
-            ->where(function ($query) {
-                $query->where('is_blocked', false)->orWhereNull('is_blocked');
-            })
-            ->where(function ($query) {
-                $query->where('is_punch_blocked', false)->orWhereNull('is_punch_blocked');
-            })
-            ->whereNotIn('attendance_type_id', $skipTypeIds)
-            ->get();
+        foreach ($datesToProcess as $targetDate) {
+            $records = Attendance::with(['attendanceType', 'employee'])
+                ->whereDate('attendance_date', $targetDate)
+                ->whereNotNull('punch_in_time')
+                ->whereNull('punch_out_time')
+                ->where(function ($query) {
+                    $query->where('is_blocked', false)->orWhereNull('is_blocked');
+                })
+                ->where(function ($query) {
+                    $query->where('is_punch_blocked', false)->orWhereNull('is_punch_blocked');
+                })
+                ->where(function ($query) {
+                    $query->where('is_missed_punch', false)->orWhereNull('is_missed_punch');
+                })
+                ->where(function ($query) {
+                    $query->where('missed_punch', false)->orWhereNull('missed_punch');
+                })
+                ->where(function ($query) use ($skipTypeIds) {
+                    $query->whereNull('attendance_type_id');
+                    if (! empty($skipTypeIds)) {
+                        $query->orWhereNotIn('attendance_type_id', $skipTypeIds);
+                    }
+                })
+                ->get();
 
-        foreach ($records as $attendance) {
-            $counts['total_checked']++;
-            $employee = $attendance->employee ?: Employee::find($attendance->employee_id);
-            $policy = $employee ? $this->ruleResolver->resolveShiftPolicy($employee, $date, $attendance->attendance_time_id) : null;
+            foreach ($records as $attendance) {
+                $counts['total_checked']++;
+                $employee = $attendance->employee ?: Employee::find($attendance->employee_id);
+                $policy = $employee ? $this->ruleResolver->resolveShiftPolicy($employee, $targetDate, $attendance->attendance_time_id) : null;
 
-            if (! $policy) {
-                $counts['skipped_missing_policy']++;
-                continue;
-            }
+                if (! $employee || ! $eligibilityService->isActive($employee)) {
+                    $counts['skipped_protected_status']++;
+                    continue;
+                }
 
-            if (! $this->missedPunchProcessingDue($date, $policy, $now)) {
-                $counts['skipped_not_due']++;
-                continue;
-            }
+                if (! $policy) {
+                    $counts['skipped_missing_policy']++;
+                    continue;
+                }
 
-            if ($attendance->payroll_processed) {
-                $counts['skipped_payroll_processed']++;
-                continue;
-            }
+                if (! $this->missedPunchProcessingDue($targetDate, $policy, $now)) {
+                    $counts['skipped_not_due']++;
+                    continue;
+                }
 
-            $typeCode = optional($attendance->attendanceType)->code;
-            if (in_array($typeCode, ['leave', 'holiday', 'week_off'], true) || in_array($attendance->attendance_status, ['leave', 'holiday', 'week_off'], true)) {
-                $counts['skipped_protected_status']++;
-                continue;
-            }
+                if ($attendance->payroll_processed) {
+                    $counts['skipped_payroll_processed']++;
+                    continue;
+                }
 
-            if ($attendance->is_blocked || $attendance->is_punch_blocked || in_array($typeCode, ['punch_blocked'], true)) {
-                $counts['skipped_blocked']++;
-                continue;
-            }
+                $typeCode = optional($attendance->attendanceType)->code;
+                $protectedStatuses = ['leave', 'holiday', 'week_off', 'absent', 'lwp', 'half_day', 'missed_punch', 'punch_blocked'];
+                if (
+                    $attendance->is_missed_punch
+                    || $attendance->missed_punch
+                    || in_array($typeCode, $protectedStatuses, true)
+                    || in_array($attendance->attendance_status, $protectedStatuses, true)
+                    || in_array(strtolower((string) $attendance->attendance_source), ['regularization', 'admin_manual', 'admin_override', 'leave_auto'], true)
+                ) {
+                    $counts['skipped_protected_status']++;
+                    continue;
+                }
 
-            if ($this->hasPendingRegularization($attendance, $date)) {
-                $counts['skipped_pending_regularization'] = ($counts['skipped_pending_regularization'] ?? 0) + 1;
-                continue;
-            }
+                if ($attendance->is_blocked || $attendance->is_punch_blocked) {
+                    $counts['skipped_blocked']++;
+                    continue;
+                }
 
-            $missedQuery = AttendanceViolationM::where('employee_id', $attendance->employee_id)
-                ->where('type', 'missed_punch')
-                ->whereYear('violation_date', Carbon::parse($date, $timezone)->year)
-                ->whereMonth('violation_date', Carbon::parse($date, $timezone)->month)
-                ->whereDate('violation_date', '<>', $date);
+                $approvedLeave = $this->ruleResolver->getApprovedLeaveOnDate($employee, $targetDate);
+                if ($approvedLeave && empty($approvedLeave['is_half_day'])) {
+                    $counts['skipped_protected_status']++;
+                    continue;
+                }
 
-            if (Schema::hasColumn('attendance_violations', 'is_consumed')) {
-                $missedQuery->where(function ($q) {
-                    $q->where('is_consumed', false)->orWhereNull('is_consumed');
-                });
-            }
-            if (Schema::hasColumn('attendance_violations', 'policy_action')) {
-                $missedQuery->where(function ($q) {
-                    $q->whereNull('policy_action')->orWhere('policy_action', '!=', 'resolved');
-                });
-            }
+                if (
+                    $this->ruleResolver->hasApprovedRegularizationForDate($employee, $targetDate, $attendance)
+                    || $this->hasPendingRegularization($attendance, $targetDate)
+                ) {
+                    $counts['skipped_pending_regularization'] = ($counts['skipped_pending_regularization'] ?? 0) + 1;
+                    continue;
+                }
 
-            $unconsumedMissed = $missedQuery->orderBy('violation_date', 'asc')->get();
-            $missedCount = $unconsumedMissed->count() + 1;
-
-            $allowedMissedPunches = (int) ($policy->allowed_missed_punches ?? 2);
-            $limitExceeded = $allowedMissedPunches >= 0 && $missedCount > $allowedMissedPunches;
-            $warningIndex = min($missedCount, max(1, $allowedMissedPunches));
-            $missedPunchType = $this->attendanceType('missed_punch');
-            $type = $limitExceeded && $lwpType ? $lwpType : ($missedPunchType ?: ($pendingHrType ?: $attendance->attendanceType ?: $absentType));
-            $reason = $limitExceeded
-                ? "LWP applied because monthly Missed Punch violations reached policy limit. Missed Punch Count : {$missedCount}"
-                : "Missed punch warning {$warningIndex} of {$allowedMissedPunches}. No deduction applied.";
-
-            $updates = $this->attendancePayload([
-                'missed_punch' => true,
-                'is_missed_punch' => true,
-                'missed_punch_reason' => $reason,
-                'attendance_type_id' => $type->id,
-                'attendance_status' => $limitExceeded && $lwpType ? 'lwp' : 'missed_punch',
-                'attendance_source' => 'system_auto',
-                'is_lwp' => $limitExceeded,
-                'lwp_reason' => $limitExceeded ? $reason : null,
-                'punch_out_note' => $reason,
-                'pending_hr_reason' => $limitExceeded ? null : $reason,
-                'is_locked' => $limitExceeded,
-                'is_half_day' => false,
-                'total_work_minutes' => 0,
-                'gross_work_minutes' => 0,
-                'remarks' => $limitExceeded ? $reason : 'Missed punch-out. Regularization required.',
-            ]);
-
-            if ($dryRun) {
-                $counts['would_mark_missed_punch']++;
-                continue;
-            }
-
-            $attendance->fill($updates)->save();
-            $newViolation = null;
-            if ($this->recordAttendanceViolation($attendance, 'missed_punch', $date, [
-                'source' => 'system_auto',
-                'policy_action' => $limitExceeded ? 'lwp' : 'warning',
-                'converted_to_lwp' => $limitExceeded,
-                'remarks' => $reason,
-            ])) {
-                $counts['violations_created']++;
-                $newViolation = AttendanceViolationM::where('attendance_id', $attendance->id)
+                $missedQuery = AttendanceViolationM::where('employee_id', $attendance->employee_id)
                     ->where('type', 'missed_punch')
-                    ->whereDate('violation_date', $date)
-                    ->first();
-            }
+                    ->whereYear('violation_date', Carbon::parse($targetDate, $timezone)->year)
+                    ->whereMonth('violation_date', Carbon::parse($targetDate, $timezone)->month)
+                    ->whereDate('violation_date', '<>', $targetDate);
 
-            if ($limitExceeded) {
-                $toConsume = $unconsumedMissed;
-                if ($newViolation) {
-                    $toConsume->push($newViolation);
+                if (Schema::hasColumn('attendance_violations', 'is_consumed')) {
+                    $missedQuery->where(function ($q) {
+                        $q->where('is_consumed', false)->orWhereNull('is_consumed');
+                    });
                 }
-                foreach ($toConsume as $mv) {
-                    $mvData = [];
-                    if (Schema::hasColumn('attendance_violations', 'is_consumed')) {
-                        $mvData['is_consumed'] = true;
-                    }
-                    if (Schema::hasColumn('attendance_violations', 'consumed_at')) {
-                        $mvData['consumed_at'] = Carbon::now($timezone);
-                    }
-                    if (Schema::hasColumn('attendance_violations', 'penalty_attendance_id')) {
-                        $mvData['penalty_attendance_id'] = $attendance->id;
-                    }
-                    if (Schema::hasColumn('attendance_violations', 'converted_to_lwp')) {
-                        $mvData['converted_to_lwp'] = true;
-                    }
-                    if (! empty($mvData)) {
-                        $mv->update($mvData);
-                    }
+                if (Schema::hasColumn('attendance_violations', 'policy_action')) {
+                    $missedQuery->where(function ($q) {
+                        $q->whereNull('policy_action')->orWhere('policy_action', '!=', 'resolved');
+                    });
                 }
-            }
 
-            $counts['marked_missed_punch']++;
-            if ($limitExceeded && $lwpType) {
-                $counts['marked_lwp']++;
-            } else {
-                $counts['marked_warning']++;
+                $unconsumedMissed = $missedQuery->orderBy('violation_date', 'asc')->get();
+                $missedCount = $unconsumedMissed->count() + 1;
+
+                $allowedMissedPunches = (int) ($policy->allowed_missed_punches ?? 2);
+                $limitExceeded = $allowedMissedPunches >= 0 && $missedCount > $allowedMissedPunches;
+                $warningIndex = min($missedCount, max(1, $allowedMissedPunches));
+                $missedPunchType = $this->attendanceType('missed_punch');
+                $type = $limitExceeded && $lwpType ? $lwpType : ($missedPunchType ?: ($pendingHrType ?: $attendance->attendanceType ?: $absentType));
+                $reason = $limitExceeded
+                    ? "LWP applied because monthly Missed Punch violations reached policy limit. Missed Punch Count : {$missedCount}"
+                    : "Missed punch warning {$warningIndex} of {$allowedMissedPunches}. No deduction applied.";
+
+                $updates = $this->attendancePayload([
+                    'missed_punch' => true,
+                    'is_missed_punch' => true,
+                    'missed_punch_reason' => $reason,
+                    'attendance_type_id' => $type->id,
+                    'attendance_status' => $limitExceeded && $lwpType ? 'lwp' : 'missed_punch',
+                    'attendance_source' => 'system_auto',
+                    'is_lwp' => $limitExceeded,
+                    'lwp_reason' => $limitExceeded ? $reason : null,
+                    'punch_out_note' => $reason,
+                    'pending_hr_reason' => $limitExceeded ? null : $reason,
+                    'is_locked' => $limitExceeded,
+                    'is_half_day' => false,
+                    'total_work_minutes' => 0,
+                    'gross_work_minutes' => 0,
+                    'remarks' => $limitExceeded ? $reason : 'Missed punch-out. Regularization required.',
+                ]);
+
+                if ($dryRun) {
+                    $counts['would_mark_missed_punch']++;
+                    continue;
+                }
+
+                $attendance->fill($updates)->save();
+                $newViolation = null;
+                if ($this->recordAttendanceViolation($attendance, 'missed_punch', $targetDate, [
+                    'source' => 'system_auto',
+                    'policy_action' => $limitExceeded ? 'lwp' : 'warning',
+                    'converted_to_lwp' => $limitExceeded,
+                    'remarks' => $reason,
+                ])) {
+                    $counts['violations_created']++;
+                    $newViolation = AttendanceViolationM::where('attendance_id', $attendance->id)
+                        ->where('type', 'missed_punch')
+                        ->whereDate('violation_date', $targetDate)
+                        ->first();
+                }
+
+                if ($limitExceeded) {
+                    $toConsume = $unconsumedMissed;
+                    if ($newViolation) {
+                        $toConsume->push($newViolation);
+                    }
+                    foreach ($toConsume as $mv) {
+                        $mvData = [];
+                        if (Schema::hasColumn('attendance_violations', 'is_consumed')) {
+                            $mvData['is_consumed'] = true;
+                        }
+                        if (Schema::hasColumn('attendance_violations', 'consumed_at')) {
+                            $mvData['consumed_at'] = Carbon::now($timezone);
+                        }
+                        if (Schema::hasColumn('attendance_violations', 'penalty_attendance_id')) {
+                            $mvData['penalty_attendance_id'] = $attendance->id;
+                        }
+                        if (Schema::hasColumn('attendance_violations', 'converted_to_lwp')) {
+                            $mvData['converted_to_lwp'] = true;
+                        }
+                        if (! empty($mvData)) {
+                            $mv->update($mvData);
+                        }
+                    }
+                }
+
+                $counts['marked_missed_punch']++;
+                if ($limitExceeded && $lwpType) {
+                    $counts['marked_lwp']++;
+                } else {
+                    $counts['marked_warning']++;
+                }
             }
         }
 
@@ -1453,7 +1491,7 @@ class AttendanceService
             $this->finalizeUnresolvedMissedPunches();
         }
 
-        Log::info('HRMS process missed punches completed.', $counts + ['date' => $date]);
+        Log::info('HRMS process missed punches completed.', $counts + ['dates' => $datesToProcess]);
 
         return $counts;
     }

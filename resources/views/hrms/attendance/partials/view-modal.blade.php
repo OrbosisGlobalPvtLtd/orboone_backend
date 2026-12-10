@@ -178,7 +178,10 @@
                     // Linked Leave Request Check
                     $linkedLeave = $attendance->leaveRequest;
                     $isHalfDayLeave = (bool) ($linkedLeave && ($linkedLeave->is_half_day || !empty($linkedLeave->half_day_type)));
-                    $isPaidLeave = (bool) ($linkedLeave && (optional($linkedLeave->leaveType)->is_paid ?? true));
+                    $leavePaidUnits = (float) ($linkedLeave?->paid_days ?? 0) + (float) ($linkedLeave?->sick_days ?? 0) + (float) ($linkedLeave?->comp_off_days ?? 0);
+                    $leaveLwpUnits = (float) ($linkedLeave?->lwp_days ?? 0);
+                    $isConvertedToLwp = (bool) ($linkedLeave && ($linkedLeave->auto_converted_to_lwp || ($leaveLwpUnits > 0 && $leavePaidUnits <= 0)));
+                    $isPaidLeave = (bool) ($linkedLeave && !$isConvertedToLwp && ((optional($linkedLeave->leaveType)->is_paid ?? true) || $leavePaidUnits > 0));
                     $isLeaveApproved = (bool) ($linkedLeave && in_array(strtolower($linkedLeave->status ?? ''), ['approved']));
 
                     $isLeaveSynced = (bool) (
@@ -213,7 +216,9 @@
                             $updateReason = $regReason ?: 'Attendance corrected via Approved Regularization.';
                         }
                     } elseif ($isLeaveSynced) {
-                        $leaveTypeName = optional($linkedLeave?->leaveType)->name ?? 'Paid Leave';
+                        $leaveTypeName = $isConvertedToLwp
+                            ? 'LWP (Converted)'
+                            : (optional($linkedLeave?->leaveType)->name ?? 'Paid Leave');
                         $updateReason = "Approved Leave ({$leaveTypeName})" . ($linkedLeave?->reason ? ": {$linkedLeave->reason}" : '');
                     } else {
                         $updateReason = $attendance->hr_approval_note 

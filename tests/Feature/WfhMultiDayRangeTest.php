@@ -171,7 +171,7 @@ class WfhMultiDayRangeTest extends TestCase
         ]);
 
         // Punch in on 2026-07-21 - should succeed and create attendance
-        $attendanceService = app(\App\Services\HRMS\Attendance\AttendanceS::class);
+        $attendanceService = app(\App\Services\HRMS\Attendance\AttendanceService::class);
         $result = $attendanceService->processPunchIn((int) $this->employee->user_id, 'wfh', null, [], '2026-07-21 09:10:00', null, true);
         $this->assertTrue((bool) ($result['status'] ?? false));
 
@@ -247,7 +247,7 @@ class WfhMultiDayRangeTest extends TestCase
         ]);
 
         // Punch in on 2026-07-20 - should succeed and create attendance
-        $attendanceService = app(\App\Services\HRMS\Attendance\AttendanceS::class);
+        $attendanceService = app(\App\Services\HRMS\Attendance\AttendanceService::class);
         $result = $attendanceService->processPunchIn((int) $this->employee->user_id, 'wfh', null, [], '2026-07-20 09:10:00', null, true);
         $this->assertTrue((bool) ($result['status'] ?? false));
 
@@ -260,13 +260,13 @@ class WfhMultiDayRangeTest extends TestCase
 
     public function test_wfo_employee_unapproved_wfh_attendance_is_blocked(): void
     {
-        $attendanceService = app(\App\Services\HRMS\Attendance\AttendanceS::class);
+        $attendanceService = app(\App\Services\HRMS\Attendance\AttendanceService::class);
 
         // Employee work_mode = wfo, no approved WFH request exists
         $result = $attendanceService->processPunchIn((int) $this->employee->user_id, 'wfh', null, [], null, null, true);
 
         $this->assertSame('error', $result['status']);
-        $this->assertStringContainsString('no approved WFH request exists for today', $result['message']);
+        $this->assertStringContainsStringIgnoringCase('No approved Work From Home request', $result['message']);
     }
 
     public function test_wfo_employee_approved_wfh_range_allows_attendance_and_blocks_after_expiry(): void
@@ -335,7 +335,7 @@ class WfhMultiDayRangeTest extends TestCase
 
         // 2. Permanent WFH employee marking WFH attendance succeeds without any request
         $pWfhEmployee->refresh();
-        $attendanceService = app(\App\Services\HRMS\Attendance\AttendanceS::class);
+        $attendanceService = app(\App\Services\HRMS\Attendance\AttendanceService::class);
         $result = $attendanceService->processPunchIn((int) $pWfhEmployee->user_id, 'wfh', null, [], '2026-07-21 09:10:00', null, true);
 
         $this->assertTrue((bool) ($result['status'] ?? false));

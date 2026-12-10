@@ -9,7 +9,7 @@ use App\Models\HRMS\Attendance\AttendanceTypeM;
 use App\Models\HRMS\Attendance\AttendanceViolationM;
 use App\Models\HRMS\Attendance\WfhRequestM;
 use App\Models\HRMS\Employee\EmployeeM;
-use App\Services\HRMS\Attendance\AttendanceS;
+use App\Services\HRMS\Attendance\AttendanceService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Laravel\Sanctum\Sanctum;
@@ -47,6 +47,12 @@ class AttendancePolicyParityTest extends TestCase
             'is_active' => 1,
         ]);
 
+        \App\Models\HRMS\Employee\EmployeeProfileM::create([
+            'employee_id' => $this->employee->id,
+            'is_profile_completed' => 1,
+            'profile_status' => 'approved',
+        ]);
+
         AttendanceTypeM::firstOrCreate(['code' => 'present'], ['name' => 'Present', 'is_active' => 1]);
         AttendanceTypeM::firstOrCreate(['code' => 'half_day'], ['name' => 'Half Day', 'is_active' => 1]);
         AttendanceTypeM::firstOrCreate(['code' => 'lwp'], ['name' => 'LWP', 'is_active' => 1]);
@@ -71,6 +77,7 @@ class AttendancePolicyParityTest extends TestCase
             'employee_id' => $this->employee->id,
             'attendance_id' => $attendance->id,
             'violation_date' => '2026-06-05',
+            'cycle_month' => '2026-06',
             'type' => 'late_login',
             'source' => 'test',
         ]);
@@ -78,6 +85,7 @@ class AttendancePolicyParityTest extends TestCase
             'employee_id' => $this->employee->id,
             'attendance_id' => $attendance->id,
             'violation_date' => '2026-06-10',
+            'cycle_month' => '2026-06',
             'type' => 'late_login',
             'source' => 'test',
         ]);
@@ -85,11 +93,12 @@ class AttendancePolicyParityTest extends TestCase
             'employee_id' => $this->employee->id,
             'attendance_id' => $attendance->id,
             'violation_date' => '2026-06-20',
+            'cycle_month' => '2026-06',
             'type' => 'early_logout',
             'source' => 'test',
         ]);
 
-        $service = app(AttendanceS::class);
+        $service = app(AttendanceService::class);
         $ref = new \ReflectionClass($service);
         $method = $ref->getMethod('applyCombinedViolationHalfDay');
         $method->setAccessible(true);
@@ -130,7 +139,7 @@ class AttendancePolicyParityTest extends TestCase
             'punch_in_time' => '10:00:00',
         ]);
 
-        $service = app(AttendanceS::class);
+        $service = app(AttendanceService::class);
         Carbon::setTestNow(Carbon::create(2026, 6, 1, 23, 59, 0, 'Asia/Kolkata'));
         $service->processMissedPunches('2026-06-01');
         Carbon::setTestNow(Carbon::create(2026, 6, 2, 23, 59, 0, 'Asia/Kolkata'));

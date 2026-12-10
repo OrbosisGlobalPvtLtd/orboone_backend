@@ -7,7 +7,8 @@ use App\Models\HRMS\Attendance\AttendanceM;
 use App\Models\HRMS\Attendance\AttendanceTimeM;
 use App\Models\HRMS\Attendance\AttendanceTypeM;
 use App\Models\HRMS\Employee\EmployeeM;
-use App\Services\HRMS\Attendance\AttendanceS;
+use App\Models\HRMS\Employee\EmployeeProfileM;
+use App\Services\HRMS\Attendance\AttendanceService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
@@ -43,6 +44,12 @@ class FlexiblePartTimeShiftTest extends TestCase
             'is_active' => 1,
         ]);
 
+        EmployeeProfileM::create([
+            'employee_id' => $this->employee->id,
+            'is_profile_completed' => 1,
+            'profile_status' => 'approved',
+        ]);
+
         $this->flexibleShift = AttendanceTimeM::updateOrCreate(
             ['code' => 'flexible_part_time'],
             [
@@ -64,7 +71,6 @@ class FlexiblePartTimeShiftTest extends TestCase
 
         $policyRuleId = DB::table('attendance_policy_rules')->insertGetId([
             'policy_name' => 'Flexible Part Time Policy',
-            'shift_type' => 'flexible_part_time',
             'required_work_minutes' => 300,
             'half_day_min_minutes' => 180,
             'absent_below_minutes' => 90,
@@ -87,7 +93,7 @@ class FlexiblePartTimeShiftTest extends TestCase
     public function test_flexible_shift_target_punch_out_generated_dynamically(): void
     {
         Carbon::setTestNow('2026-06-01 13:20:00');
-        $service = app(AttendanceS::class);
+        $service = app(AttendanceService::class);
 
         $result = $service->processPunchIn($this->user->id, 'wfo', null, [
             'latitude' => '28.6139',
@@ -106,7 +112,7 @@ class FlexiblePartTimeShiftTest extends TestCase
     public function test_flexible_shift_punch_in_at_any_time_is_never_marked_late(): void
     {
         Carbon::setTestNow('2026-06-01 14:30:00');
-        $service = app(AttendanceS::class);
+        $service = app(AttendanceService::class);
 
         $result = $service->processPunchIn($this->user->id, 'wfo', null, [
             'latitude' => '28.6139',
@@ -122,12 +128,12 @@ class FlexiblePartTimeShiftTest extends TestCase
         $this->assertEquals('19:30:00', $att->target_punch_out_time);
     }
 
-    public function test_flexible_shift_early_logout_creates_violation(): void
+    public function test_flexible_shift_early_logout_evaluates_worked_hours_without_early_violation(): void
     {
         $presentType = AttendanceTypeM::where('code', 'present')->firstOrFail();
-        $service = app(AttendanceS::class);
+        $service = app(AttendanceService::class);
 
-        // Target out is 18:00:00 (13:00 + 300 mins), punch out at 17:00:00 (240 mins worked, 60 mins early out)
+        // Target out is 18:00:00 (13:00 + 300 mins), punch out at 17:00:00 (240 mins worked, below 300 mins required)
         $att = AttendanceM::create([
             'employee_id' => $this->employee->id,
             'user_id' => $this->user->id,
@@ -143,8 +149,10 @@ class FlexiblePartTimeShiftTest extends TestCase
         $service->calculateWorkingHours($att);
         $att->refresh();
 
-        $this->assertTrue((bool) $att->is_early_out);
-        $this->assertEquals(60, (int) $att->early_out_minutes);
+        $this->assertFalse((bool) $att->is_early_out);
+        $this->assertEquals(0, (int) $att->early_out_minutes);
+        $this->assertEquals('half_day', $att->attendance_status);
+        $this->assertEquals(240, (int) $att->total_work_minutes);
 
         $violationExists = DB::table('attendance_violations')
             ->where('employee_id', $this->employee->id)
@@ -152,15 +160,15 @@ class FlexiblePartTimeShiftTest extends TestCase
             ->whereDate('violation_date', '2026-06-02')
             ->exists();
 
-        $this->assertTrue($violationExists);
+        $this->assertFalse($violationExists);
     }
 
-    public function test_flexible_shift_3_early_logout_violations_trigger_half_day(): void
+    public function test_flexible_shift_3_incomplete_days_mark_half_day_directly(): void
     {
         $presentType = AttendanceTypeM::where('code', 'present')->firstOrFail();
-        $service = app(AttendanceS::class);
+        $service = app(AttendanceService::class);
 
-        // 3 days of early logouts (worked 240 mins out of 300 required)
+        // 3 days of incomplete hours (worked 240 mins out of 300 required)
         for ($i = 1; $i <= 3; $i++) {
             $att = AttendanceM::create([
                 'employee_id' => $this->employee->id,
@@ -180,13 +188,13 @@ class FlexiblePartTimeShiftTest extends TestCase
         $this->assertNotNull($lastAtt);
         $this->assertEquals('half_day', $lastAtt->attendance_status);
         $this->assertTrue((bool) $lastAtt->is_half_day);
-        $this->assertStringContainsString('Attendance Discipline', (string) $lastAtt->half_day_reason);
+        $this->assertStringContainsString('Required worked minutes not completed', (string) $lastAtt->half_day_reason);
     }
 
     public function test_flexible_shift_full_working_hours_results_in_present(): void
     {
         $presentType = AttendanceTypeM::where('code', 'present')->firstOrFail();
-        $service = app(AttendanceS::class);
+        $service = app(AttendanceService::class);
 
         // Employee works 315 minutes (5.25 hrs), required is 300 mins
         $att = AttendanceM::create([
@@ -214,7 +222,7 @@ class FlexiblePartTimeShiftTest extends TestCase
     public function test_flexible_shift_partial_working_hours_results_in_half_day(): void
     {
         $presentType = AttendanceTypeM::where('code', 'present')->firstOrFail();
-        $service = app(AttendanceS::class);
+        $service = app(AttendanceService::class);
 
         // Employee works 210 minutes (3.5 hrs), half_day_min is 180, required is 300
         $att = AttendanceM::create([
@@ -240,7 +248,7 @@ class FlexiblePartTimeShiftTest extends TestCase
     public function test_flexible_shift_insufficient_working_hours_results_in_lwp(): void
     {
         $presentType = AttendanceTypeM::where('code', 'present')->firstOrFail();
-        $service = app(AttendanceS::class);
+        $service = app(AttendanceService::class);
 
         // Employee works 60 minutes (1 hr), absent_below is 90 mins
         $att = AttendanceM::create([
@@ -266,7 +274,7 @@ class FlexiblePartTimeShiftTest extends TestCase
     public function test_flexible_shift_does_not_accumulate_late_or_early_violations(): void
     {
         $presentType = AttendanceTypeM::where('code', 'present')->firstOrFail();
-        $service = app(AttendanceS::class);
+        $service = app(AttendanceService::class);
 
         // 3 days with odd punch times
         for ($i = 1; $i <= 3; $i++) {
@@ -290,7 +298,7 @@ class FlexiblePartTimeShiftTest extends TestCase
     public function test_shift_change_applies_immediately_to_future_punches_without_affecting_historical_attendance(): void
     {
         $presentType = AttendanceTypeM::where('code', 'present')->firstOrFail();
-        $service = app(AttendanceS::class);
+        $service = app(AttendanceService::class);
 
         $generalShift = AttendanceTimeM::where('code', 'general_shift')->first() ?: AttendanceTimeM::first();
 
@@ -315,7 +323,7 @@ class FlexiblePartTimeShiftTest extends TestCase
             DB::table('employee_policy_assignments')->insert([
                 'employee_id' => $this->employee->id,
                 'policy_type' => 'attendance',
-                'policy_id' => DB::table('attendance_policy_rules')->where('shift_type', 'flexible_part_time')->value('id'),
+                'policy_id' => DB::table('attendance_policy_rules')->where('policy_name', 'Flexible Part Time Policy')->value('id'),
                 'effective_from' => '2026-06-01',
                 'is_active' => 1,
                 'created_at' => now(),
@@ -343,7 +351,7 @@ class FlexiblePartTimeShiftTest extends TestCase
     public function test_same_day_shift_change_preserves_policy_used_at_punch_in(): void
     {
         $presentType = AttendanceTypeM::where('code', 'present')->firstOrFail();
-        $service = app(AttendanceS::class);
+        $service = app(AttendanceService::class);
         $generalShift = AttendanceTimeM::where('code', 'general_shift')->first() ?: AttendanceTimeM::first();
 
         // 10:00 AM: Employee Punches In under General Shift
@@ -363,7 +371,7 @@ class FlexiblePartTimeShiftTest extends TestCase
             DB::table('employee_policy_assignments')->insert([
                 'employee_id' => $this->employee->id,
                 'policy_type' => 'attendance',
-                'policy_id' => DB::table('attendance_policy_rules')->where('shift_type', 'flexible_part_time')->value('id'),
+                'policy_id' => DB::table('attendance_policy_rules')->where('policy_name', 'Flexible Part Time Policy')->value('id'),
                 'effective_from' => '2026-06-15',
                 'is_active' => 1,
                 'created_at' => now(),
@@ -378,6 +386,6 @@ class FlexiblePartTimeShiftTest extends TestCase
 
         // Must preserve attendance_time_id set at punch in
         $this->assertEquals($generalShift?->id, $att->attendance_time_id);
-        $this->assertEquals(480, (int) $att->total_work_minutes);
+        $this->assertEquals(420, (int) $att->total_work_minutes);
     }
 }

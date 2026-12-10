@@ -59,12 +59,12 @@ class LeaveAllocationStageTest extends TestCase
             Carbon::parse('2026-06-15', 'Asia/Kolkata')
         );
 
-        $this->assertSame(15.0, (float) $allocation->total_allocated);
-        $this->assertSame(11.0, (float) $allocation->paid_allocated);
-        $this->assertSame(4.0, (float) $allocation->sick_allocated);
+        $this->assertSame(14.58, (float) $allocation->total_allocated);
+        $this->assertSame(10.5, (float) $allocation->paid_allocated);
+        $this->assertSame(4.08, (float) $allocation->sick_allocated);
     }
 
-    public function test_permanent_proration_uses_fixed_integer_mapping_for_september_and_december(): void
+    public function test_permanent_proration_uses_unrounded_monthly_formula(): void
     {
         $employeeSept = $this->makeEmployee('permanent', '2026-09-02');
         $employeeSept->confirmation_date = '2026-09-02';
@@ -77,9 +77,9 @@ class LeaveAllocationStageTest extends TestCase
             'permanent',
             Carbon::parse('2026-09-02', 'Asia/Kolkata')
         );
-        $this->assertSame(8.0, (float) $sept->total_allocated);
+        $this->assertSame(8.33, (float) $sept->total_allocated);
         $this->assertSame(6.0, (float) $sept->paid_allocated);
-        $this->assertSame(2.0, (float) $sept->sick_allocated);
+        $this->assertSame(2.33, (float) $sept->sick_allocated);
 
         $employeeDec = $this->makeEmployee('permanent', '2026-12-01');
         $dec = app(LeaveAllocationService::class)->generateForEmployee(
@@ -89,9 +89,9 @@ class LeaveAllocationStageTest extends TestCase
             'permanent',
             Carbon::parse('2026-12-01', 'Asia/Kolkata')
         );
-        $this->assertSame(2.0, (float) $dec->total_allocated);
-        $this->assertSame(1.0, (float) $dec->paid_allocated);
-        $this->assertSame(1.0, (float) $dec->sick_allocated);
+        $this->assertSame(2.08, (float) $dec->total_allocated);
+        $this->assertSame(1.5, (float) $dec->paid_allocated);
+        $this->assertSame(0.58, (float) $dec->sick_allocated);
 
         $employeeDec31 = $this->makeEmployee('permanent', '2026-12-31');
         $dec31 = app(LeaveAllocationService::class)->generateForEmployee(
@@ -101,7 +101,7 @@ class LeaveAllocationStageTest extends TestCase
             'permanent',
             Carbon::parse('2026-12-31', 'Asia/Kolkata')
         );
-        $this->assertSame(2.0, (float) $dec31->total_allocated);
+        $this->assertSame(2.08, (float) $dec31->total_allocated);
     }
 
     public function test_stage_allocation_is_idempotent(): void

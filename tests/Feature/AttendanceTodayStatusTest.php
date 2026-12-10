@@ -8,6 +8,7 @@ use App\Models\HRMS\Employee\EmployeeM;
 use App\Models\HRMS\Employee\EmployeeProfileM;
 use App\Models\HRMS\Attendance\AttendanceM as Attendance;
 use App\Models\HRMS\Attendance\AttendanceLocationM;
+use App\Services\HRMS\Attendance\AttendanceService;
 use App\Models\HRMS\Attendance\AttendanceTypeM as AttendanceType;
 use App\Models\HRMS\Attendance\AttendanceTimeM as AttendanceTime;
 use Illuminate\Support\Facades\DB;
@@ -227,7 +228,7 @@ class AttendanceTodayStatusTest extends TestCase
 
         $response->assertStatus(422)
             ->assertJsonPath('success', false)
-            ->assertJsonPath('message', 'You are outside the allowed office location.')
+            ->assertJsonPath('message', 'You are outside the office location. Please move inside the office premises and try again.')
             ->assertJsonPath('data.allowed_radius_meters', 100);
     }
 
@@ -304,7 +305,7 @@ class AttendanceTodayStatusTest extends TestCase
 
         $response->assertStatus(422)
             ->assertJsonPath('success', false)
-            ->assertJsonPath('message', 'Location is required for WFO punch-out.');
+            ->assertJsonPath('message', 'Location permission is required for Work From Office attendance. Please enable location services and try again.');
     }
 
     public function test_wfo_punch_out_outside_radius_fails(): void
@@ -334,7 +335,7 @@ class AttendanceTodayStatusTest extends TestCase
 
         $response->assertStatus(422)
             ->assertJsonPath('success', false)
-            ->assertJsonPath('message', 'You are outside the allowed office location.')
+            ->assertJsonPath('message', 'You are outside the office location. Please move inside the office premises and try again.')
             ->assertJsonPath('data.allowed_radius_meters', 100);
     }
 
@@ -419,7 +420,7 @@ class AttendanceTodayStatusTest extends TestCase
 
         // 2. Next day / Day-end fallback should resolve to absent
         Carbon::setTestNow(Carbon::create(2026, 5, 21, 12, 0, 0, 'Asia/Kolkata'));
-        $resolved = resolve(\App\Services\HRMS\Attendance\AttendanceS::class)->resolveFinalStatus($attendance);
+        $resolved = resolve(AttendanceService::class)->resolveFinalStatus($attendance);
         $this->assertEquals('absent', $resolved['status_code']);
 
         // 3. Same-day unlocked via status only (scenario like Row ID 153 with present type id 1)
@@ -427,7 +428,7 @@ class AttendanceTodayStatusTest extends TestCase
         $attendance->refresh();
         $attendance->is_admin_unlocked = false;
         $attendance->attendance_status = 'unlocked';
-        $resolvedStatus = resolve(\App\Services\HRMS\Attendance\AttendanceS::class)->resolveFinalStatus($attendance);
+        $resolvedStatus = resolve(AttendanceService::class)->resolveFinalStatus($attendance);
         $this->assertEquals('awaiting_punch_in', $resolvedStatus['status_code']);
         $this->assertEquals('Awaiting Punch In', $resolvedStatus['status_name']);
     }
@@ -450,7 +451,7 @@ class AttendanceTodayStatusTest extends TestCase
             'is_locked' => true,
         ]);
 
-        $counts = app(\App\Services\HRMS\Attendance\AttendanceS::class)
+        $counts = app(\App\Services\HRMS\Attendance\AttendanceService::class)
             ->autoCloseBlockedAttendance('2026-05-20');
 
         $attendance->refresh();
@@ -488,7 +489,7 @@ class AttendanceTodayStatusTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $counts = app(\App\Services\HRMS\Attendance\AttendanceS::class)
+        $counts = app(AttendanceService::class)
             ->autoCloseBlockedAttendance('2026-05-20');
 
         $attendance->refresh();
@@ -513,10 +514,9 @@ class AttendanceTodayStatusTest extends TestCase
             'device' => 'Mobile',
         ]);
 
-        $blockTimeStr = \Carbon\Carbon::parse(\App\Models\HRMS\Attendance\AttendancePolicyRuleM::find(1)?->block_after_time ?? '11:15:00')->format('h:i A');
         $response->assertStatus(422)
             ->assertJsonPath('success', false)
-            ->assertJsonPath('message', "Punch in is blocked after {$blockTimeStr}. Please contact HR/Admin.");
+            ->assertJsonPath('message', "Punch-in window has closed for today's shift.");
 
         // Assert that a blocked_punch violation was created
         $this->assertDatabaseHas('attendance_violations', [
@@ -616,7 +616,7 @@ class AttendanceTodayStatusTest extends TestCase
         Carbon::setTestNow(Carbon::create(2026, 5, 21, 0, 5, 0, 'Asia/Kolkata'));
 
         // Run auto close blocked/absent attendance
-        $counts = app(\App\Services\HRMS\Attendance\AttendanceS::class)
+        $counts = app(\App\Services\HRMS\Attendance\AttendanceService::class)
             ->autoCloseBlockedAttendance('2026-05-20');
 
         // Check count
@@ -642,7 +642,7 @@ class AttendanceTodayStatusTest extends TestCase
         Carbon::setTestNow(Carbon::create(2026, 5, 20, 19, 5, 0, 'Asia/Kolkata'));
 
         // Run auto close blocked/absent attendance
-        $counts = app(\App\Services\HRMS\Attendance\AttendanceS::class)
+        $counts = app(\App\Services\HRMS\Attendance\AttendanceService::class)
             ->autoCloseBlockedAttendance('2026-05-20');
 
         // Check count

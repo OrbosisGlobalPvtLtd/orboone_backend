@@ -232,15 +232,26 @@ class AttendanceViolationResolverService
                 $targetAttendance = $lastViolation ? ($lastViolation->attendance ?: Attendance::find($lastViolation->attendance_id)) : $triggerAttendance;
 
                 if ($targetAttendance) {
+                    $isUnpaid = $this->eligibilityService->isUnpaidIntern($employee);
                     $reason = "{$disciplineLimit} attendance violations completed. Includes Late/Early Logout. (Attendance Discipline limit reached)";
 
                     if ($disciplineAction === 'lwp') {
-                        $targetAttendance->update([
-                            'is_lwp' => true,
-                            'attendance_status' => 'lwp',
-                            'lwp_reason' => $reason,
-                        ]);
-                        $typeObj = AttendanceTypeM::where('code', 'lwp')->first();
+                        if ($isUnpaid) {
+                            $targetAttendance->update([
+                                'is_lwp' => false,
+                                'attendance_status' => 'leave',
+                                'lwp_reason' => null,
+                                'remarks' => $reason,
+                            ]);
+                            $typeObj = AttendanceTypeM::where('code', 'leave')->first();
+                        } else {
+                            $targetAttendance->update([
+                                'is_lwp' => true,
+                                'attendance_status' => 'lwp',
+                                'lwp_reason' => $reason,
+                            ]);
+                            $typeObj = AttendanceTypeM::where('code', 'lwp')->first();
+                        }
                         if ($typeObj) {
                             $targetAttendance->update(['attendance_type_id' => $typeObj->id]);
                         }
@@ -265,7 +276,7 @@ class AttendanceViolationResolverService
                             'status' => 'converted',
                             'resolved_at' => now(),
                             'converted_to_half_day' => ($disciplineAction === 'half_day'),
-                            'converted_to_lwp' => ($disciplineAction === 'lwp'),
+                            'converted_to_lwp' => ($disciplineAction === 'lwp' && ! $isUnpaid),
                             'penalty_attendance_id' => $targetAttendance->id,
                         ]);
                     }
@@ -374,9 +385,12 @@ class AttendanceViolationResolverService
                 $targetAttendanceMissed = $lastMissedViolation ? ($lastMissedViolation->attendance ?: Attendance::find($lastMissedViolation->attendance_id)) : $triggerAttendance;
 
                 if ($targetAttendanceMissed) {
+                    $isUnpaidMissed = $this->eligibilityService->isUnpaidIntern($employee);
                     $reason = $missedPunchAction === 'half_day'
                         ? "Half Day applied because monthly Missed Punch violations reached policy limit. Missed Punch Count : {$missedPunchLimit}"
-                        : "LWP applied because monthly Missed Punch violations reached policy limit. Missed Punch Count : {$missedPunchLimit}";
+                        : ($isUnpaidMissed
+                            ? "Leave marked because monthly Missed Punch violations reached policy limit. Missed Punch Count : {$missedPunchLimit}"
+                            : "LWP applied because monthly Missed Punch violations reached policy limit. Missed Punch Count : {$missedPunchLimit}");
 
                     if ($missedPunchAction === 'half_day') {
                         $targetAttendanceMissed->update([
@@ -385,6 +399,17 @@ class AttendanceViolationResolverService
                             'half_day_reason' => $reason,
                         ]);
                         $typeObj = AttendanceTypeM::where('code', 'half_day')->first();
+                        if ($typeObj) {
+                            $targetAttendanceMissed->update(['attendance_type_id' => $typeObj->id]);
+                        }
+                    } elseif ($isUnpaidMissed) {
+                        $targetAttendanceMissed->update([
+                            'is_lwp' => false,
+                            'attendance_status' => 'leave',
+                            'lwp_reason' => null,
+                            'remarks' => $reason,
+                        ]);
+                        $typeObj = AttendanceTypeM::where('code', 'leave')->first();
                         if ($typeObj) {
                             $targetAttendanceMissed->update(['attendance_type_id' => $typeObj->id]);
                         }
@@ -408,7 +433,7 @@ class AttendanceViolationResolverService
                             'status' => 'converted',
                             'resolved_at' => now(),
                             'converted_to_half_day' => ($missedPunchAction === 'half_day'),
-                            'converted_to_lwp' => ($missedPunchAction === 'lwp'),
+                            'converted_to_lwp' => ($missedPunchAction === 'lwp' && ! $isUnpaidMissed),
                             'penalty_attendance_id' => $targetAttendanceMissed->id,
                         ]);
                     }

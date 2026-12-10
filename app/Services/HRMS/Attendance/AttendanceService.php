@@ -1280,6 +1280,7 @@ class AttendanceService
 
         $absentType = $this->attendanceType('absent');
         $lwpType = $this->attendanceType('lwp');
+        $leaveType = $this->attendanceType('leave');
         $pendingHrType = $this->attendanceType('pending_hr');
         $skipTypeIds = AttendanceType::whereIn('code', ['leave', 'holiday', 'week_off', 'absent', 'lwp', 'half_day', 'punch_blocked'])->pluck('id')->all();
         $eligibilityService = app(EmployeeEligibilityS::class);
@@ -1410,20 +1411,37 @@ class AttendanceService
                 $limitExceeded = $allowedMissedPunches >= 0 && $missedCount > $allowedMissedPunches;
                 $warningIndex = min($missedCount, max(1, $allowedMissedPunches));
                 $missedPunchType = $this->attendanceType('missed_punch');
-                $type = $limitExceeded && $lwpType ? $lwpType : ($missedPunchType ?: ($pendingHrType ?: $attendance->attendanceType ?: $absentType));
-                $reason = $limitExceeded
-                    ? "LWP applied because monthly Missed Punch violations reached policy limit. Missed Punch Count : {$missedCount}"
-                    : "Missed punch warning {$warningIndex} of {$allowedMissedPunches}. No deduction applied.";
+                $isUnpaidEmployee = $eligibilityService->isUnpaidIntern($employee);
+                $applyLwp = $limitExceeded && ! $isUnpaidEmployee;
+
+                if ($limitExceeded) {
+                    if ($isUnpaidEmployee && $leaveType) {
+                        $type = $leaveType;
+                        $targetStatus = 'leave';
+                        $reason = "Leave marked because monthly Missed Punch violations reached policy limit. Missed Punch Count : {$missedCount}";
+                        $policyAction = 'leave';
+                    } else {
+                        $type = $lwpType ?: ($missedPunchType ?: ($pendingHrType ?: $attendance->attendanceType ?: $absentType));
+                        $targetStatus = $lwpType ? 'lwp' : 'missed_punch';
+                        $reason = "LWP applied because monthly Missed Punch violations reached policy limit. Missed Punch Count : {$missedCount}";
+                        $policyAction = 'lwp';
+                    }
+                } else {
+                    $type = $missedPunchType ?: ($pendingHrType ?: $attendance->attendanceType ?: $absentType);
+                    $targetStatus = 'missed_punch';
+                    $reason = "Missed punch warning {$warningIndex} of {$allowedMissedPunches}. No deduction applied.";
+                    $policyAction = 'warning';
+                }
 
                 $updates = $this->attendancePayload([
                     'missed_punch' => true,
                     'is_missed_punch' => true,
                     'missed_punch_reason' => $reason,
                     'attendance_type_id' => $type->id,
-                    'attendance_status' => $limitExceeded && $lwpType ? 'lwp' : 'missed_punch',
+                    'attendance_status' => $targetStatus,
                     'attendance_source' => 'system_auto',
-                    'is_lwp' => $limitExceeded,
-                    'lwp_reason' => $limitExceeded ? $reason : null,
+                    'is_lwp' => $applyLwp,
+                    'lwp_reason' => $applyLwp ? $reason : null,
                     'punch_out_note' => $reason,
                     'pending_hr_reason' => $limitExceeded ? null : $reason,
                     'is_locked' => $limitExceeded,
@@ -1442,8 +1460,8 @@ class AttendanceService
                 $newViolation = null;
                 if ($this->recordAttendanceViolation($attendance, 'missed_punch', $targetDate, [
                     'source' => 'system_auto',
-                    'policy_action' => $limitExceeded ? 'lwp' : 'warning',
-                    'converted_to_lwp' => $limitExceeded,
+                    'policy_action' => $policyAction,
+                    'converted_to_lwp' => $applyLwp,
                     'remarks' => $reason,
                 ])) {
                     $counts['violations_created']++;
@@ -1470,7 +1488,7 @@ class AttendanceService
                             $mvData['penalty_attendance_id'] = $attendance->id;
                         }
                         if (Schema::hasColumn('attendance_violations', 'converted_to_lwp')) {
-                            $mvData['converted_to_lwp'] = true;
+                            $mvData['converted_to_lwp'] = $applyLwp;
                         }
                         if (! empty($mvData)) {
                             $mv->update($mvData);

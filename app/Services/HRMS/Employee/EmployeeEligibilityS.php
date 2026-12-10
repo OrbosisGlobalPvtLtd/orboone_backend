@@ -201,6 +201,22 @@ class EmployeeEligibilityS
     }
 
     /**
+     * Check whether an employee is an unpaid intern (excluded from payroll/LWP).
+     */
+    public function isUnpaidIntern($employee): bool
+    {
+        if (! is_object($employee)) {
+            return false;
+        }
+
+        $stage = strtolower(trim((string) ($employee->employee_stage ?? '')));
+        $isPaidIntern = (int) ($employee->is_paid_intern ?? 1);
+        $actualSalary = (float) ($employee->actual_salary ?? 0);
+
+        return $stage === 'internship' && ($isPaidIntern === 0 || $actualSalary <= 0);
+    }
+
+    /**
      * Payroll Eligibility: Skips Profile Pending, Exit Completed, Terminated, Unpaid Interns,
      * and employees whose onboarding/hire date is after the specified payroll period.
      */
@@ -211,11 +227,7 @@ class EmployeeEligibilityS
         }
 
         if (is_object($employee)) {
-            $stage = strtolower(trim((string) ($employee->employee_stage ?? '')));
-            $isPaidIntern = (int) ($employee->is_paid_intern ?? 1);
-            $actualSalary = (float) ($employee->actual_salary ?? 0);
-
-            if ($stage === 'internship' && ($isPaidIntern === 0 || $actualSalary <= 0)) {
+            if ($this->isUnpaidIntern($employee)) {
                 return false;
             }
 

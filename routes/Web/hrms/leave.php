@@ -62,6 +62,7 @@ Route::middleware(['auth', 'check.access'])->group(function () {
     Route::get('/comp-offs', [CompOffC::class, 'index'])->middleware('permission:leave.comp_off.view_all|leave.comp_off.view_own|leave.comp_off.view|leave.comp_off.manage')->name('hrms.comp_offs.index');
     Route::post('/comp-offs/grant', [CompOffC::class, 'grantManual'])->middleware('permission:leave.comp_off.manage')->name('hrms.comp_offs.grant');
     Route::put('/comp-offs/{id}', [CompOffC::class, 'update'])->middleware('permission:leave.comp_off.manage')->name('hrms.comp_offs.update');
+    Route::delete('/comp-offs/{id}', [CompOffC::class, 'destroy'])->middleware('permission:leave.comp_off.manage')->name('hrms.comp_offs.destroy');
     Route::post('/comp-offs/holiday-work/{id}/approve', [CompOffC::class, 'approveHolidayWork'])->middleware('permission:leave.comp_off.manage')->name('hrms.comp_offs.holiday_work.approve');
     Route::post('/comp-offs/expire', [CompOffC::class, 'expire'])->middleware('permission:leave.comp_off.manage')->name('hrms.comp_offs.expire');
 

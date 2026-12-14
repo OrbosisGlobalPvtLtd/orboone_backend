@@ -190,6 +190,7 @@ class EnterpriseAttendanceLeaveResolverS
         $saturdayOffDays = 0.0;
         $sundayOffDays = 0.0;
         $missedPunchWarningDays = 0.0;
+        $approvedLeaveDates = null;
 
         $payableResolver = $this->payableResolver ??= app(AttendancePayableDayResolver::class);
         foreach ($attendances as $attendance) {
@@ -243,7 +244,19 @@ class EnterpriseAttendanceLeaveResolverS
                 if ($isSat) $saturdayOffDays += 1.0;
                 elseif ($isSun) $sundayOffDays += 1.0;
             } elseif (str_contains($label, 'leave') || $attendance->leave_request_id) {
-                // Synced leave records are accounted for accurately via approvedLeaveDays() below
+                // Synced leave records are accounted for accurately via approvedLeaveDays() below.
+                // Fallback for HR/admin override leave rows without a linked leave_request_id.
+                if (
+                    ! $attendance->leave_request_id
+                    && ! $attendance->is_lwp
+                    && $attendance->attendance_source === 'admin_override'
+                    && str_contains($label, 'leave')
+                ) {
+                    $approvedLeaveDates ??= $this->approvedLeaveDateSet($employee->id, $start->toDateString(), $end->toDateString());
+                    if (! isset($approvedLeaveDates[$attDate->toDateString()])) {
+                        $days['paid_leave_days'] += 1;
+                    }
+                }
             } else {
                 $days['present_days'] += 1;
             }
@@ -350,6 +363,32 @@ class EnterpriseAttendanceLeaveResolverS
             'comp_off_days' => (float) ($totals['comp_off_days'] ?? 0),
             'lwp_days' => (float) ($totals['lwp_days'] ?? 0),
         ];
+    }
+
+    /**
+     * Dates already covered by approved leave_requests in the given range,
+     * used to prevent double-counting when attendances.leave_request_id is null.
+     */
+    private function approvedLeaveDateSet(int $employeeId, string $startDate, string $endDate): array
+    {
+        $this->hasLeaveTables ??= (Schema::hasTable('leave_requests') && Schema::hasTable('leave_request_dates'));
+        if (! $this->hasLeaveTables) {
+            return [];
+        }
+
+        $dates = DB::table('leave_request_dates')
+            ->join('leave_requests', 'leave_request_dates.leave_request_id', '=', 'leave_requests.id')
+            ->where('leave_request_dates.employee_id', $employeeId)
+            ->whereBetween('leave_request_dates.leave_date', [$startDate, $endDate])
+            ->where('leave_requests.status', 'approved')
+            ->pluck('leave_request_dates.leave_date');
+
+        $set = [];
+        foreach ($dates as $d) {
+            $set[Carbon::parse($d)->toDateString()] = true;
+        }
+
+        return $set;
     }
 
     private function payableDays(array $days): float

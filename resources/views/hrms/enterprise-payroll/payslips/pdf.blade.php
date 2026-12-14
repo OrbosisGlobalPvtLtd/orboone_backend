@@ -423,7 +423,7 @@
         $leaveParts[] = $fmtDays($slDays) . ' SL';
     }
     if ($coDays > 0) {
-        $leaveParts[] = $fmtDays($coDays) . ' CO';
+        $leaveParts[] = $fmtDays($coDays) . ' Comp Off';
     }
     $displayedPaidLeave = !empty($leaveParts) ? implode(' | ', $leaveParts) : '-';
 
@@ -603,7 +603,7 @@
                         $convertedHalfDay = $dbEoViolations->where('converted_to_half_day', 1)->isNotEmpty();
 
                         $eoDeductionVal = (float)$earlyOutDedAmount;
-                        if ($eoDeductionVal <= 0 && $halfDayDedAmount > 0 && ($convertedHalfDay || $halfDaysCount > 0)) {
+                        if ($eoDeductionVal <= 0 && $halfDayDedAmount > 0 && $convertedHalfDay) {
                             $eoDeductionVal = $halfDayDedAmount;
                         }
                     @endphp

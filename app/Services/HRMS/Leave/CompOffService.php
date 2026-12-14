@@ -746,13 +746,16 @@ class CompOffService
             $remainingByLot = [];
             foreach ($lots as $lot) {
                 $lotId = (int) $lot->id;
-                $balance = $earnedByLot[$lotId];
+                $totalBalance = $earnedByLot[$lotId];
+                $balanceAtDate = $earnedByLot[$lotId];
                 foreach ($movementsByLot[$lotId] ?? [] as $movement) {
+                    $totalBalance = bcadd($totalBalance, $movement['amount'], 6);
                     if ($movement['effective_date'] <= $dateKey) {
-                        $balance = bcadd($balance, $movement['amount'], 6);
+                        $balanceAtDate = bcadd($balanceAtDate, $movement['amount'], 6);
                     }
                 }
-                $remainingByLot[$lotId] = bcsub($balance, $plannedByLot[$lotId] ?? '0.000000', 6);
+                $effectiveBalance = bccomp($totalBalance, $balanceAtDate, 6) < 0 ? $totalBalance : $balanceAtDate;
+                $remainingByLot[$lotId] = bcsub($effectiveBalance, $plannedByLot[$lotId] ?? '0.000000', 6);
                 if (bccomp($remainingByLot[$lotId], '0.000000', 6) < 0) {
                     throw new \DomainException("Comp-Off credit {$lotId} has a negative calculated balance.");
                 }

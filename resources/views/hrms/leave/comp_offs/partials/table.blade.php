@@ -231,11 +231,11 @@
                                     </td>
 
                                     @if(!empty($canManageCompOff))
-                                    <td class="text-center no-export">
-                                        <div class="leave-action-wrap justify-content-center d-flex align-items-center">
+                                    <td class="text-center no-export" style="white-space: nowrap;">
+                                        <div class="d-inline-flex align-items-center justify-content-center" style="flex-wrap: nowrap; gap: 6px;">
                                             <button type="button"
                                                 class="btn btn-sm btn-primary d-inline-flex align-items-center justify-content-center btn-edit-comp-off"
-                                                style="border-radius:8px; width:30px; height:30px; padding:0; box-shadow:0 4px 10px rgba(75,0,232,.15);"
+                                                style="border-radius:8px; width:30px; height:30px; padding:0; flex-shrink:0; box-shadow:0 4px 10px rgba(75,0,232,.15);"
                                                 data-id="{{ $compOff->id }}"
                                                 data-employee="{{ $employeeName }}"
                                                 data-code="{{ $employeeCode }}"
@@ -248,6 +248,18 @@
                                                 title="Edit Comp-Off">
                                                 <i class="fas fa-edit" style="font-size:12px;"></i>
                                             </button>
+                                            @php
+                                                $canDeleteCompOff = strtolower((string) ($compOff->status ?? '')) !== 'used' && empty($compOff->used_against_leave_request_id);
+                                            @endphp
+                                            @if($canDeleteCompOff)
+                                            <form method="POST" action="{{ route('hrms.comp_offs.destroy', $compOff->id) }}" class="d-inline-flex m-0" style="flex-shrink:0;" onsubmit="return confirm('Delete this Comp-Off record for {{ addslashes($employeeName) }}?');">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center justify-content-center" style="width:30px; height:30px; border-radius:8px; padding:0;" title="Delete Comp-Off">
+                                                    <i class="fas fa-trash-alt" style="font-size:12px;"></i>
+                                                </button>
+                                            </form>
+                                            @endif
                                         </div>
                                     </td>
                                     @endif

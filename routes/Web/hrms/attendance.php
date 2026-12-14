@@ -37,6 +37,7 @@ Route::middleware(['auth', 'check.access', 'check.profile.complete'])
         Route::post('/', [AttendancesC::class, 'store'])->name('store');
         Route::put('/', [AttendancesC::class, 'update'])->name('update');
         Route::delete('/', [AttendancesC::class, 'destroy'])->name('destroy');
+        Route::get('/leave-balance-preview', [AttendancesC::class, 'leaveBalancePreview'])->name('leave-balance-preview');
 
         Route::post('/unlock', [AttendancesC::class, 'unlock'])->middleware('permission:attendance.blocked.unlock')->name('unlock');
         Route::post('/admin/punch-in', [AttendancesC::class, 'adminPunchIn'])->name('admin.punch-in');

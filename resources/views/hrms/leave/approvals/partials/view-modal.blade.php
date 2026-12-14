@@ -463,81 +463,81 @@
                 @endif
 
                 <!-- Approval Workflow Timeline with Clean Card Highlights -->
-                <div class="mb-1 p-3 rounded-lg border bg-white" style="border-radius: 10px; border-color: #E2E8F0 !important; box-shadow: 0 1px 3px rgba(15,23,42,0.03);">
-                    <div class="d-flex align-items-center mb-2.5" style="gap: 6px;">
-                        <i class="fas fa-stream" style="font-size: 11px; color: var(--orb-primary);"></i>
-                        <span class="text-muted font-weight-bold uppercase" style="font-size: 10px; letter-spacing: 0.5px;">APPROVAL WORKFLOW TIMELINE</span>
+                <div class="mb-2 bg-white border" style="padding: 16px 18px; border-radius: 12px; border-color: #E2E8F0 !important; box-shadow: 0 1px 3px rgba(15,23,42,0.04);">
+                    <div class="d-flex align-items-center" style="gap: 8px; margin-bottom: 14px;">
+                        <i class="fas fa-stream" style="font-size: 12px; color: var(--orb-primary);"></i>
+                        <span class="text-muted font-weight-bold text-uppercase" style="font-size: 10.5px; letter-spacing: 0.6px;">APPROVAL WORKFLOW TIMELINE</span>
                     </div>
                     
-                    <div class="approval-timeline" style="position: relative; padding-left: 24px;">
+                    <div class="approval-timeline" style="position: relative; padding-left: 36px;">
                         <!-- Connecting vertical line -->
-                        <div style="position: absolute; top: 12px; bottom: 12px; left: 10px; width: 2px; background: #E2E8F0;"></div>
+                        <div style="position: absolute; top: 14px; bottom: 18px; left: 11px; width: 2px; background: #E2E8F0;"></div>
 
                         <!-- Step 1: Submission -->
                         <div class="timeline-step" style="position: relative; margin-bottom: 12px;">
-                            <div style="position: absolute; left: -24px; top: 2px; width: 20px; height: 20px; border-radius: 50%; background: #10B981; color: #FFF; display: flex; align-items: center; justify-content: center; font-size: 9.5px; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);">
+                            <div style="position: absolute; left: -36px; top: 12px; width: 24px; height: 24px; border-radius: 50%; background: #10B981; color: #FFF; display: flex; align-items: center; justify-content: center; font-size: 10px; box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.14);">
                                 <i class="fas fa-check"></i>
                             </div>
-                            <div class="p-2.5 rounded-lg bg-white" style="border: 1px solid #E2E8F0; border-left: 3px solid #10B981; border-radius: 8px;">
-                                <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap: 4px;">
-                                    <strong class="text-dark font-weight-bold" style="font-size: 12.5px;">Leave Request Submitted</strong>
-                                    <span class="badge badge-light border text-success font-weight-bold" style="font-size: 9.5px;">✓ Completed</span>
+                            <div class="bg-white" style="padding: 11px 14px; border: 1px solid #E2E8F0; border-left: 3.5px solid #10B981; border-radius: 10px; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);">
+                                <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap: 8px;">
+                                    <strong class="text-dark font-weight-bold" style="font-size: 13px;">Leave Request Submitted</strong>
+                                    <span class="badge font-weight-bold" style="background: #ECFDF5; color: #059669; border: 1px solid #A7F3D0; padding: 4px 10px; border-radius: 999px; font-size: 10px;">✓ Completed</span>
                                 </div>
-                                <div class="text-muted mt-0.5" style="font-size: 10.5px; word-break: break-word;">Submitted by <strong>{{ $lr->display_name }}</strong> &bull; {{ !empty($lr->created_at) ? \Carbon\Carbon::parse($lr->created_at)->format('d M Y, h:i A') : '—' }}</div>
+                                <div class="text-muted" style="font-size: 11.5px; margin-top: 4px; word-break: break-word;">Submitted by <strong class="text-dark">{{ $lr->display_name }}</strong> &bull; {{ !empty($lr->created_at) ? \Carbon\Carbon::parse($lr->created_at)->format('d M Y, h:i A') : '—' }}</div>
                             </div>
                         </div>
 
                         <!-- Step 2: Manager Approval -->
                         <div class="timeline-step" style="position: relative; margin-bottom: 12px;">
                             @if(!$hasManager)
-                                <div style="position: absolute; left: -24px; top: 2px; width: 20px; height: 20px; border-radius: 50%; background: #94A3B8; color: #FFF; display: flex; align-items: center; justify-content: center; font-size: 9.5px;">
+                                <div style="position: absolute; left: -36px; top: 12px; width: 24px; height: 24px; border-radius: 50%; background: #94A3B8; color: #FFF; display: flex; align-items: center; justify-content: center; font-size: 10px; box-shadow: 0 0 0 4px rgba(148, 163, 184, 0.14);">
                                     <i class="fas fa-minus"></i>
                                 </div>
-                                <div class="p-2.5 rounded-lg bg-white" style="border: 1px solid #E2E8F0; border-left: 3px solid #94A3B8; border-radius: 8px;">
-                                    <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap: 4px;">
-                                        <strong class="text-muted font-weight-bold" style="font-size: 12.5px;">— Manager Approval Not Required</strong>
-                                        <span class="badge badge-light border text-muted font-weight-bold" style="font-size: 9.5px;">Bypassed</span>
+                                <div style="padding: 11px 14px; background: #F8FAFC; border: 1px solid #E2E8F0; border-left: 3.5px solid #94A3B8; border-radius: 10px;">
+                                    <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap: 8px;">
+                                        <strong class="font-weight-bold" style="font-size: 13px; color: #475569;">Manager Approval Not Required</strong>
+                                        <span class="badge font-weight-bold" style="background: #F1F5F9; color: #64748B; border: 1px solid #CBD5E1; padding: 4px 10px; border-radius: 999px; font-size: 10px;">Bypassed</span>
                                     </div>
-                                    <div class="text-muted mt-0.5" style="font-size: 10.5px;">No Reporting Manager assigned to employee</div>
+                                    <div class="text-muted" style="font-size: 11.5px; margin-top: 4px;">No Reporting Manager assigned to employee</div>
                                 </div>
                             @elseif($mgrApproved)
-                                <div style="position: absolute; left: -24px; top: 2px; width: 20px; height: 20px; border-radius: 50%; background: #10B981; color: #FFF; display: flex; align-items: center; justify-content: center; font-size: 9.5px; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);">
+                                <div style="position: absolute; left: -36px; top: 12px; width: 24px; height: 24px; border-radius: 50%; background: #10B981; color: #FFF; display: flex; align-items: center; justify-content: center; font-size: 10px; box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.14);">
                                     <i class="fas fa-check"></i>
                                 </div>
-                                <div class="p-2.5 rounded-lg bg-white" style="border: 1px solid #E2E8F0; border-left: 3px solid #10B981; border-radius: 8px;">
-                                    <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap: 4px;">
-                                        <strong class="text-dark font-weight-bold" style="font-size: 12.5px;">✓ Manager Approved</strong>
-                                        <span class="badge badge-light border text-success font-weight-bold" style="font-size: 9.5px;">✓ Approved</span>
+                                <div class="bg-white" style="padding: 11px 14px; border: 1px solid #E2E8F0; border-left: 3.5px solid #10B981; border-radius: 10px; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);">
+                                    <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap: 8px;">
+                                        <strong class="text-dark font-weight-bold" style="font-size: 13px;">Manager Approved</strong>
+                                        <span class="badge font-weight-bold" style="background: #ECFDF5; color: #059669; border: 1px solid #A7F3D0; padding: 4px 10px; border-radius: 999px; font-size: 10px;">✓ Approved</span>
                                     </div>
-                                    <div class="text-muted mt-0.5" style="font-size: 10.5px; word-break: break-word;">Approved by <strong>{{ $lr->manager_approver_name ?? 'Reporting Manager' }}</strong> @if(!empty($lr->manager_approved_at)) &bull; {{ \Carbon\Carbon::parse($lr->manager_approved_at)->format('d M Y, h:i A') }} @endif</div>
+                                    <div class="text-muted" style="font-size: 11.5px; margin-top: 4px; word-break: break-word;">Approved by <strong class="text-dark">{{ $lr->manager_approver_name ?? 'Reporting Manager' }}</strong> @if(!empty($lr->manager_approved_at)) &bull; {{ \Carbon\Carbon::parse($lr->manager_approved_at)->format('d M Y, h:i A') }} @endif</div>
                                     @if(!empty($lr->manager_note))
-                                        <div class="text-muted small mt-1 italic" style="font-size: 10px; background: #F8FAFC; padding: 4px 8px; border-radius: 4px; border: 1px solid #E2E8F0; word-break: break-word;">Note: "{{ $lr->manager_note }}"</div>
+                                        <div class="text-muted" style="font-size: 11px; margin-top: 8px; background: #F8FAFC; padding: 6px 10px; border-radius: 6px; border: 1px solid #E2E8F0; word-break: break-word;">Note: "{{ $lr->manager_note }}"</div>
                                     @endif
                                 </div>
                             @elseif($mgrRejected)
-                                <div style="position: absolute; left: -24px; top: 2px; width: 20px; height: 20px; border-radius: 50%; background: #EF4444; color: #FFF; display: flex; align-items: center; justify-content: center; font-size: 9.5px; box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15);">
+                                <div style="position: absolute; left: -36px; top: 12px; width: 24px; height: 24px; border-radius: 50%; background: #EF4444; color: #FFF; display: flex; align-items: center; justify-content: center; font-size: 10px; box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.14);">
                                     <i class="fas fa-times"></i>
                                 </div>
-                                <div class="p-2.5 rounded-lg bg-white" style="border: 1px solid #FCA5A5; border-left: 3px solid #EF4444; border-radius: 8px;">
-                                    <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap: 4px;">
-                                        <strong class="text-danger font-weight-bold" style="font-size: 12.5px;">✕ Manager Rejected</strong>
-                                        <span class="badge font-weight-bold" style="background: #FEE2E2; color: #991B1B; font-size: 9.5px;">Rejected</span>
+                                <div class="bg-white" style="padding: 11px 14px; border: 1px solid #FCA5A5; border-left: 3.5px solid #EF4444; border-radius: 10px;">
+                                    <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap: 8px;">
+                                        <strong class="text-danger font-weight-bold" style="font-size: 13px;">Manager Rejected</strong>
+                                        <span class="badge font-weight-bold" style="background: #FEE2E2; color: #991B1B; border: 1px solid #FCA5A5; padding: 4px 10px; border-radius: 999px; font-size: 10px;">Rejected</span>
                                     </div>
-                                    <div class="text-danger mt-0.5" style="font-size: 10.5px; word-break: break-word;">Rejected by <strong>{{ $lr->rejected_by_name ?? 'Manager' }}</strong> @if(!empty($lr->approved_at)) &bull; {{ \Carbon\Carbon::parse($lr->approved_at)->format('d M Y, h:i A') }} @endif</div>
+                                    <div class="text-danger" style="font-size: 11.5px; margin-top: 4px; word-break: break-word;">Rejected by <strong>{{ $lr->rejected_by_name ?? 'Manager' }}</strong> @if(!empty($lr->approved_at)) &bull; {{ \Carbon\Carbon::parse($lr->approved_at)->format('d M Y, h:i A') }} @endif</div>
                                     @if(!empty($lr->rejection_reason))
-                                        <div class="text-muted small mt-1 italic" style="font-size: 10px; background: #FEF2F2; padding: 4px 8px; border-radius: 4px; border: 1px solid #FCA5A5; word-break: break-word;">Reason: "{{ $lr->rejection_reason }}"</div>
+                                        <div class="text-muted" style="font-size: 11px; margin-top: 8px; background: #FEF2F2; padding: 6px 10px; border-radius: 6px; border: 1px solid #FCA5A5; word-break: break-word;">Reason: "{{ $lr->rejection_reason }}"</div>
                                     @endif
                                 </div>
                             @else
-                                <div style="position: absolute; left: -24px; top: 2px; width: 20px; height: 20px; border-radius: 50%; background: #F59E0B; color: #FFF; display: flex; align-items: center; justify-content: center; font-size: 9.5px; box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2);">
+                                <div style="position: absolute; left: -36px; top: 12px; width: 24px; height: 24px; border-radius: 50%; background: #F59E0B; color: #FFF; display: flex; align-items: center; justify-content: center; font-size: 10px; box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.18);">
                                     <i class="fas fa-hourglass-half"></i>
                                 </div>
-                                <div class="p-2.5 rounded-lg bg-white" style="border: 1px solid #E2E8F0; border-left: 3px solid #F59E0B; border-radius: 8px;">
-                                    <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap: 4px;">
-                                        <strong class="text-dark font-weight-bold" style="font-size: 12.5px;"> Manager Approval Pending</strong>
-                                        <span class="badge font-weight-bold" style="background: #FEF3C7; color: #92400E; font-size: 9.5px;">Pending Manager</span>
+                                <div class="bg-white" style="padding: 11px 14px; border: 1px solid #FDE68A; border-left: 3.5px solid #F59E0B; border-radius: 10px; background: #FFFBEB !important;">
+                                    <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap: 8px;">
+                                        <strong class="text-dark font-weight-bold" style="font-size: 13px;">Manager Approval Pending</strong>
+                                        <span class="badge font-weight-bold" style="background: #FEF3C7; color: #92400E; border: 1px solid #FCD34D; padding: 4px 10px; border-radius: 999px; font-size: 10px;">Pending Manager</span>
                                     </div>
-                                    <div class="text-muted mt-0.5" style="font-size: 10.5px;">Pending Reporting Manager review</div>
+                                    <div class="text-muted" style="font-size: 11.5px; margin-top: 4px;">Pending Reporting Manager review</div>
                                 </div>
                             @endif
                         </div>
@@ -545,70 +545,70 @@
                         <!-- Step 3: HR Approval -->
                         <div class="timeline-step" style="position: relative;">
                             @if($hrApproved)
-                                <div style="position: absolute; left: -24px; top: 2px; width: 20px; height: 20px; border-radius: 50%; background: #10B981; color: #FFF; display: flex; align-items: center; justify-content: center; font-size: 9.5px; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);">
+                                <div style="position: absolute; left: -36px; top: 12px; width: 24px; height: 24px; border-radius: 50%; background: #10B981; color: #FFF; display: flex; align-items: center; justify-content: center; font-size: 10px; box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.14);">
                                     <i class="fas fa-check-double"></i>
                                 </div>
-                                <div class="p-2.5 rounded-lg bg-white" style="border: 1px solid #E2E8F0; border-left: 3px solid #10B981; border-radius: 8px;">
-                                    <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap: 4px;">
-                                        <strong class="text-dark font-weight-bold" style="font-size: 12.5px;">✓ HR Final Approved</strong>
-                                        <span class="badge badge-light border text-success font-weight-bold" style="font-size: 9.5px;">✓ Finalized</span>
+                                <div class="bg-white" style="padding: 11px 14px; border: 1px solid #E2E8F0; border-left: 3.5px solid #10B981; border-radius: 10px; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);">
+                                    <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap: 8px;">
+                                        <strong class="text-dark font-weight-bold" style="font-size: 13px;">HR Final Approved</strong>
+                                        <span class="badge font-weight-bold" style="background: #ECFDF5; color: #059669; border: 1px solid #A7F3D0; padding: 4px 10px; border-radius: 999px; font-size: 10px;">✓ Finalized</span>
                                     </div>
-                                    <div class="text-muted mt-0.5" style="font-size: 10.5px; word-break: break-word;">Approved by <strong>{{ $lr->hr_approver_name ?? 'HR Admin' }}</strong> @if(!empty($lr->hr_approved_at)) &bull; {{ \Carbon\Carbon::parse($lr->hr_approved_at)->format('d M Y, h:i A') }} @endif</div>
+                                    <div class="text-muted" style="font-size: 11.5px; margin-top: 4px; word-break: break-word;">Approved by <strong class="text-dark">{{ $lr->hr_approver_name ?? 'HR Admin' }}</strong> @if(!empty($lr->hr_approved_at)) &bull; {{ \Carbon\Carbon::parse($lr->hr_approved_at)->format('d M Y, h:i A') }} @endif</div>
                                     @if(!empty($lr->hr_note))
-                                        <div class="text-muted small mt-1 italic" style="font-size: 10px; background: #F8FAFC; padding: 4px 8px; border-radius: 4px; border: 1px solid #E2E8F0; word-break: break-word;">Note: "{{ $lr->hr_note }}"</div>
+                                        <div class="text-muted" style="font-size: 11px; margin-top: 8px; background: #F8FAFC; padding: 6px 10px; border-radius: 6px; border: 1px solid #E2E8F0; word-break: break-word;">Note: "{{ $lr->hr_note }}"</div>
                                     @endif
                                 </div>
                             @elseif($stLower === 'void')
-                                <div style="position: absolute; left: -24px; top: 2px; width: 20px; height: 20px; border-radius: 50%; background: #64748B; color: #FFF; display: flex; align-items: center; justify-content: center; font-size: 9.5px; box-shadow: 0 0 0 3px rgba(100, 116, 139, 0.15);">
+                                <div style="position: absolute; left: -36px; top: 12px; width: 24px; height: 24px; border-radius: 50%; background: #64748B; color: #FFF; display: flex; align-items: center; justify-content: center; font-size: 10px; box-shadow: 0 0 0 4px rgba(100, 116, 139, 0.14);">
                                     <i class="fas fa-ban"></i>
                                 </div>
-                                <div class="p-2.5 rounded-lg bg-white" style="border: 1px solid #CBD5E1; border-left: 3px solid #64748B; border-radius: 8px;">
-                                    <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap: 4px;">
-                                        <strong class="text-secondary font-weight-bold" style="font-size: 12.5px;">⚪ Null & Void (Reversed)</strong>
-                                        <span class="badge font-weight-bold" style="background: #F1F5F9; color: #475569; font-size: 9.5px;">Null & Void</span>
+                                <div style="padding: 11px 14px; background: #F8FAFC; border: 1px solid #CBD5E1; border-left: 3.5px solid #64748B; border-radius: 10px;">
+                                    <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap: 8px;">
+                                        <strong class="text-secondary font-weight-bold" style="font-size: 13px;">Null & Void (Reversed)</strong>
+                                        <span class="badge font-weight-bold" style="background: #F1F5F9; color: #475569; border: 1px solid #CBD5E1; padding: 4px 10px; border-radius: 999px; font-size: 10px;">Null & Void</span>
                                     </div>
-                                    <div class="text-muted mt-0.5" style="font-size: 10.5px; word-break: break-word;">Voided by <strong>{{ $lr->hr_approver_name ?? $lr->rejected_by_name ?? 'HR Admin' }}</strong> @if(!empty($lr->approved_at)) &bull; {{ \Carbon\Carbon::parse($lr->approved_at)->format('d M Y, h:i A') }} @endif</div>
+                                    <div class="text-muted" style="font-size: 11.5px; margin-top: 4px; word-break: break-word;">Voided by <strong class="text-dark">{{ $lr->hr_approver_name ?? $lr->rejected_by_name ?? 'HR Admin' }}</strong> @if(!empty($lr->approved_at)) &bull; {{ \Carbon\Carbon::parse($lr->approved_at)->format('d M Y, h:i A') }} @endif</div>
                                     @if(!empty($lr->hr_note))
-                                        <div class="text-muted small mt-1 italic" style="font-size: 10px; background: #F8FAFC; padding: 4px 8px; border-radius: 4px; border: 1px solid #E2E8F0; word-break: break-word;">Void Note: "{{ $lr->hr_note }}"</div>
+                                        <div class="text-muted" style="font-size: 11px; margin-top: 8px; background: #FFFFFF; padding: 6px 10px; border-radius: 6px; border: 1px solid #E2E8F0; word-break: break-word;">Void Note: "{{ $lr->hr_note }}"</div>
                                     @elseif(!empty($lr->rejection_reason))
-                                        <div class="text-muted small mt-1 italic" style="font-size: 10px; background: #F8FAFC; padding: 4px 8px; border-radius: 4px; border: 1px solid #E2E8F0; word-break: break-word;">Void Note: "{{ $lr->rejection_reason }}"</div>
+                                        <div class="text-muted" style="font-size: 11px; margin-top: 8px; background: #FFFFFF; padding: 6px 10px; border-radius: 6px; border: 1px solid #E2E8F0; word-break: break-word;">Void Note: "{{ $lr->rejection_reason }}"</div>
                                     @endif
                                 </div>
                             @elseif($hrRejected)
-                                <div style="position: absolute; left: -24px; top: 2px; width: 20px; height: 20px; border-radius: 50%; background: #EF4444; color: #FFF; display: flex; align-items: center; justify-content: center; font-size: 9.5px; box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15);">
+                                <div style="position: absolute; left: -36px; top: 12px; width: 24px; height: 24px; border-radius: 50%; background: #EF4444; color: #FFF; display: flex; align-items: center; justify-content: center; font-size: 10px; box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.14);">
                                     <i class="fas fa-times"></i>
                                 </div>
-                                <div class="p-2.5 rounded-lg bg-white" style="border: 1px solid #FCA5A5; border-left: 3px solid #EF4444; border-radius: 8px;">
-                                    <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap: 4px;">
-                                        <strong class="text-danger font-weight-bold" style="font-size: 12.5px;">✕ HR Rejected</strong>
-                                        <span class="badge font-weight-bold" style="background: #FEE2E2; color: #991B1B; font-size: 9.5px;">Rejected</span>
+                                <div class="bg-white" style="padding: 11px 14px; border: 1px solid #FCA5A5; border-left: 3.5px solid #EF4444; border-radius: 10px;">
+                                    <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap: 8px;">
+                                        <strong class="text-danger font-weight-bold" style="font-size: 13px;">HR Rejected</strong>
+                                        <span class="badge font-weight-bold" style="background: #FEE2E2; color: #991B1B; border: 1px solid #FCA5A5; padding: 4px 10px; border-radius: 999px; font-size: 10px;">Rejected</span>
                                     </div>
-                                    <div class="text-danger mt-0.5" style="font-size: 10.5px; word-break: break-word;">Rejected by <strong>{{ $lr->rejected_by_name ?? 'HR Admin' }}</strong> @if(!empty($lr->approved_at)) &bull; {{ \Carbon\Carbon::parse($lr->approved_at)->format('d M Y, h:i A') }} @endif</div>
+                                    <div class="text-danger" style="font-size: 11.5px; margin-top: 4px; word-break: break-word;">Rejected by <strong>{{ $lr->rejected_by_name ?? 'HR Admin' }}</strong> @if(!empty($lr->approved_at)) &bull; {{ \Carbon\Carbon::parse($lr->approved_at)->format('d M Y, h:i A') }} @endif</div>
                                     @if(!empty($lr->rejection_reason))
-                                        <div class="text-muted small mt-1 italic" style="font-size: 10px; background: #FEF2F2; padding: 4px 8px; border-radius: 4px; border: 1px solid #FCA5A5; word-break: break-word;">Reason: "{{ $lr->rejection_reason }}"</div>
+                                        <div class="text-muted" style="font-size: 11px; margin-top: 8px; background: #FEF2F2; padding: 6px 10px; border-radius: 6px; border: 1px solid #FCA5A5; word-break: break-word;">Reason: "{{ $lr->rejection_reason }}"</div>
                                     @endif
                                 </div>
                             @elseif($mgrApproved || !$hasManager)
-                                <div style="position: absolute; left: -24px; top: 2px; width: 20px; height: 20px; border-radius: 50%; background: var(--orb-primary); color: #FFF; display: flex; align-items: center; justify-content: center; font-size: 9.5px; box-shadow: 0 0 0 3px rgba(75, 0, 232, 0.25);">
+                                <div style="position: absolute; left: -36px; top: 12px; width: 24px; height: 24px; border-radius: 50%; background: var(--orb-primary); color: #FFF; display: flex; align-items: center; justify-content: center; font-size: 10px; box-shadow: 0 0 0 4px rgba(75, 0, 232, 0.2);">
                                     <i class="fas fa-hourglass-half"></i>
                                 </div>
-                                <div class="p-2.5 rounded-lg bg-white" style="border: 1px solid #E2E8F0; border-left: 3px solid var(--orb-primary); border-radius: 8px;">
-                                    <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap: 4px;">
-                                        <strong class="font-weight-bold" style="font-size: 12.5px; color: var(--orb-primary);">🔵 HR Approval Pending</strong>
-                                        <span class="badge font-weight-bold" style="background: #EEF2FF; color: var(--orb-primary); border: 1px solid #C7D2FE; font-size: 9.5px;">Action Required</span>
+                                <div style="padding: 11px 14px; background: #F5F3FF; border: 1px solid #DDD6FE; border-left: 3.5px solid var(--orb-primary); border-radius: 10px;">
+                                    <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap: 8px;">
+                                        <strong class="font-weight-bold" style="font-size: 13px; color: var(--orb-primary);">HR Approval Pending</strong>
+                                        <span class="badge font-weight-bold" style="background: #FFFFFF; color: var(--orb-primary); border: 1px solid #C4B5FD; padding: 4px 10px; border-radius: 999px; font-size: 10px;">Action Required</span>
                                     </div>
-                                    <div class="text-muted mt-0.5" style="font-size: 10.5px;">Pending HR approval</div>
+                                    <div class="text-muted" style="font-size: 11.5px; margin-top: 4px;">Pending HR approval</div>
                                 </div>
                             @else
-                                <div style="position: absolute; left: -24px; top: 2px; width: 20px; height: 20px; border-radius: 50%; background: #F1F5F9; color: #94A3B8; border: 1px solid #CBD5E1; display: flex; align-items: center; justify-content: center; font-size: 9.5px;">
+                                <div style="position: absolute; left: -36px; top: 12px; width: 24px; height: 24px; border-radius: 50%; background: #F1F5F9; color: #94A3B8; border: 1px solid #CBD5E1; display: flex; align-items: center; justify-content: center; font-size: 10px;">
                                     <i class="far fa-circle"></i>
                                 </div>
-                                <div class="p-2.5 rounded-lg bg-white" style="border: 1px solid #E2E8F0; border-left: 3px solid #CBD5E1; border-radius: 8px;">
-                                    <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap: 4px;">
-                                        <strong class="text-muted font-weight-bold" style="font-size: 12.5px;">○ HR Approval</strong>
-                                        <span class="badge badge-light border text-muted font-weight-bold" style="font-size: 9.5px;">Awaiting Manager</span>
+                                <div style="padding: 11px 14px; background: #F8FAFC; border: 1px solid #E2E8F0; border-left: 3.5px solid #CBD5E1; border-radius: 10px;">
+                                    <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap: 8px;">
+                                        <strong class="text-muted font-weight-bold" style="font-size: 13px;">HR Approval</strong>
+                                        <span class="badge font-weight-bold" style="background: #F1F5F9; color: #64748B; border: 1px solid #CBD5E1; padding: 4px 10px; border-radius: 999px; font-size: 10px;">Awaiting Manager</span>
                                     </div>
-                                    <div class="text-muted mt-0.5" style="font-size: 10.5px;">Waiting for Manager approval</div>
+                                    <div class="text-muted" style="font-size: 11.5px; margin-top: 4px;">Waiting for Manager approval</div>
                                 </div>
                             @endif
                         </div>

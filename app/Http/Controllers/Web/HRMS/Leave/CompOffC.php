@@ -17,6 +17,8 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class CompOffC extends Controller
@@ -602,5 +604,73 @@ class CompOffC extends Controller
         }
 
         return back()->with('success', 'Comp-off record updated successfully.');
+    }
+
+    public function destroy(Request $request, $id)
+    {
+        $user = Auth::user();
+        abort_unless($user, 401);
+        $roleId = (int) ($user->system_role_id ?? $user->role_id ?? 0);
+        $roleName = strtolower($user->role->name ?? '');
+
+        $isExplicitAdmin = (method_exists($user, 'isSuperAdmin') && $user->isSuperAdmin())
+            || in_array($roleId, [1, 2, 3], true)
+            || in_array($roleName, ['super_admin', 'super admin', 'admin', 'hr_admin', 'hr admin', 'hr', 'human resources'], true);
+
+        $isEmployee = ($roleId === 7 || $roleName === 'employee' || (method_exists($user, 'isEmployee') && $user->isEmployee())) && ! $isExplicitAdmin;
+
+        abort_if($isEmployee, 403, 'Unauthorized action.');
+        abort_unless($isExplicitAdmin || $this->userHasPermission('leave.comp_off.manage'), 403, 'Unauthorized action.');
+
+        try {
+            DB::transaction(function () use ($id): void {
+                $compOff = CompOffM::query()->lockForUpdate()->findOrFail($id);
+
+                $hasDebitTx = Schema::hasTable('leave_comp_off_transactions')
+                    && DB::table('leave_comp_off_transactions')
+                        ->where('comp_off_id', $compOff->id)
+                        ->where('transaction_type', 'debit')
+                        ->exists();
+
+                if (strtolower((string) $compOff->status) === 'used' || $compOff->used_against_leave_request_id || $hasDebitTx) {
+                    throw new \RuntimeException('This Comp-Off has already been used in a leave request and cannot be deleted.');
+                }
+
+                if (Schema::hasTable('leave_comp_off_transactions')) {
+                    DB::table('leave_comp_off_transactions')
+                        ->where('comp_off_id', $compOff->id)
+                        ->delete();
+                }
+
+                $workedDate = Carbon::parse($compOff->worked_date, 'Asia/Kolkata');
+                $earnedDays = (float) ($compOff->earned_days ?? 0);
+
+                $allocation = LeaveAllocationM::query()
+                    ->where('employee_id', $compOff->employee_id)
+                    ->where('year', $workedDate->year)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($allocation && $earnedDays > 0) {
+                    $allocation->comp_off_allocated = max(0.0, (float) $allocation->comp_off_allocated - $earnedDays);
+                    $allocation->comp_off_remaining = max(0.0, (float) $allocation->comp_off_allocated - (float) $allocation->comp_off_used);
+                    $allocation->total_allocated = max(0.0, (float) $allocation->paid_allocated + (float) $allocation->sick_allocated + (float) $allocation->comp_off_allocated);
+                    $allocation->total_remaining = max(0.0, (float) $allocation->paid_remaining + (float) $allocation->sick_remaining + (float) $allocation->comp_off_remaining);
+                    $allocation->save();
+                }
+
+                $employee = EmployeeM::find($compOff->employee_id);
+                $compOff->delete();
+
+                if ($employee) {
+                    app(\App\Services\HRMS\Leave\LeaveMonthlyBalanceService::class)
+                        ->refreshEmployeeMonth($employee, (int) $workedDate->year, (int) $workedDate->month);
+                }
+            });
+        } catch (\RuntimeException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', 'Comp-off record deleted successfully.');
     }
 }

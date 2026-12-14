@@ -1356,6 +1356,7 @@ class AttendancesC extends Controller
             'punch_out_time' => 'nullable',
             'note' => 'nullable|string|max:2000',
             'hr_approval_note' => 'nullable|string|max:2000',
+            'leave_override_mode' => 'nullable|in:deduct_balance,company_grant,unpaid_half_day',
         ]);
 
         $attendance = Attendance::findOrFail($request->id);
@@ -1550,23 +1551,25 @@ class AttendancesC extends Controller
 
                 $isEarly = $classification['is_early_out'];
                 $earlyMinutes = $classification['early_out_minutes'];
-                $updateData['is_half_day'] = $classification['is_half_day'];
-                $updateData['is_lwp'] = $classification['is_lwp'];
-                $updateData['attendance_status'] = $classification['status'];
-                if ($classification['reason']) {
-                    if ($classification['is_half_day']) {
-                        $updateData['half_day_reason'] = $classification['reason'];
-                    } elseif ($classification['is_lwp']) {
-                        $updateData['lwp_reason'] = $classification['reason'];
+                if (! in_array($typeCode, ['leave', 'holiday', 'week_off'], true)) {
+                    $updateData['is_half_day'] = $classification['is_half_day'];
+                    $updateData['is_lwp'] = $classification['is_lwp'];
+                    $updateData['attendance_status'] = $classification['status'];
+                    if ($classification['reason']) {
+                        if ($classification['is_half_day']) {
+                            $updateData['half_day_reason'] = $classification['reason'];
+                        } elseif ($classification['is_lwp']) {
+                            $updateData['lwp_reason'] = $classification['reason'];
+                        }
+                    } else {
+                        $updateData['half_day_reason'] = null;
+                        $updateData['lwp_reason'] = null;
                     }
-                } else {
-                    $updateData['half_day_reason'] = null;
-                    $updateData['lwp_reason'] = null;
-                }
-                $matchedType = AttendanceType::where('code', $classification['status'])->first();
-                if ($matchedType) {
-                    $updateData['attendance_type_id'] = $matchedType->id;
-                    $typeCode = $classification['status'];
+                    $matchedType = AttendanceType::where('code', $classification['status'])->first();
+                    if ($matchedType) {
+                        $updateData['attendance_type_id'] = $matchedType->id;
+                        $typeCode = $classification['status'];
+                    }
                 }
             }
 
@@ -1633,7 +1636,32 @@ class AttendancesC extends Controller
         }
 
         $oldStatus = $attendance->attendance_status ?? optional($attendance->attendanceType)->code ?? 'unknown';
-        $attendance->update($updateData);
+        $leaveOverrideService = app(\App\Services\HRMS\Attendance\AttendanceLeaveOverrideService::class);
+
+        $leaveMode = (string) ($request->input('leave_override_mode') ?: ($typeCode === 'half_day' ? 'unpaid_half_day' : 'deduct_balance'));
+        $wantsLeaveSync = ($typeCode === 'leave') || ($typeCode === 'half_day' && in_array($leaveMode, ['deduct_balance', 'company_grant'], true));
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($attendance, $employee, $attDateStr, $adminReason, $typeCode, $updateData, $leaveMode, $wantsLeaveSync, $leaveOverrideService): void {
+            if (! $wantsLeaveSync && $attendance->leave_request_id) {
+                $leaveOverrideService->reverseLeaveOverrideIfNeeded($attendance, $adminReason, Auth::id());
+                $attendance->refresh();
+            }
+
+            $attendance->update($updateData);
+
+            if ($wantsLeaveSync && $employee) {
+                $leaveOverrideService->applyLeaveOverride(
+                    $attendance,
+                    $employee,
+                    $attDateStr,
+                    $adminReason,
+                    $leaveMode,
+                    Auth::id(),
+                    $typeCode === 'half_day' ? 0.5 : 1.0
+                );
+                $attendance->refresh();
+            }
+        });
 
         try {
             AttendanceDailyStatusLogM::create([
@@ -1664,6 +1692,23 @@ class AttendancesC extends Controller
         }
 
         return back()->with('status', 'Attendance updated successfully.');
+    }
+
+    public function leaveBalancePreview(Request $request)
+    {
+        $request->validate([
+            'employee_id' => 'required|exists:employees_new,id',
+            'attendance_date' => 'required|date',
+        ]);
+
+        $employee = EmployeeM::findOrFail((int) $request->employee_id);
+        $summary = app(\App\Services\HRMS\Attendance\AttendanceLeaveOverrideService::class)
+            ->monthBalanceSummary($employee, (string) $request->attendance_date);
+
+        return response()->json([
+            'status' => true,
+            'data' => $summary,
+        ]);
     }
 
     public function adminPunchIn(Request $request)

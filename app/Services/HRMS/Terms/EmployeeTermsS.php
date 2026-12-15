@@ -9,11 +9,6 @@ use Illuminate\Support\Facades\DB;
 
 class EmployeeTermsS
 {
-    private const ADMIN_ROLES = [
-        'super_admin', 'admin', 'hr_admin', 'finance_admin',
-        'project_admin', 'operations_admin', 'custom_admin',
-    ];
-
     public function policyTypeForEmployee(?EmployeeM $employee): string
     {
         if (! $employee) {
@@ -63,10 +58,6 @@ class EmployeeTermsS
     public function employeeForUser(mixed $user): ?EmployeeM
     {
         if (! $user || ! method_exists($user, 'employee')) {
-            return null;
-        }
-
-        if (method_exists($user, 'hasRole') && $user->hasRole(self::ADMIN_ROLES)) {
             return null;
         }
 

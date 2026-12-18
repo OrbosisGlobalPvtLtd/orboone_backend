@@ -27,11 +27,13 @@ class ForcePasswordChange
 
                 $routeName = optional($request->route())->getName();
                 
-                // Allow only logout and password change/update routes
+                // Allow logout, password change/update, and terms acceptance routes
                 $allowedRoutes = [
                     'logout',
                     'profile.index',
                     'profile.password.update',
+                    'terms.show',
+                    'terms.accept',
                 ];
 
                 if ($routeName && in_array($routeName, $allowedRoutes, true)) {

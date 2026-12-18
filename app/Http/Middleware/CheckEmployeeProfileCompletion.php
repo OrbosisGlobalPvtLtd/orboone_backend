@@ -80,7 +80,7 @@ class CheckEmployeeProfileCompletion
                              $request->routeIs('hrms.documents.self.*');
 
         if ($status['must_complete_profile']) {
-            if (!$isCompletionRoute && !$request->routeIs('logout')) {
+            if (!$isCompletionRoute && !$request->routeIs('logout') && !$request->routeIs('terms.*')) {
                 return redirect()->route('hrms.employee.complete_profile');
             }
         } else {

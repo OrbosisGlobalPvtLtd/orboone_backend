@@ -20,12 +20,19 @@ class CheckAccess
             return redirect()->route('login');
         }
 
-        // Bypass permission checks for force password change routes
-        if (session('must_change_password') || (isset($user->must_change_password) && $user->must_change_password)) {
-            $routeName = $request->route() ? $request->route()->getName() : null;
-            if (in_array($routeName, ['profile.index', 'profile.password.update', 'logout'], true)) {
-                return $next($request);
-            }
+        $route = $request->route();
+        $routeName = $route ? $route->getName() : null;
+
+        // Always allow authenticated users to access their own profile, password update, and logout routes
+        if (in_array($routeName, [
+            'profile',
+            'profile.index',
+            'profile.update',
+            'profile.submit',
+            'profile.password.update',
+            'logout',
+        ], true)) {
+            return $next($request);
         }
 
         if ((method_exists($user, 'isSuperAdmin') && $user->isSuperAdmin()) || (method_exists($user, 'hasRole') && $user->hasRole(['super_admin', 'admin'])) || in_array(($user->system_role_id ?? $user->role_id ?? 0), [1, 2], true)) {
@@ -40,8 +47,8 @@ class CheckAccess
             return $next($request);
         }
 
-        // Always allow project management / task routes for authenticated users
-        if (strpos($routeName, 'project_management.') === 0) {
+        // Always allow project management & lead management routes (governed by route permission middleware & scope services)
+        if (strpos($routeName, 'project_management.') === 0 || strpos($routeName, 'lead_management.') === 0) {
             return $next($request);
         }
 

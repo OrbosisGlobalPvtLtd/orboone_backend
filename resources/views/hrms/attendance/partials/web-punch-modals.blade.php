@@ -314,7 +314,7 @@
 
                     @php
                         $assignedProjects = collect();
-                        $scopeS = app(\App\Services\HRMS\ProjectManagement\ProjectAccessScopeS::class);
+                        $scopeS = app(\App\Services\ProjectManagement\ProjectAccessScopeS::class);
                         $empId = $scopeS->getOwnEmployeeId();
                         if ($empId) {
                             $projIds = $scopeS->getAccessibleProjectIds();

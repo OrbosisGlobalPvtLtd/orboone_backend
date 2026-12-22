@@ -133,5 +133,6 @@ Route::middleware(['auth', 'check.access'])
         Route::get('/wfh/my', [WfhRequestC::class, 'myWfh'])->middleware('permission:attendance.wfh.own')->name('wfh.my');
         Route::get('/my-wfh/calculate-days', [WfhRequestC::class, 'calculateDays'])->middleware('permission:attendance.wfh.own')->name('my-wfh.calculate-days');
         Route::post('/my-wfh/apply', [WfhRequestC::class, 'apply'])->middleware('permission:attendance.wfh.own')->name('my-wfh.apply');
+        Route::post('/my-wfh/{id}/update', [WfhRequestC::class, 'updateMyWfh'])->middleware('permission:attendance.wfh.own')->name('my-wfh.update');
         Route::post('/my-wfh/{id}/cancel', [WfhRequestC::class, 'cancel'])->middleware('permission:attendance.wfh.own')->name('my-wfh.cancel');
     });

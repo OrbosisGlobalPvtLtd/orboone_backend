@@ -254,6 +254,8 @@ class WfhRequestC extends Controller
             $fromCarbon = Carbon::parse($fromDate);
             $toCarbon = Carbon::parse($toDate);
 
+            $row->from_date_iso = $fromCarbon->toDateString();
+            $row->to_date_iso = $toCarbon->toDateString();
             $row->from_date_formatted = $fromCarbon->format('d M Y');
             $row->to_date_formatted = $toCarbon->format('d M Y');
             $row->date_range_label = ($row->from_date_formatted === $row->to_date_formatted)
@@ -567,8 +569,21 @@ class WfhRequestC extends Controller
 
         if (! $isHrOrAdmin) {
             abort_unless((int) $record->employee_id === (int) $ownEmployeeId, 403, 'Unauthorized to edit this WFH request.');
-            if (! in_array($record->status, ['pending', 'manager_approved'], true)) {
-                return back()->with('error', 'Only pending requests can be modified.');
+            $payload = $request->validate([
+                'request_date' => 'nullable|date',
+                'from_date' => 'required|date',
+                'to_date' => 'required|date|after_or_equal:from_date',
+                'date_from' => 'nullable|date',
+                'date_to' => 'nullable|date',
+                'reason_category' => 'required|string|max:100',
+                'reason' => 'required|string|max:2000',
+            ]);
+
+            try {
+                $this->service->update($record, $payload);
+                return back()->with('success', 'WFH request updated successfully.');
+            } catch (ValidationException $e) {
+                return back()->withErrors($e->errors())->withInput();
             }
         }
 
@@ -765,6 +780,8 @@ class WfhRequestC extends Controller
             $fromCarbon = Carbon::parse($fromDate);
             $toCarbon = Carbon::parse($toDate);
 
+            $row->from_date_iso = $fromCarbon->toDateString();
+            $row->to_date_iso = $toCarbon->toDateString();
             $row->from_date_formatted = $fromCarbon->format('d M Y');
             $row->to_date_formatted = $toCarbon->format('d M Y');
             $row->date_range_label = ($row->from_date_formatted === $row->to_date_formatted)
@@ -845,6 +862,33 @@ class WfhRequestC extends Controller
         try {
             $this->service->apply($employee, $payload);
             return redirect()->back()->with('success', 'WFH request submitted successfully.');
+        } catch (ValidationException $e) {
+            return redirect()->back()->withErrors($e->errors())->withInput();
+        }
+    }
+
+    public function updateMyWfh(Request $request, int $id)
+    {
+        $employee = EmployeeM::where('user_id', Auth::id())->first();
+        if (! $employee) {
+            abort(403, 'Employee profile not found.');
+        }
+
+        $requestRecord = WfhRequestM::where('employee_id', $employee->id)->findOrFail($id);
+
+        $payload = $request->validate([
+            'request_date' => 'nullable|date',
+            'from_date' => 'required|date',
+            'to_date' => 'required|date|after_or_equal:from_date',
+            'date_from' => 'nullable|date',
+            'date_to' => 'nullable|date',
+            'reason_category' => 'required|string|max:100',
+            'reason' => 'required|string|max:2000',
+        ]);
+
+        try {
+            $this->service->update($requestRecord, $payload);
+            return redirect()->back()->with('success', 'WFH request updated successfully.');
         } catch (ValidationException $e) {
             return redirect()->back()->withErrors($e->errors())->withInput();
         }

@@ -25,6 +25,29 @@
     font-family: 'Outfit', sans-serif;
 }
 
+.orbo-file-input {
+    height: auto !important;
+    padding: 5px 12px 5px 5px !important;
+    border-radius: 12px !important;
+    border: 1px solid #D0D5DD !important;
+    background: #fff !important;
+    font-size: 13px;
+    color: #475467;
+    cursor: pointer;
+}
+.orbo-file-input::file-selector-button {
+    background: linear-gradient(135deg, var(--orb-primary, #4B00E8) 0%, var(--orb-secondary, #FF5252) 100%);
+    color: #fff;
+    border: none;
+    border-radius: 9px;
+    padding: 7px 16px;
+    margin-right: 12px;
+    font-weight: 700;
+    font-size: 12.5px;
+    cursor: pointer;
+    transition: opacity 0.15s ease;
+}
+
 .prj-container {
     max-width: 100% !important;
     width: 100%;
@@ -385,10 +408,10 @@
                 <h1>Projects Directory</h1>
                 <p>Enterprise project management, team assignments, delivery tracking, and milestones.</p>
             </div>
-            <div class="d-flex align-items-center gap-2 flex-wrap">
+            <div class="d-flex align-items-center flex-wrap" style="gap: 10px;">
                 @if(Auth::user()->hasRole(['super_admin', 'admin', 'hr_admin', 'project_manager', 'delivery_head']))
-                <button type="button" class="btn text-dark font-weight-bold px-4 py-2 bg-white shadow-sm" style="border-radius: 999px;" data-toggle="modal" data-target="#createProjectModal">
-                    <i class="fas fa-plus-circle text-primary mr-1"></i> New Project
+                <button type="button" class="prj-btn-glass" style="cursor: pointer;" data-toggle="modal" data-target="#createProjectModal">
+                    <i class="fas fa-plus-circle"></i> New Project
                 </button>
                 @endif
                 <a href="{{ route('projects.tasks.index') }}" class="prj-btn-glass">
@@ -470,27 +493,35 @@
                         <option value="archived" {{ request('status') == 'archived' ? 'selected' : '' }}>Archived</option>
                     </select>
                 </div>
-                <div class="col-md-4 my-1 text-right">
-                    <button type="submit" class="btn text-white px-4 font-weight-bold" style="height: 42px; background: linear-gradient(135deg, var(--orb-primary, #4B00E8) 0%, var(--orb-secondary, #FF5252) 100%); border: none; border-radius: 12px;">
-                        <i class="fas fa-filter mr-1"></i> Filter
+                <div class="col-md-4 my-1 d-flex justify-content-md-end align-items-center flex-wrap" style="gap: 8px;">
+                    <button type="submit" class="btn text-white px-4 font-weight-bold shadow-sm" style="height: 42px; background: linear-gradient(135deg, var(--orb-primary, #4B00E8) 0%, var(--orb-secondary, #FF5252) 100%); border: none; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
+                        <i class="fas fa-search"></i> Search
                     </button>
-                    <a href="{{ route('projects.index') }}" class="btn btn-light border px-3 ml-1 font-weight-bold" style="height: 42px; border-radius: 12px; display: inline-flex; align-items: center;">
-                        <i class="fas fa-undo mr-1"></i> Reset
+                    <a href="{{ route('projects.index') }}" class="btn btn-light border px-3 font-weight-bold" style="height: 42px; border-radius: 12px; display: inline-flex; align-items: center; gap: 6px;">
+                        <i class="fas fa-undo"></i> Reset
                     </a>
+                    <div class="btn-group ml-auto ml-md-1" role="group" aria-label="View Mode">
+                        <button type="button" class="btn btn-light border active font-weight-bold" id="btnGridView" style="height: 42px; border-radius: 12px 0 0 12px;" title="Grid View">
+                            <i class="fas fa-th-large"></i>
+                        </button>
+                        <button type="button" class="btn btn-light border font-weight-bold" id="btnTableView" style="height: 42px; border-radius: 0 12px 12px 0;" title="Table View">
+                            <i class="fas fa-list"></i>
+                        </button>
+                    </div>
                 </div>
             </form>
         </div>
 
         <!-- Projects Grid -->
-        <div class="row">
+        <div class="row" id="projectsGridView">
             @forelse($projects as $project)
-            <div class="col-12 col-md-6 col-lg-4 mb-4">
-                <div class="prj-card">
+            <div class="col-12 col-md-6 col-lg-4 mb-4 d-flex">
+                <div class="prj-card w-100 d-flex flex-column">
                     <div class="prj-card-header">
                         <span class="prj-code-badge"><i class="fas fa-tag"></i> {{ $project->project_code }}</span>
                         <span class="prj-status-badge status-{{ $project->status }}">{{ str_replace('_', ' ', $project->status) }}</span>
                     </div>
-                    <div class="prj-card-body">
+                    <div class="prj-card-body flex-fill d-flex flex-column">
                         <div class="prj-title">{{ $project->name }}</div>
                         <div class="prj-desc">{{ Str::limit($project->description ?? 'No project description provided.', 85) }}</div>
                         
@@ -507,7 +538,7 @@
                             <span>Teams: <strong>{{ $project->activeTeams->count() }}</strong> | Members: <strong>{{ $project->activeAssignments->count() }}</strong></span>
                         </div>
 
-                        <div class="prj-progress-wrapper">
+                        <div class="prj-progress-wrapper mt-auto pt-2">
                             <div class="d-flex justify-content-between small text-muted mb-1 font-weight-bold">
                                 <span>Progress</span>
                                 <span style="color: var(--orb-primary);">{{ $project->progress_percentage }}%</span>
@@ -542,6 +573,58 @@
             @endforelse
         </div>
 
+        <!-- Projects Table View (Compact for 50+ Projects) -->
+        <div class="card border-0 shadow-sm d-none mb-4" id="projectsTableView" style="border-radius: 18px; overflow: hidden;">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="bg-light">
+                        <tr>
+                            <th class="py-3 pl-4 pr-2" style="width: 55px;">S.No.</th>
+                            <th class="py-3">Code</th>
+                            <th class="py-3">Project Name</th>
+                            <th class="py-3">Client</th>
+                            <th class="py-3">Delivery Head</th>
+                            <th class="py-3">Teams / Members</th>
+                            <th class="py-3">Progress</th>
+                            <th class="py-3">Status</th>
+                            <th class="py-3 px-4 text-right">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse($projects as $project)
+                        <tr>
+                            <td class="py-3 pl-4 pr-2 text-muted font-weight-bold">{{ ($projects->firstItem() ?? 1) + $loop->index }}</td>
+                            <td class="py-3"><span class="badge badge-light border font-weight-bold">{{ $project->project_code }}</span></td>
+                            <td class="py-3">
+                                <a href="{{ route('projects.show', $project->id) }}" class="font-weight-bold text-dark text-decoration-none">{{ $project->name }}</a>
+                            </td>
+                            <td class="py-3"><span class="small text-muted">{{ $project->client_name ?? 'N/A' }}</span></td>
+                            <td class="py-3"><strong class="small text-dark">{{ $project->delivery_head_display_name }}</strong></td>
+                            <td class="py-3"><span class="small text-muted">{{ $project->activeTeams->count() }} Teams &bull; {{ $project->activeAssignments->count() }} Members</span></td>
+                            <td class="py-3" style="min-width: 120px;">
+                                <div class="d-flex align-items-center" style="gap: 6px;">
+                                    <div class="progress flex-fill" style="height: 6px; border-radius: 999px; background: #EEF2F6;">
+                                        <div class="progress-bar bg-success" style="width: {{ $project->progress_percentage }}%;"></div>
+                                    </div>
+                                    <small class="font-weight-bold">{{ $project->progress_percentage }}%</small>
+                                </div>
+                            </td>
+                            <td class="py-3"><span class="prj-status-badge status-{{ $project->status }}">{{ str_replace('_', ' ', $project->status) }}</span></td>
+                            <td class="py-3 px-4 text-right text-nowrap">
+                                <a href="{{ route('projects.show', $project->id) }}" class="btn btn-sm btn-outline-primary font-weight-bold mr-1" style="border-radius: 8px;"><i class="fas fa-eye"></i></a>
+                                <a href="{{ route('projects.hierarchy', $project->id) }}" class="btn btn-sm btn-outline-secondary font-weight-bold" style="border-radius: 8px;"><i class="fas fa-sitemap"></i></a>
+                            </td>
+                        </tr>
+                        @empty
+                        <tr>
+                            <td colspan="9" class="text-center text-muted py-4">No projects found.</td>
+                        </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
         <div class="d-flex justify-content-center mt-4">
             {{ $projects->links('vendor.pagination.orbo') }}
         </div>
@@ -550,9 +633,9 @@
 
 <!-- Create Project Modal -->
 <div class="modal fade" id="createProjectModal" tabindex="-1" role="dialog" aria-hidden="true">
-    <div class="modal-dialog modal-lg" role="document">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable" role="document">
         <div class="modal-content border-0 shadow-lg" style="border-radius: 20px; overflow: hidden;">
-            <form action="{{ route('projects.store') }}" method="POST">
+            <form action="{{ route('projects.store') }}" method="POST" enctype="multipart/form-data" class="d-flex flex-column" style="max-height: calc(100vh - 3.5rem); overflow: hidden;">
                 @csrf
                 <div class="modal-header text-white px-4 py-3" style="background: linear-gradient(135deg, {{ $branding['primary_color'] ?? '#4B00E8' }} 0%, {{ $branding['secondary_color'] ?? '#FF5252' }} 100%);">
                     <h5 class="modal-title font-weight-bold"><i class="fas fa-plus-circle mr-2"></i>Create New Project</h5>
@@ -560,11 +643,11 @@
                         <span aria-hidden="true">&times;</span>
                     </button>
                 </div>
-                <div class="modal-body p-4">
+                <div class="modal-body p-4" style="overflow-y: auto; flex: 1 1 auto;">
                     <div class="form-row">
                         <div class="form-group col-md-6">
                             <label class="font-weight-bold">Project Code <small class="text-muted font-weight-normal">(Auto-generated)</small></label>
-                            <input type="text" name="project_code" class="form-control bg-light" value="{{ $nextProjectCode ?? '' }}" placeholder="Auto-generated e.g. {{ $nextProjectCode ?? 'PRJ-2026-001' }}">
+                            <input type="text" name="project_code" class="form-control bg-light" value="{{ $nextProjectCode ?? '' }}" placeholder="Auto-generated e.g. {{ $nextProjectCode ?? 'PRJ-2026-001' }}" readonly style="cursor: not-allowed;">
                         </div>
                         <div class="form-group col-md-6">
                             <label class="font-weight-bold">Project Name <span class="text-danger">*</span></label>
@@ -611,14 +694,31 @@
                             </select>
                         </div>
                     </div>
+                    <div class="form-row">
+                        <div class="form-group col-md-4">
+                            <label class="font-weight-bold">Document Type</label>
+                            <select name="document_category" class="form-control select2-searchable">
+                                <option value="general" selected>General</option>
+                                <option value="sow">SOW / Proposal</option>
+                                <option value="srs">SRS / Specs</option>
+                                <option value="design">Design / UI</option>
+                                <option value="contract">Contract / Legal</option>
+                                <option value="other">Other</option>
+                            </select>
+                        </div>
+                        <div class="form-group col-md-8">
+                            <label class="font-weight-bold">Project Documents <span class="text-muted font-weight-normal small">(Optional, max 5MB each)</span></label>
+                            <input type="file" name="documents[]" class="form-control orbo-file-input" multiple>
+                        </div>
+                    </div>
                     <div class="form-group mb-0">
                         <label class="font-weight-bold">Description</label>
-                        <textarea name="description" class="form-control" rows="3" placeholder="Brief project description..."></textarea>
+                        <textarea name="description" class="form-control" rows="2" placeholder="Brief project description..."></textarea>
                     </div>
                 </div>
                 <div class="modal-footer bg-light px-4 py-3">
                     <button type="button" class="btn btn-secondary px-4" data-dismiss="modal" style="border-radius: 10px;">Cancel</button>
-                    <button type="submit" class="btn text-white px-4 font-weight-bold" style="background: var(--orb-primary); border-radius: 10px;"><i class="fas fa-save mr-1"></i> Save Project</button>
+                    <button type="submit" class="btn text-white px-4 font-weight-bold" style="background: linear-gradient(135deg, var(--orb-primary) 0%, var(--orb-secondary) 100%); border: none; border-radius: 10px;"><i class="fas fa-save mr-1"></i> Save Project</button>
                 </div>
             </form>
         </div>
@@ -638,10 +738,22 @@ $(document).ready(function() {
     }
 
     $('#createProjectModal').on('shown.bs.modal', function () {
+        var modal = $(this);
         $('.select2-dh').select2({
-            dropdownParent: $('#createProjectModal'),
+            dropdownParent: modal,
             placeholder: '-- Select Delivery Head --',
-            allowClear: true
+            allowClear: true,
+            width: '100%'
+        });
+        modal.find('select.select2-searchable').each(function () {
+            var sel = $(this);
+            if (sel.hasClass('select2-hidden-accessible')) {
+                sel.select2('destroy');
+            }
+            sel.select2({
+                dropdownParent: modal,
+                width: '100%'
+            });
         });
     });
 
@@ -657,6 +769,28 @@ $(document).ready(function() {
             $('#customDeliveryHeadInput').val('').prop('required', false);
         }
     });
+
+    function setProjectsView(mode) {
+        if (mode === 'table') {
+            $('#projectsGridView').addClass('d-none');
+            $('#projectsTableView').removeClass('d-none');
+            $('#btnTableView').addClass('active');
+            $('#btnGridView').removeClass('active');
+        } else {
+            $('#projectsTableView').addClass('d-none');
+            $('#projectsGridView').removeClass('d-none');
+            $('#btnGridView').addClass('active');
+            $('#btnTableView').removeClass('active');
+        }
+        try { localStorage.setItem('orbo_projects_view', mode); } catch (e) {}
+    }
+    $('#btnGridView').on('click', function () { setProjectsView('grid'); });
+    $('#btnTableView').on('click', function () { setProjectsView('table'); });
+    try {
+        if (localStorage.getItem('orbo_projects_view') === 'table') {
+            setProjectsView('table');
+        }
+    } catch (e) {}
 });
 </script>
 @endsection

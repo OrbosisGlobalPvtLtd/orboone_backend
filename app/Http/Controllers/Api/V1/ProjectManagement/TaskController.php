@@ -7,7 +7,9 @@ use App\Models\ProjectManagement\TaskmanagementModel;
 use App\Models\HRMS\Employee\EmployeeM;
 use App\Models\Core\UserM as User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use App\Services\HRMS\Notification\NotificationS;
 use Carbon\Carbon;
 use Illuminate\Support\Str;
 
@@ -16,7 +18,7 @@ class TaskController extends Controller
 {
     private function getUserRoleContext($user = null)
     {
-        $user = $user ?: auth()->user();
+        $user = $user ?: Auth::user();
         if (!$user) {
             return [
                 'is_admin' => false,
@@ -62,7 +64,7 @@ class TaskController extends Controller
         ];
     }
 
-    private function formatTaskItem($task)
+    private function formatTaskItem(TaskmanagementModel $task)
     {
         $timeline = $task->updates_data['timeline'] ?? [];
         $creatorName = 'Super Admin';
@@ -109,7 +111,7 @@ class TaskController extends Controller
             if ($roleCtx['is_manager'] && $request->get('scope') === 'team') {
                 $query->whereIn('user_id', $roleCtx['reporting_user_ids']);
             } else {
-                $query->where('user_id', auth()->id());
+                $query->where('user_id', Auth::id());
             }
         } elseif ($request->filled('user_id') && $request->user_id !== 'all') {
             $query->where('user_id', $request->user_id);
@@ -147,12 +149,12 @@ class TaskController extends Controller
 
 
     // -------------------- TASK DETAIL --------------------
-    public function taskDetail($id)
+    public function taskDetail(int|string $id)
     {
         return $this->getTaskDetails($id);
     }
 
-    public function getTaskDetails($id)
+    public function getTaskDetails(int|string $id)
     {
         $roleCtx = $this->getUserRoleContext();
         $task = TaskmanagementModel::with(['user.employee'])->find($id);
@@ -161,7 +163,7 @@ class TaskController extends Controller
             return response()->json(['status' => false, 'message' => 'Task not found.'], 404);
         }
 
-        if ($roleCtx['is_employee'] && $task->user_id != auth()->id()) {
+        if ($roleCtx['is_employee'] && $task->user_id != Auth::id()) {
             return response()->json(['status' => false, 'message' => 'Unauthorized task access.'], 403);
         }
 
@@ -216,8 +218,8 @@ class TaskController extends Controller
 
         $task->logTimeline(
             'Task Created',
-            auth()->id(),
-            auth()->user()->name,
+            Auth::id(),
+            Auth::user()->name,
             'Task created via mobile app and assigned to ' . $assigneeName
         );
         $task->save();
@@ -240,12 +242,12 @@ class TaskController extends Controller
     }
 
     // -------------------- UPDATE MY TASK / STATUS --------------------
-    public function updateMyTask(Request $request, $id)
+    public function updateMyTask(Request $request, int|string $id)
     {
         return $this->updateTaskStatus($request, $id);
     }
 
-    public function updateTaskStatus(Request $request, $id)
+    public function updateTaskStatus(Request $request, int|string $id)
     {
         $roleCtx = $this->getUserRoleContext();
         $task = TaskmanagementModel::find($id);
@@ -260,7 +262,7 @@ class TaskController extends Controller
         ]);
 
         if ($roleCtx['is_employee']) {
-            if ($task->user_id != auth()->id()) {
+            if ($task->user_id != Auth::id()) {
                 return response()->json(['status' => false, 'message' => 'Unauthorized task access.'], 403);
             }
             if ($request->filled('status') && in_array($request->status, ['verified', 'closed'])) {
@@ -273,8 +275,8 @@ class TaskController extends Controller
             $task->status = $request->status;
             $task->logTimeline(
                 'Status Changed',
-                auth()->id(),
-                auth()->user()->name,
+                Auth::id(),
+                Auth::user()->name,
                 "Status updated from {$oldStatus} to {$request->status}",
                 $oldStatus,
                 $request->status
@@ -302,8 +304,8 @@ class TaskController extends Controller
         if ($request->filled('comment') || count($attachments) > 0) {
             $task->addComment(
                 $request->comment ?: 'Uploaded attachment',
-                auth()->id(),
-                auth()->user()->name,
+                Auth::id(),
+                Auth::user()->name,
                 $roleCtx['role_name'],
                 $attachments
             );
@@ -315,9 +317,12 @@ class TaskController extends Controller
         try {
             if ($request->filled('status') && $request->status !== $oldStatus) {
                 if ($request->status === 'completed') {
-                    app(NotificationS::class)::notifyAdmins(
+                    app(NotificationS::class)->notifyHrAndSuperAdmin(
                         'Task Completed: ' . $task->title,
-                        auth()->user()->name . ' marked task completed: ' . $task->title,
+                        Auth::user()->name . ' marked task completed: ' . $task->title,
+                        'task_completed',
+                        null,
+                        [],
                         ['task_id' => $task->id, 'type' => 'task_completed']
                     );
                 } else {
@@ -339,7 +344,7 @@ class TaskController extends Controller
     }
 
     // -------------------- ADMIN UPDATE TASK --------------------
-    public function adminUpdateTask(Request $request, $id)
+    public function adminUpdateTask(Request $request, int|string $id)
     {
         $roleCtx = $this->getUserRoleContext();
         if ($roleCtx['is_employee']) {
@@ -381,7 +386,7 @@ class TaskController extends Controller
     }
 
     // -------------------- ADD COMMENT --------------------
-    public function addComment(Request $request, $id)
+    public function addComment(Request $request, int|string $id)
     {
         $roleCtx = $this->getUserRoleContext();
         $task = TaskmanagementModel::find($id);
@@ -414,16 +419,16 @@ class TaskController extends Controller
 
         $commentItem = $task->addComment(
             $request->comment,
-            auth()->id(),
-            auth()->user()->name,
+            Auth::id(),
+            Auth::user()->name,
             $roleCtx['role_name'],
             $attachments
         );
 
         $task->logTimeline(
             'Comment Added',
-            auth()->id(),
-            auth()->user()->name,
+            Auth::id(),
+            Auth::user()->name,
             'Added comment via mobile app: "' . Str::limit($request->comment, 40) . '"'
         );
 
@@ -447,7 +452,7 @@ class TaskController extends Controller
             if ($roleCtx['is_manager']) {
                 $query->whereIn('user_id', $roleCtx['reporting_user_ids']);
             } else {
-                $query->where('user_id', auth()->id());
+                $query->where('user_id', Auth::id());
             }
         }
 

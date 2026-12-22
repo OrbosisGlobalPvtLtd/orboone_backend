@@ -145,6 +145,68 @@
     letter-spacing: .04em;
 }
 
+.prj-filter-group .form-control,
+.prj-filter-group .orbo-date-picker-display {
+    height: 42px !important;
+    border: 1px solid #E4E7EC !important;
+    border-radius: 12px !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    color: #101828 !important;
+    background-color: #FFFFFF !important;
+    box-shadow: none !important;
+}
+
+.prj-filter-group .form-control:focus,
+.prj-filter-group .orbo-date-picker-display:focus {
+    border-color: var(--orb-primary, #4B00E8) !important;
+    box-shadow: 0 0 0 3px rgba(75, 0, 232, .1) !important;
+}
+
+.prj-entries-select-wrap .select2-container {
+    width: 82px !important;
+}
+
+.prj-entries-select-wrap .select2-container--default .select2-selection--single {
+    height: 36px !important;
+    border-radius: 10px !important;
+    border: 1px solid #E4E7EC !important;
+}
+
+.prj-entries-select-wrap .select2-container--default .select2-selection--single .select2-selection__rendered {
+    line-height: 34px !important;
+    padding-left: 12px !important;
+    font-size: 13px !important;
+    font-weight: 700 !important;
+}
+
+.prj-entries-select-wrap .select2-container--default .select2-selection--single .select2-selection__arrow {
+    height: 34px !important;
+}
+
+.prj-tool-btn {
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 10px;
+    border: 1px solid #E2E8F0;
+    background: #FFFFFF;
+    color: #1E293B !important;
+    font-size: 12.5px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    transition: all 0.15s ease;
+    text-decoration: none !important;
+}
+
+.prj-tool-btn:hover {
+    background: #F8FAFC;
+    border-color: #CBD5E1;
+    transform: translateY(-1px);
+}
+
 .prj-table {
     width: 100%;
     border-collapse: separate;
@@ -230,17 +292,32 @@
             </div>
         </div>
 
-        <!-- Filter Card -->
+        <!-- Attendance Table & Integrated Filter -->
         <div class="prj-card">
             <div class="prj-card-head">
                 <div>
-                    <h5 class="prj-card-title"><i class="fas fa-filter text-primary"></i> Filter Attendance</h5>
-                    <div class="prj-card-sub">Filter team logs by attendance date or work mode.</div>
+                    <h5 class="prj-card-title"><i class="fas fa-calendar-check text-primary"></i> Team Attendance ({{ $attendances->total() }})</h5>
+                    <div class="prj-card-sub">Filter team logs by date, project, work mode, or employee.</div>
                 </div>
             </div>
-            <div class="prj-filter-body">
+
+            <div class="prj-filter-body border-bottom" style="background: #FAFBFF;">
                 <form method="GET" action="{{ route('projects.team.attendance') }}">
+                    <input type="hidden" name="per_page" value="{{ $perPage ?? 25 }}">
                     <div class="prj-filter-grid">
+                        <div class="prj-filter-group">
+                            <label><i class="fas fa-search text-primary mr-1"></i> Search Employee</label>
+                            <input type="text" name="search" class="form-control" value="{{ request('search') }}" placeholder="Name or EMP code...">
+                        </div>
+                        <div class="prj-filter-group">
+                            <label><i class="fas fa-project-diagram text-primary mr-1"></i> Project</label>
+                            <select name="project_id" class="form-control select2-searchable">
+                                <option value="">-- All Projects --</option>
+                                @foreach($projects ?? [] as $prj)
+                                    <option value="{{ $prj->id }}" {{ request('project_id') == $prj->id ? 'selected' : '' }}>{{ $prj->name }} ({{ $prj->project_code }})</option>
+                                @endforeach
+                            </select>
+                        </div>
                         <div class="prj-filter-group">
                             <label><i class="fas fa-calendar-day text-primary mr-1"></i> Attendance Date</label>
                             <x-form.date-picker name="date" :value="$date" placeholder="Attendance Date" />
@@ -255,7 +332,7 @@
                         </div>
                         <div class="prj-filter-group d-flex align-items-end" style="gap: 8px;">
                             <button type="submit" class="btn font-weight-bold text-white shadow-sm" style="height: 42px; border-radius: 12px; background: linear-gradient(135deg, var(--orb-primary, #4B00E8) 0%, var(--orb-secondary, #FF5252) 100%); border: none; flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
-                                <i class="fas fa-search"></i> View Attendance
+                                <i class="fas fa-search"></i> Search
                             </button>
                             <a href="{{ route('projects.team.attendance') }}" class="btn btn-light" style="height: 42px; width: 42px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; font-weight: 750; border: 1px solid #E4E7EC; background: #fff; color: #344054; flex-shrink: 0;" title="Reset Filters">
                                 <i class="fas fa-undo"></i>
@@ -264,14 +341,37 @@
                     </div>
                 </form>
             </div>
-        </div>
 
-        <!-- Attendance Table -->
-        <div class="prj-card">
+            <!-- Show Entries & Export Toolbar (Below Filter, Above Table) -->
+            <div class="d-flex flex-wrap justify-content-between align-items-center px-3 px-md-4 py-3 bg-white border-bottom" style="gap: 12px;">
+                <form method="GET" action="{{ route('projects.team.attendance') }}" class="d-flex align-items-center m-0 prj-entries-select-wrap" style="gap: 8px;">
+                    <input type="hidden" name="date" value="{{ $date }}">
+                    <input type="hidden" name="project_id" value="{{ request('project_id') }}">
+                    <input type="hidden" name="work_mode" value="{{ request('work_mode') }}">
+                    <input type="hidden" name="search" value="{{ request('search') }}">
+                    <span class="small font-weight-bold text-muted">Show</span>
+                    <select name="per_page" class="form-control form-control-sm select2-searchable" data-minimum-results-for-search="-1" data-allow-clear="false" onchange="this.form.submit()">
+                        @foreach([10, 25, 50, 100] as $opt)
+                            <option value="{{ $opt }}" {{ ($perPage ?? 25) == $opt ? 'selected' : '' }}>{{ $opt }}</option>
+                        @endforeach
+                    </select>
+                    <span class="small font-weight-bold text-muted">entries</span>
+                </form>
+                <div class="d-flex align-items-center flex-wrap" style="gap: 8px;">
+                    <a href="{{ route('projects.team.attendance', array_merge(request()->query(), ['export' => 'csv'])) }}" class="prj-tool-btn">
+                        <i class="fas fa-file-csv text-dark"></i> CSV
+                    </a>
+                    <button type="button" onclick="window.print()" class="prj-tool-btn">
+                        <i class="fas fa-print text-dark"></i> Print
+                    </button>
+                </div>
+            </div>
+
             <div class="table-responsive">
                 <table class="table prj-table mb-0">
                     <thead>
                         <tr>
+                            <th style="width: 55px;">S.No.</th>
                             <th>Date</th>
                             <th>Employee</th>
                             <th>HR Designation</th>
@@ -285,7 +385,8 @@
                     <tbody>
                         @forelse($attendances as $att)
                         <tr>
-                            <td><span class="small font-weight-bold text-dark">{{ $att->attendance_date->format('d M Y') }}</span></td>
+                            <td class="font-weight-bold text-muted">{{ ($attendances->firstItem() ?? 1) + $loop->index }}</td>
+                            <td class="text-nowrap"><span class="small font-weight-bold text-dark">{{ $att->attendance_date->format('d M Y') }}</span></td>
                             <td>
                                 <strong class="text-dark d-block" style="font-size: 13.5px;">{{ optional($att->employee)->display_name }}</strong>
                                 <small class="text-muted"><span class="badge badge-light border font-weight-bold" style="font-size: 10px;">{{ optional($att->employee)->employee_code }}</span></small>
@@ -303,13 +404,13 @@
                                     {{ strtoupper($att->work_mode ?? 'wfo') }}
                                 </span>
                             </td>
-                            <td><span class="small font-weight-bold text-success">{{ $att->punch_in_time ? $att->punch_in_time->format('h:i A') : '—' }}</span></td>
-                            <td><span class="small font-weight-bold text-primary">{{ $att->punch_out_time ? $att->punch_out_time->format('h:i A') : '—' }}</span></td>
-                            <td><span class="small font-weight-bold text-dark">{{ $att->duration }}</span></td>
+                            <td class="text-nowrap"><span class="small font-weight-bold text-success">{{ $att->punch_in_time ? $att->punch_in_time->format('h:i A') : '—' }}</span></td>
+                            <td class="text-nowrap"><span class="small font-weight-bold text-primary">{{ $att->punch_out_time ? $att->punch_out_time->format('h:i A') : '—' }}</span></td>
+                            <td class="text-nowrap"><span class="small font-weight-bold text-dark">{{ $att->duration }}</span></td>
                         </tr>
                         @empty
                         <tr>
-                            <td colspan="8" class="text-center text-muted py-5">
+                            <td colspan="9" class="text-center text-muted py-5">
                                 <div style="width: 70px; height: 70px; border-radius: 20px; background: #F4F2FF; color: var(--orb-primary); display: inline-flex; align-items: center; justify-content: center; font-size: 28px; margin-bottom: 12px;">
                                     <i class="fas fa-calendar-times"></i>
                                 </div>

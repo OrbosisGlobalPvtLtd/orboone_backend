@@ -3,23 +3,27 @@
 namespace App\Http\Controllers\Web\ProjectManagement;
 
 use App\Http\Controllers\Controller;
-use App\Http\Controllers\Web\HRMS\Concerns\HrmsCrudPage;
-use App\Models\HRMS\ProjectManagement\ProjectM;
-use App\Models\HRMS\ProjectManagement\ProjectTaskM;
+use App\Http\Controllers\Concerns\ModuleCrudPage;
 use App\Models\HRMS\Employee\EmployeeM;
-use App\Services\HRMS\ProjectManagement\ProjectManagementS;
-use App\Services\HRMS\ProjectManagement\ProjectAccessScopeS;
+use App\Models\ProjectManagement\ProjectDocumentM;
+use App\Models\ProjectManagement\ProjectM;
+use App\Models\ProjectManagement\ProjectTaskM;
+use App\Services\LeadManagement\LeadAccessScopeService;
+use App\Services\ProjectManagement\ProjectAccessScopeS;
+use App\Services\ProjectManagement\ProjectManagementS;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class ProjectC extends Controller
 {
-    use HrmsCrudPage;
+    use ModuleCrudPage;
 
     public function __construct(
         private ProjectManagementS $projectService,
-        private ProjectAccessScopeS $accessScope
+        private ProjectAccessScopeS $accessScope,
+        private LeadAccessScopeService $leadScope
     ) {
         $this->middleware('auth');
     }
@@ -28,15 +32,15 @@ class ProjectC extends Controller
     {
         $accessibleProjectIds = $this->accessScope->getAccessibleProjectIds();
 
-        // abort_unless(
-        //     $this->userHasPermission('projects.view_all')
-        //     || $this->userHasPermission('projects.my_projects.view')
-        //     || $this->userHasPermission('projects.delivery_head.view')
-        //     || $this->userHasPermission('projects.team_lead.view')
-        //     || $this->accessScope->isProjectManagerOrLead()
-        //     || !empty($accessibleProjectIds),
-        //     403
-        // );
+        abort_unless(
+            $this->userHasPermission('projects.view_all')
+            || $this->userHasPermission('projects.my_projects.view')
+            || $this->userHasPermission('projects.delivery_head.view')
+            || $this->userHasPermission('projects.team_lead.view')
+            || $this->accessScope->isProjectManagerOrLead()
+            || !empty($accessibleProjectIds),
+            403
+        );
 
         $query = ProjectM::with(['deliveryHead.user', 'activeTeams.teamLead.user', 'activeAssignments']);
 
@@ -57,11 +61,11 @@ class ProjectC extends Controller
             });
         }
 
-        $projects = $query->orderByDesc('id')->paginate(15);
+        $projects = $query->orderByDesc('id')->paginate(15)->appends($request->query());
         $employees = $this->employeeOptions();
         $nextProjectCode = $this->projectService->generateProjectCode();
 
-        return view('hrms.projects.index', compact('projects', 'employees', 'nextProjectCode'));
+        return view('project_management.projects.index', compact('projects', 'employees', 'nextProjectCode'));
     }
 
     public function store(Request $request)
@@ -83,44 +87,40 @@ class ProjectC extends Controller
             'end_date' => 'nullable|date|after_or_equal:start_date',
             'status' => 'required|in:planning,active,on_hold,completed,archived',
             'description' => 'nullable|string',
+            'document_category' => 'nullable|in:general,sow,srs,design,contract,other',
+            'documents' => 'nullable|array',
+            'documents.*' => 'file|max:5120',
         ]);
 
-        $submittedCode = $request->input('project_code');
-        if (empty($submittedCode) || ProjectM::where('project_code', $submittedCode)->exists()) {
-            $validated['project_code'] = $this->projectService->generateProjectCode();
-        } else {
-            $validated['project_code'] = strtoupper(trim($submittedCode));
-        }
+        $validated['project_code'] = $this->projectService->generateProjectCode();
 
-        $empId = $request->input('delivery_head_employee_id');
-        $customName = $request->input('delivery_head_name');
-
-        if ($empId === 'custom' || (!empty(trim($customName ?? '')) && empty($empId))) {
-            $validated['delivery_head_name'] = trim($customName);
-            $validated['delivery_head_employee_id'] = null;
-        } elseif (is_numeric($empId) && EmployeeM::where('id', $empId)->exists()) {
-            $validated['delivery_head_employee_id'] = (int) $empId;
-            $validated['delivery_head_name'] = null;
-        } else {
-            $validated['delivery_head_employee_id'] = null;
-            $validated['delivery_head_name'] = null;
-        }
+        $validated = array_merge($validated, $this->resolveDeliveryHeadInputs($request));
 
         $project = $this->projectService->createProject($validated);
+
+        $category = $request->input('document_category', 'general');
+        foreach ($request->file('documents', []) as $file) {
+            if ($file && $file->isValid()) {
+                $this->projectService->addDocument($project->id, $file, $category);
+            }
+        }
 
         return redirect()->route('projects.show', $project->id)->with('success', 'Project created successfully.');
     }
 
-    public function show($id)
+    public function show(int $id)
     {
         abort_unless($this->accessScope->canAccessProject((int) $id), 403);
 
         $project = ProjectM::with([
+            'sourceLead:id,lead_code,owner_employee_id',
             'deliveryHead.user',
             'teams.teamLead.user',
             'teams.activeAssignments.employee.user',
             'activeAssignments.employee.user',
             'activeAssignments.employee.designation',
+            'milestones.tasks',
+            'documents.uploader',
             'tasks.assignedEmployee.user'
         ])->findOrFail($id);
 
@@ -156,13 +156,21 @@ class ProjectC extends Controller
             ->groupBy('tl_id');
 
         $canManageProject = $this->accessScope->canManageProject((int) $id);
+        $canViewSourceLead = $project->sourceLead
+            ? $this->leadScope->canViewLead($project->sourceLead)
+            : false;
 
-        return view('hrms.projects.show', compact('project', 'hierarchy', 'employees', 'taskStats', 'technicalSupervisors', 'canManageProject'));
+        return view('project_management.projects.show', compact('project', 'hierarchy', 'employees', 'taskStats', 'technicalSupervisors', 'canManageProject', 'canViewSourceLead'));
     }
 
-    public function update(Request $request, $id)
+    public function update(Request $request, int $id)
     {
-        abort_unless($this->userHasPermission('projects.update') || $this->canViewAll('projects.manage'), 403);
+        abort_unless(
+            $this->accessScope->canManageProject((int) $id)
+            || $this->userHasPermission('projects.update')
+            || $this->canViewAll('projects.manage'),
+            403
+        );
 
         $project = ProjectM::findOrFail($id);
 
@@ -170,26 +178,63 @@ class ProjectC extends Controller
             'project_code' => "required|string|max:50|unique:projects,project_code,{$id}",
             'name' => 'required|string|max:191',
             'client_name' => 'nullable|string|max:191',
-            'delivery_head_employee_id' => 'nullable|exists:employees_new,id',
+            'delivery_head_employee_id' => 'nullable',
+            'delivery_head_name' => 'nullable|string|max:191',
             'start_date' => 'nullable|date',
             'end_date' => 'nullable|date|after_or_equal:start_date',
             'status' => 'required|in:planning,active,on_hold,completed,archived',
             'description' => 'nullable|string',
+            'document_category' => 'nullable|in:general,sow,srs,design,contract,other',
+            'documents' => 'nullable|array',
+            'documents.*' => 'file|max:5120',
         ]);
 
-        $project->update(array_merge($validated, ['updated_by' => Auth::id()]));
+        $validated['project_code'] = $project->project_code;
+        $validated = array_merge($validated, $this->resolveDeliveryHeadInputs($request), [
+            'updated_by' => Auth::id(),
+        ]);
+
+        $this->projectService->updateProject($project, $validated);
 
         return back()->with('success', 'Project details updated successfully.');
     }
 
-    public function hierarchy($id)
+    /**
+     * Resolve delivery head employee ID or custom external name from request.
+     */
+    private function resolveDeliveryHeadInputs(Request $request): array
+    {
+        $empId = $request->input('delivery_head_employee_id');
+        $customName = trim((string) $request->input('delivery_head_name', ''));
+
+        if ($empId === 'custom' || ($customName !== '' && empty($empId))) {
+            return [
+                'delivery_head_employee_id' => null,
+                'delivery_head_name' => $customName !== '' ? $customName : null,
+            ];
+        }
+
+        if (is_numeric($empId) && EmployeeM::where('id', (int) $empId)->exists()) {
+            return [
+                'delivery_head_employee_id' => (int) $empId,
+                'delivery_head_name' => null,
+            ];
+        }
+
+        return [
+            'delivery_head_employee_id' => null,
+            'delivery_head_name' => null,
+        ];
+    }
+
+    public function hierarchy(int $id)
     {
         abort_unless($this->accessScope->canAccessProject((int) $id), 403);
 
         $hierarchy = $this->projectService->getProjectHierarchy((int) $id);
         $project = ProjectM::findOrFail($id);
 
-        return view('hrms.projects.hierarchy', compact('project', 'hierarchy'));
+        return view('project_management.projects.hierarchy', compact('project', 'hierarchy'));
     }
 
     public function myProjects()
@@ -208,6 +253,52 @@ class ProjectC extends Controller
         ->whereIn('id', $projectIds)
         ->get();
 
-        return view('hrms.projects.my-projects', compact('projects'));
+        return view('project_management.projects.my-projects', compact('projects'));
+    }
+
+    public function uploadDocument(Request $request, int $id)
+    {
+        abort_unless($this->accessScope->canManageProject((int) $id), 403);
+
+        $project = ProjectM::findOrFail($id);
+
+        $request->validate([
+            'category' => 'nullable|in:general,sow,srs,design,contract,other',
+            'documents' => 'required|array|min:1',
+            'documents.*' => 'required|file|max:5120',
+        ]);
+
+        $category = $request->input('category', 'general');
+        $count = 0;
+        foreach ($request->file('documents', []) as $file) {
+            if ($file && $file->isValid()) {
+                $this->projectService->addDocument($project->id, $file, $category);
+                $count++;
+            }
+        }
+
+        return back()->with('success', "{$count} document(s) uploaded successfully.");
+    }
+
+    public function downloadDocument(int $docId)
+    {
+        $doc = ProjectDocumentM::findOrFail($docId);
+        abort_unless($this->accessScope->canAccessProject((int) $doc->project_id), 403);
+
+        /** @var \Illuminate\Filesystem\FilesystemAdapter $disk */
+        $disk = Storage::disk('private');
+        abort_unless($disk->exists($doc->storage_path), 404);
+
+        return $disk->download($doc->storage_path, $doc->original_name);
+    }
+
+    public function destroyDocument(int $docId)
+    {
+        $doc = ProjectDocumentM::findOrFail($docId);
+        abort_unless($this->accessScope->canManageProject((int) $doc->project_id), 403);
+
+        $this->projectService->deleteDocument($doc);
+
+        return back()->with('success', 'Document removed successfully.');
     }
 }

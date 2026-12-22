@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Services\HRMS\ProjectManagement;
+namespace App\Services\ProjectManagement;
 
 use App\Services\HRMS\Reporting\ReportingScopeS;
 

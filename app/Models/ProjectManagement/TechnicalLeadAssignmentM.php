@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Models\HRMS\ProjectManagement;
+namespace App\Models\ProjectManagement;
 
 use Illuminate\Database\Eloquent\Model;
 use App\Models\HRMS\Employee\EmployeeM as Employee;

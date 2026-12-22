@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Services\HRMS\ProjectManagement;
+namespace App\Services\ProjectManagement;
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;

@@ -145,6 +145,39 @@
     letter-spacing: .04em;
 }
 
+.prj-filter-group .form-control,
+.prj-filter-group .orbo-date-picker-display {
+    height: 42px !important;
+    border: 1px solid #E4E7EC !important;
+    border-radius: 12px !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    color: #101828 !important;
+    background-color: #FFFFFF !important;
+    box-shadow: none !important;
+}
+
+.prj-entries-select-wrap .select2-container {
+    width: 82px !important;
+}
+
+.prj-entries-select-wrap .select2-container--default .select2-selection--single {
+    height: 36px !important;
+    border-radius: 10px !important;
+    border: 1px solid #E4E7EC !important;
+}
+
+.prj-entries-select-wrap .select2-container--default .select2-selection--single .select2-selection__rendered {
+    line-height: 34px !important;
+    padding-left: 12px !important;
+    font-size: 13px !important;
+    font-weight: 700 !important;
+}
+
+.prj-entries-select-wrap .select2-container--default .select2-selection--single .select2-selection__arrow {
+    height: 34px !important;
+}
+
 .prj-table {
     width: 100%;
     border-collapse: separate;
@@ -230,17 +263,31 @@
             </div>
         </div>
 
-        <!-- Filter Card -->
+        <!-- Unified Leave Card -->
         <div class="prj-card">
             <div class="prj-card-head">
                 <div>
-                    <h5 class="prj-card-title"><i class="fas fa-filter text-primary"></i> Filter Leave Requests</h5>
-                    <div class="prj-card-sub">Filter team leave applications by status.</div>
+                    <h5 class="prj-card-title"><i class="fas fa-calendar-alt text-primary"></i> Team Leave Requests ({{ $requests->total() }})</h5>
+                    <div class="prj-card-sub">Filter team leave schedules by employee, project, status, or date range.</div>
                 </div>
             </div>
-            <div class="prj-filter-body">
+            <div class="prj-filter-body border-bottom" style="background: #FAFBFF;">
                 <form method="GET" action="{{ route('projects.team.leave') }}">
+                    <input type="hidden" name="per_page" value="{{ $perPage ?? 25 }}">
                     <div class="prj-filter-grid">
+                        <div class="prj-filter-group">
+                            <label><i class="fas fa-search text-primary mr-1"></i> Search Employee</label>
+                            <input type="text" name="search" class="form-control" value="{{ request('search') }}" placeholder="Name or EMP code...">
+                        </div>
+                        <div class="prj-filter-group">
+                            <label><i class="fas fa-project-diagram text-primary mr-1"></i> Project</label>
+                            <select name="project_id" class="form-control select2-searchable">
+                                <option value="">-- All Projects --</option>
+                                @foreach($projects ?? [] as $prj)
+                                    <option value="{{ $prj->id }}" {{ request('project_id') == $prj->id ? 'selected' : '' }}>{{ $prj->name }} ({{ $prj->project_code }})</option>
+                                @endforeach
+                            </select>
+                        </div>
                         <div class="prj-filter-group">
                             <label><i class="fas fa-info-circle text-primary mr-1"></i> Leave Status</label>
                             <select name="status" class="form-control select2-searchable">
@@ -250,9 +297,36 @@
                                 <option value="rejected" {{ request('status') == 'rejected' ? 'selected' : '' }}>Rejected</option>
                             </select>
                         </div>
+                        <div class="prj-filter-group" id="lvYearGroup" style="{{ $isCustomRange ? 'display: none;' : '' }}">
+                            <label><i class="fas fa-calendar-alt text-primary mr-1"></i> Year</label>
+                            <select name="year" id="lvYearSelect" class="form-control select2-searchable">
+                                @foreach($availableYears as $yr)
+                                    <option value="{{ $yr }}" {{ (int)$selectedYear === (int)$yr ? 'selected' : '' }}>{{ $yr }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="prj-filter-group">
+                            <label><i class="fas fa-calendar text-primary mr-1"></i> Month</label>
+                            <select name="month" id="lvMonthSelect" class="form-control select2-searchable">
+                                <option value="custom" {{ $isCustomRange ? 'selected' : '' }}>Custom Date Range</option>
+                                @foreach(range(1, 12) as $m)
+                                    <option value="{{ $m }}" {{ !$isCustomRange && (int)$selectedMonth === $m ? 'selected' : '' }}>
+                                        {{ \Carbon\Carbon::create(null, $m, 1)->format('F') }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="prj-filter-group lv-custom-range" style="{{ $isCustomRange ? '' : 'display: none;' }}">
+                            <label><i class="fas fa-calendar-day text-primary mr-1"></i> From Date</label>
+                            <x-form.date-picker name="from" :value="request('from')" placeholder="From Date" />
+                        </div>
+                        <div class="prj-filter-group lv-custom-range" style="{{ $isCustomRange ? '' : 'display: none;' }}">
+                            <label><i class="fas fa-calendar-check text-primary mr-1"></i> To Date</label>
+                            <x-form.date-picker name="to" :value="request('to')" placeholder="To Date" />
+                        </div>
                         <div class="prj-filter-group d-flex align-items-end" style="gap: 8px;">
                             <button type="submit" class="btn font-weight-bold text-white shadow-sm" style="height: 42px; border-radius: 12px; background: linear-gradient(135deg, var(--orb-primary, #4B00E8) 0%, var(--orb-secondary, #FF5252) 100%); border: none; flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
-                                <i class="fas fa-filter"></i> Filter
+                                <i class="fas fa-search"></i> Search
                             </button>
                             <a href="{{ route('projects.team.leave') }}" class="btn btn-light" style="height: 42px; width: 42px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; font-weight: 750; border: 1px solid #E4E7EC; background: #fff; color: #344054; flex-shrink: 0;" title="Reset Filters">
                                 <i class="fas fa-undo"></i>
@@ -261,14 +335,35 @@
                     </div>
                 </form>
             </div>
-        </div>
 
-        <!-- Leave Requests Table -->
-        <div class="prj-card">
+            <!-- Show Entries & Export Toolbar -->
+            <div class="d-flex flex-wrap justify-content-between align-items-center px-3 px-md-4 py-3 bg-white border-bottom" style="gap: 12px;">
+                <form method="GET" action="{{ route('projects.team.leave') }}" class="d-flex align-items-center m-0 prj-entries-select-wrap" style="gap: 8px;">
+                    <input type="hidden" name="project_id" value="{{ request('project_id') }}">
+                    <input type="hidden" name="status" value="{{ request('status') }}">
+                    <input type="hidden" name="year" value="{{ $selectedYear }}">
+                    <input type="hidden" name="month" value="{{ $isCustomRange ? 'custom' : $selectedMonth }}">
+                    <input type="hidden" name="from" value="{{ request('from') }}">
+                    <input type="hidden" name="to" value="{{ request('to') }}">
+                    <input type="hidden" name="search" value="{{ request('search') }}">
+                    <span class="small font-weight-bold text-muted">Show</span>
+                    <select name="per_page" class="form-control form-control-sm select2-searchable" data-minimum-results-for-search="-1" data-allow-clear="false" onchange="this.form.submit()">
+                        @foreach([10, 25, 50, 100] as $opt)
+                            <option value="{{ $opt }}" {{ ($perPage ?? 25) == $opt ? 'selected' : '' }}>{{ $opt }}</option>
+                        @endforeach
+                    </select>
+                    <span class="small font-weight-bold text-muted">entries</span>
+                </form>
+                <div id="teamLeaveExportButtons" class="d-flex align-items-center flex-wrap" style="gap: 8px;">
+                    <x-ui.export-buttons table="teamLeaveTable" />
+                </div>
+            </div>
+
             <div class="table-responsive">
-                <table class="table prj-table mb-0">
+                <table class="table prj-table mb-0" id="teamLeaveTable">
                     <thead>
                         <tr>
+                            <th style="width: 55px;">#</th>
                             <th>Employee</th>
                             <th>HR Designation</th>
                             <th>Leave Type</th>
@@ -280,13 +375,14 @@
                     <tbody>
                         @forelse($requests as $req)
                         <tr>
-                            <td>
+                            <td class="font-weight-bold text-muted">{{ ($requests->firstItem() ?? 1) + $loop->index }}</td>
+                            <td data-export="{{ optional($req->employee)->display_name }} ({{ optional($req->employee)->employee_code }})">
                                 <strong class="text-dark d-block" style="font-size: 13.5px;">{{ optional($req->employee)->display_name }}</strong>
                                 <small class="text-muted"><span class="badge badge-light border font-weight-bold" style="font-size: 10px;">{{ optional($req->employee)->employee_code }}</span></small>
                             </td>
                             <td><span class="badge badge-light border text-dark font-weight-bold" style="font-size: 11px;">{{ optional(optional($req->employee)->designation)->name ?? 'Team Member' }}</span></td>
                             <td><span class="badge badge-light border text-dark font-weight-bold" style="font-size: 11.5px;">{{ optional($req->leaveType)->name ?? 'Leave' }}</span></td>
-                            <td>
+                            <td class="text-nowrap">
                                 <span class="small font-weight-bold text-dark">
                                     <i class="far fa-calendar-alt text-primary mr-1"></i>
                                     {{ $req->start_date ? $req->start_date->format('d M Y') : 'N/A' }}
@@ -294,7 +390,7 @@
                                     {{ $req->end_date ? $req->end_date->format('d M Y') : 'N/A' }}
                                 </span>
                             </td>
-                            <td class="text-center"><span class="badge badge-light border font-weight-bold text-primary" style="font-size: 11.5px;">{{ $req->requested_days }} day(s)</span></td>
+                            <td class="text-center text-nowrap"><span class="badge badge-light border font-weight-bold text-primary" style="font-size: 11.5px;">{{ $req->requested_days }} day(s)</span></td>
                             <td class="text-center">
                                 @php
                                     $stBg = '#FFFBEB'; $stColor = '#B45309';
@@ -308,7 +404,7 @@
                         </tr>
                         @empty
                         <tr>
-                            <td colspan="6" class="text-center text-muted py-5">
+                            <td colspan="7" class="text-center text-muted py-5">
                                 <div style="width: 70px; height: 70px; border-radius: 20px; background: #F4F2FF; color: var(--orb-primary); display: inline-flex; align-items: center; justify-content: center; font-size: 28px; margin-bottom: 12px;">
                                     <i class="fas fa-calendar-times"></i>
                                 </div>
@@ -332,12 +428,91 @@
 
 @section('_script')
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap4.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/dataTables.buttons.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.bootstrap4.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/pdfmake.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/vfs_fonts.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.html5.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.print.min.js"></script>
 <script>
 $(document).ready(function() {
+    function toggleLeaveDateRange() {
+        var monthVal = $('#lvMonthSelect').val();
+        if (monthVal === 'custom') {
+            $('#lvYearGroup').hide();
+            $('.lv-custom-range').show();
+        } else {
+            $('#lvYearGroup').show();
+            $('.lv-custom-range').hide();
+            $('.lv-custom-range input').val('');
+        }
+    }
+
     if (typeof $ !== 'undefined' && $.fn.select2) {
         $('.select2-searchable').select2({
             width: '100%',
             dropdownAutoWidth: true
+        });
+    }
+
+    $('#lvMonthSelect').on('change', toggleLeaveDateRange);
+    toggleLeaveDateRange();
+
+    if ($.fn.DataTable && $('#teamLeaveTable tbody tr').length > 0 && $('#teamLeaveTable tbody tr td[colspan]').length === 0) {
+        var exportFormat = {
+            body: function(data, row, column, node) {
+                if (node && node.hasAttribute('data-export')) {
+                    return node.getAttribute('data-export');
+                }
+                return typeof data === 'string' ? data.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim() : data;
+            }
+        };
+        var dt = $('#teamLeaveTable').DataTable({
+            destroy: true,
+            paging: false,
+            searching: false,
+            info: false,
+            lengthChange: false,
+            responsive: false,
+            autoWidth: false,
+            order: [],
+            dom: "<'d-none'B><'row'<'col-12'tr>>",
+            buttons: [
+                { extend: 'csvHtml5', className: 'buttons-csv d-none', title: 'Team Leave Requests', exportOptions: { format: exportFormat } },
+                { extend: 'excelHtml5', className: 'buttons-excel d-none', title: 'Team Leave Requests', sheetName: 'Team Leave', exportOptions: { format: exportFormat } },
+                {
+                    extend: 'pdfHtml5',
+                    className: 'buttons-pdf d-none',
+                    orientation: 'landscape',
+                    pageSize: 'A4',
+                    title: 'Team Leave Requests',
+                    exportOptions: { format: exportFormat },
+                    customize: function(doc) {
+                        doc.defaultStyle.fontSize = 8.5;
+                        doc.styles.tableHeader.fontSize = 9.5;
+                        doc.styles.tableHeader.fillColor = '#4B00E8';
+                        doc.styles.tableHeader.color = '#FFFFFF';
+                        doc.styles.tableHeader.alignment = 'left';
+                        doc.pageMargins = [15, 20, 15, 20];
+                        if (doc.content && doc.content[1] && doc.content[1].table) {
+                            doc.content[1].table.widths = ['5%', '22%', '18%', '15%', '20%', '10%', '10%'];
+                        }
+                    }
+                },
+                { extend: 'print', className: 'buttons-print d-none', title: 'Team Leave Requests', exportOptions: { format: exportFormat } }
+            ]
+        });
+
+        $('#teamLeaveExportButtons [data-export]').on('click', function(e) {
+            e.preventDefault();
+            var t = $(this).data('export');
+            if (t === 'csv') dt.button('.buttons-csv').trigger();
+            else if (t === 'excel') dt.button('.buttons-excel').trigger();
+            else if (t === 'pdf') dt.button('.buttons-pdf').trigger();
+            else if (t === 'print') dt.button('.buttons-print').trigger();
         });
     }
 });

@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Models\HRMS\ProjectManagement;
+namespace App\Models\ProjectManagement;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;

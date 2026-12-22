@@ -3,16 +3,16 @@
 namespace App\Http\Controllers\Web\ProjectManagement;
 
 use App\Http\Controllers\Controller;
-use App\Http\Controllers\Web\HRMS\Concerns\HrmsCrudPage;
-use App\Models\HRMS\ProjectManagement\WorkReportTemplateM;
-use App\Models\HRMS\ProjectManagement\WorkReportTemplateFieldM;
-use App\Services\HRMS\ProjectManagement\WorkReportTemplateS;
+use App\Http\Controllers\Concerns\ModuleCrudPage;
+use App\Models\ProjectManagement\WorkReportTemplateM;
+use App\Models\ProjectManagement\WorkReportTemplateFieldM;
+use App\Services\ProjectManagement\WorkReportTemplateS;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class WorkReportTemplateC extends Controller
 {
-    use HrmsCrudPage;
+    use ModuleCrudPage;
 
     public function __construct(private WorkReportTemplateS $templateService)
     {
@@ -26,7 +26,7 @@ class WorkReportTemplateC extends Controller
         $this->templateService->seedDefaultTemplates();
         $templates = WorkReportTemplateM::with(['fields', 'project'])->orderBy('id')->get();
 
-        return view('hrms.projects.work-reports.templates', compact('templates'));
+        return view('project_management.projects.work-reports.templates', compact('templates'));
     }
 
     public function store(Request $request)

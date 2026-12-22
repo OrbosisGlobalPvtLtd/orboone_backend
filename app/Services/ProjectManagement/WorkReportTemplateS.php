@@ -1,9 +1,9 @@
 <?php
 
-namespace App\Services\HRMS\ProjectManagement;
+namespace App\Services\ProjectManagement;
 
-use App\Models\HRMS\ProjectManagement\WorkReportTemplateM;
-use App\Models\HRMS\ProjectManagement\WorkReportTemplateFieldM;
+use App\Models\ProjectManagement\WorkReportTemplateM;
+use App\Models\ProjectManagement\WorkReportTemplateFieldM;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 

@@ -1,14 +1,17 @@
 <?php
 
-namespace App\Services\HRMS\ProjectManagement;
+namespace App\Services\ProjectManagement;
 
-use App\Models\HRMS\ProjectManagement\ProjectM;
-use App\Models\HRMS\ProjectManagement\ProjectTeamM;
-use App\Models\HRMS\ProjectManagement\ProjectAssignmentM;
-use App\Models\HRMS\ProjectManagement\ProjectTaskM;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Auth;
+use App\Models\ProjectManagement\ProjectAssignmentM;
+use App\Models\ProjectManagement\ProjectDocumentM;
+use App\Models\ProjectManagement\ProjectM;
+use App\Models\ProjectManagement\ProjectTaskM;
+use App\Models\ProjectManagement\ProjectTeamM;
 use Carbon\Carbon;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class ProjectManagementS
 {
@@ -52,7 +55,8 @@ class ProjectManagementS
                 'end_date' => $data['end_date'] ?? null,
                 'status' => $data['status'] ?? 'active',
                 'description' => $data['description'] ?? null,
-                'created_by' => Auth::id(),
+                'created_by' => $data['created_by'] ?? Auth::id(),
+                'source_lead_id' => $data['source_lead_id'] ?? null,
             ]);
 
             // Assign Delivery Head if selected
@@ -67,6 +71,55 @@ class ProjectManagementS
             }
 
             return $project;
+        });
+    }
+
+    /**
+     * Update an existing project and sync delivery head assignment if changed.
+     */
+    public function updateProject(ProjectM $project, array $data): ProjectM
+    {
+        return DB::transaction(function () use ($project, $data) {
+            $oldDhId = $project->delivery_head_employee_id ? (int) $project->delivery_head_employee_id : null;
+            $newDhId = !empty($data['delivery_head_employee_id']) ? (int) $data['delivery_head_employee_id'] : null;
+
+            $project->update([
+                'project_code' => strtoupper(trim($data['project_code'])),
+                'name' => trim($data['name']),
+                'client_name' => isset($data['client_name']) ? trim($data['client_name']) : null,
+                'delivery_head_employee_id' => $newDhId,
+                'delivery_head_name' => !empty($data['delivery_head_name']) ? trim($data['delivery_head_name']) : null,
+                'start_date' => $data['start_date'] ?? null,
+                'end_date' => $data['end_date'] ?? null,
+                'status' => $data['status'],
+                'description' => $data['description'] ?? null,
+                'updated_by' => $data['updated_by'] ?? Auth::id(),
+            ]);
+
+            if ($oldDhId !== $newDhId) {
+                if ($oldDhId) {
+                    ProjectAssignmentM::where('project_id', $project->id)
+                        ->where('employee_id', $oldDhId)
+                        ->where('project_role', 'delivery_head')
+                        ->where('is_active', 1)
+                        ->update([
+                            'is_active' => 0,
+                            'relieved_at' => now(),
+                        ]);
+                }
+
+                if ($newDhId) {
+                    $this->assignEmployee([
+                        'project_id' => $project->id,
+                        'project_team_id' => null,
+                        'employee_id' => $newDhId,
+                        'project_role' => 'delivery_head',
+                        'assigned_at' => now(),
+                    ]);
+                }
+            }
+
+            return $project->fresh();
         });
     }
 
@@ -178,6 +231,35 @@ class ProjectManagementS
 
             return $team;
         });
+    }
+
+    /**
+     * Store a project document on private disk.
+     */
+    public function addDocument(int $projectId, UploadedFile $file, string $category = 'general'): ProjectDocumentM
+    {
+        $path = $file->store("project_documents/{$projectId}", 'private');
+
+        return ProjectDocumentM::create([
+            'project_id' => $projectId,
+            'category' => $category ?: 'general',
+            'original_name' => $file->getClientOriginalName(),
+            'storage_path' => $path,
+            'mime_type' => $file->getClientMimeType(),
+            'size_bytes' => $file->getSize() ?: 0,
+            'uploaded_by' => Auth::id(),
+        ]);
+    }
+
+    /**
+     * Delete a project document from storage and database.
+     */
+    public function deleteDocument(ProjectDocumentM $document): void
+    {
+        if ($document->storage_path && Storage::disk('private')->exists($document->storage_path)) {
+            Storage::disk('private')->delete($document->storage_path);
+        }
+        $document->delete();
     }
 
     /**

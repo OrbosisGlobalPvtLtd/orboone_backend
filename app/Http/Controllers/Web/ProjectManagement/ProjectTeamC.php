@@ -3,15 +3,15 @@
 namespace App\Http\Controllers\Web\ProjectManagement;
 
 use App\Http\Controllers\Controller;
-use App\Http\Controllers\Web\HRMS\Concerns\HrmsCrudPage;
-use App\Models\HRMS\ProjectManagement\ProjectTeamM;
-use App\Services\HRMS\ProjectManagement\ProjectManagementS;
-use App\Services\HRMS\ProjectManagement\ProjectAccessScopeS;
+use App\Http\Controllers\Concerns\ModuleCrudPage;
+use App\Models\ProjectManagement\ProjectTeamM;
+use App\Services\ProjectManagement\ProjectManagementS;
+use App\Services\ProjectManagement\ProjectAccessScopeS;
 use Illuminate\Http\Request;
 
 class ProjectTeamC extends Controller
 {
-    use HrmsCrudPage;
+    use ModuleCrudPage;
 
     public function __construct(
         private ProjectManagementS $projectService,
@@ -52,11 +52,23 @@ class ProjectTeamC extends Controller
             'is_active' => 'nullable|boolean',
         ]);
 
-        if (isset($validated['team_lead_employee_id']) && $validated['team_lead_employee_id'] != $team->team_lead_employee_id) {
-            $this->projectService->reassignTeamLead($team->id, (int) $validated['team_lead_employee_id']);
+        $newLeadId = !empty($validated['team_lead_employee_id']) ? (int) $validated['team_lead_employee_id'] : null;
+        if ($newLeadId && $newLeadId !== (int) $team->team_lead_employee_id) {
+            $this->projectService->reassignTeamLead($team->id, $newLeadId);
+        } elseif (!$newLeadId && $team->team_lead_employee_id) {
+            \App\Models\ProjectManagement\ProjectAssignmentM::where('project_team_id', $team->id)
+                ->where('employee_id', $team->team_lead_employee_id)
+                ->where('project_role', 'team_lead')
+                ->where('is_active', 1)
+                ->update(['is_active' => 0, 'relieved_at' => now()]);
         }
 
-        $team->update($validated);
+        $team->update([
+            'team_name' => trim($validated['team_name']),
+            'team_lead_employee_id' => $newLeadId,
+            'description' => $validated['description'] ?? null,
+            'is_active' => $request->has('is_active') ? $request->boolean('is_active') : $team->is_active,
+        ]);
 
         return back()->with('success', 'Project team updated successfully.');
     }

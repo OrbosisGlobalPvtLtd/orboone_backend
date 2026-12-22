@@ -25,6 +25,32 @@
     font-family: 'Outfit', sans-serif;
 }
 
+.orbo-file-input {
+    height: auto !important;
+    padding: 5px 12px 5px 5px !important;
+    border-radius: 12px !important;
+    border: 1px solid #D0D5DD !important;
+    background: #fff !important;
+    font-size: 13px;
+    color: #475467;
+    cursor: pointer;
+}
+.orbo-file-input::file-selector-button {
+    background: linear-gradient(135deg, var(--orb-primary, #4B00E8) 0%, var(--orb-secondary, #FF5252) 100%);
+    color: #fff;
+    border: none;
+    border-radius: 9px;
+    padding: 7px 16px;
+    margin-right: 12px;
+    font-weight: 700;
+    font-size: 12.5px;
+    cursor: pointer;
+    transition: opacity 0.15s ease;
+}
+.orbo-file-input::file-selector-button:hover {
+    opacity: 0.92;
+}
+
 .prj-container {
     max-width: 100% !important;
     width: 100%;
@@ -358,10 +384,10 @@
                 <h1>Project Tasks</h1>
                 <p>Track task assignments, progress percentage, priorities, and deadlines across enterprise projects.</p>
             </div>
-            <div class="d-flex align-items-center gap-2 flex-wrap">
-                <button type="button" class="btn text-dark font-weight-bold px-4 py-2 bg-white shadow-sm" style="border-radius: 999px;" data-toggle="modal" data-target="#createTaskModal">
-                    <i class="fas fa-plus-circle text-primary mr-1"></i> Create Task
-                </button>
+            <div class="d-flex align-items-center flex-wrap" style="gap: 10px;">
+                <a href="{{ route('projects.tasks.board', request()->query()) }}" class="prj-btn-glass">
+                    <i class="fas fa-columns"></i> Kanban Board
+                </a>
                 <a href="{{ route('projects.index') }}" class="prj-btn-glass">
                     <i class="fas fa-layer-group"></i> Projects Directory
                 </a>
@@ -405,22 +431,32 @@
             </div>
         @endif
 
-        <!-- Filter Card -->
+        <!-- Tasks Table & Integrated Filter -->
         <div class="prj-card">
-            <div class="prj-card-head">
-                <div>
-                    <h5 class="prj-card-title"><i class="fas fa-filter text-primary"></i> Filter Project Tasks</h5>
-                    <div class="prj-card-sub">Filter by project, priority level or current execution status.</div>
+            <div class="d-flex flex-wrap justify-content-between align-items-center px-3 px-md-4 py-3 border-bottom bg-white" style="border-radius: 18px 18px 0 0; gap: 12px;">
+                <div style="min-width: 0; flex: 1 1 200px;">
+                    <h5 class="font-weight-bold text-dark mb-0" style="font-size: 16px;">
+                        <i class="fas fa-tasks mr-2" style="color: var(--orb-primary);"></i>Project Tasks ({{ $tasks->total() }})
+                    </h5>
+                    <div class="text-muted small">Filter and manage tasks by project, priority, or status.</div>
                 </div>
+                <button type="button" class="btn text-white font-weight-bold px-3 px-md-4 py-2 shadow-sm text-nowrap" style="border-radius: 10px; background: linear-gradient(135deg, var(--orb-primary, #4B00E8) 0%, var(--orb-secondary, #FF5252) 100%); border: none; flex-shrink: 0; white-space: nowrap;" data-toggle="modal" data-target="#createTaskModal">
+                    <i class="fas fa-plus-circle mr-1"></i> Create Task
+                </button>
             </div>
-            <div class="prj-filter-body">
+            <div class="prj-filter-body border-bottom" style="background: #FAFBFF;">
                 <form method="GET" action="{{ route('projects.tasks.index') }}">
                     <div class="prj-filter-grid">
+                        <div class="prj-filter-group">
+                            <label><i class="fas fa-search text-primary mr-1"></i> Search</label>
+                            <input type="text" name="search" class="form-control" value="{{ request('search') }}" placeholder="Title or TSK-00001...">
+                        </div>
                         <div class="prj-filter-group">
                             <label><i class="fas fa-project-diagram text-primary mr-1"></i> Project</label>
                             <select name="project_id" class="form-control select2-searchable">
                                 <option value="">-- All Projects --</option>
-                                @foreach(($projects ?? \App\Models\HRMS\ProjectManagement\ProjectM::all()) as $prj)
+                                <option value="standalone" {{ request('project_id') === 'standalone' ? 'selected' : '' }}>Standalone / General Tasks</option>
+                                @foreach(($projects ?? \App\Models\ProjectManagement\ProjectM::all()) as $prj)
                                     <option value="{{ $prj->id }}" {{ request('project_id') == $prj->id ? 'selected' : '' }}>{{ $prj->name }} ({{ $prj->project_code }})</option>
                                 @endforeach
                             </select>
@@ -441,6 +477,7 @@
                                 <option value="">-- All Statuses --</option>
                                 <option value="todo" {{ request('status') == 'todo' ? 'selected' : '' }}>Todo</option>
                                 <option value="in_progress" {{ request('status') == 'in_progress' ? 'selected' : '' }}>In Progress</option>
+                                <option value="in_review" {{ request('status') == 'in_review' ? 'selected' : '' }}>In Review</option>
                                 <option value="blocked" {{ request('status') == 'blocked' ? 'selected' : '' }}>Blocked</option>
                                 <option value="completed" {{ request('status') == 'completed' ? 'selected' : '' }}>Completed</option>
                                 <option value="cancelled" {{ request('status') == 'cancelled' ? 'selected' : '' }}>Cancelled</option>
@@ -457,14 +494,11 @@
                     </div>
                 </form>
             </div>
-        </div>
-
-        <!-- Tasks Table -->
-        <div class="prj-card">
             <div class="table-responsive">
                 <table class="table prj-table mb-0">
                     <thead>
                         <tr>
+                            <th style="width: 60px;">S.No.</th>
                             <th>Task Title</th>
                             <th>Project</th>
                             <th>Assigned Employee</th>
@@ -478,11 +512,13 @@
                     <tbody>
                         @forelse($tasks as $task)
                         <tr>
+                            <td class="font-weight-bold text-muted">{{ ($tasks->firstItem() ?? 1) + $loop->index }}</td>
                             <td>
-                                <strong class="text-dark d-block" style="font-size: 13.5px;">{{ $task->title }}</strong>
-                                <small class="text-muted">{{ Str::limit($task->description, 50) }}</small>
+                                <a href="{{ route('projects.tasks.show', $task->id) }}" class="text-decoration-none">
+                                    <strong class="text-dark" style="font-size: 13.5px;">{{ $task->title }}</strong>
+                                </a>
                             </td>
-                            <td><span class="badge badge-light border font-weight-bold" style="font-size: 11.5px; border-radius: 6px;">{{ optional($task->project)->name ?? 'N/A' }}</span></td>
+                            <td><span class="badge badge-light border font-weight-bold" style="font-size: 11.5px; border-radius: 6px;">{{ optional($task->project)->name ?? 'Standalone' }}</span></td>
                             <td><strong class="text-dark" style="font-size: 13px;">{{ optional(optional($task->assignedEmployee)->user)->name ?? 'Unassigned' }}</strong></td>
                             <td>
                                 @php
@@ -498,69 +534,46 @@
                                 @php
                                     $stBg = '#EFF6FF'; $stColor = '#1D4ED8';
                                     if ($task->status == 'completed') { $stBg = '#ECFDF5'; $stColor = '#047857'; }
+                                    elseif ($task->status == 'in_review') { $stBg = '#F3E8FF'; $stColor = '#6D28D9'; }
                                     elseif ($task->status == 'blocked') { $stBg = '#FEF2F2'; $stColor = '#DC2626'; }
+                                    elseif ($task->status == 'cancelled') { $stBg = '#F1F5F9'; $stColor = '#64748B'; }
                                 @endphp
                                 <span class="badge font-weight-bold text-uppercase px-2.5 py-1" style="background: {{ $stBg }}; color: {{ $stColor }}; border-radius: 20px; font-size: 10.5px;">
                                     {{ str_replace('_', ' ', strtoupper($task->status)) }}
                                 </span>
                             </td>
                             <td>
-                                <div class="d-flex align-items-center gap-2">
+                                <div class="d-flex align-items-center" style="gap: 8px; min-width: 110px;">
                                     <div class="progress flex-fill" style="height: 6px; border-radius: 999px; min-width: 70px; background: #EEF2F6;">
                                         <div class="progress-bar bg-success" style="width: {{ $task->progress_percentage }}%; border-radius: 999px;"></div>
                                     </div>
                                     <small class="font-weight-bold text-dark">{{ $task->progress_percentage }}%</small>
                                 </div>
                             </td>
-                            <td>
-                                <span class="small font-weight-bold text-muted">
-                                    <i class="far fa-calendar-alt text-muted mr-1"></i> {{ $task->due_date ? $task->due_date->format('d M Y') : 'N/A' }}
+                            <td class="text-nowrap">
+                                <span class="small font-weight-bold {{ $task->is_overdue ? 'text-danger' : 'text-muted' }}">
+                                    <i class="far fa-calendar-alt mr-1"></i> {{ $task->due_date ? $task->due_date->format('d M Y') : 'N/A' }}
                                 </span>
                             </td>
-                            <td class="text-right">
-                                <button class="btn btn-sm btn-outline-primary px-3 font-weight-bold" style="border-radius: 8px;" data-toggle="modal" data-target="#updateStatusModal{{ $task->id }}">
+                            <td class="text-right text-nowrap">
+                                <a href="{{ route('projects.tasks.show', $task->id) }}" class="btn btn-sm btn-outline-secondary px-2 font-weight-bold mr-1" style="border-radius: 8px;" title="View Details">
+                                    <i class="fas fa-eye"></i>
+                                </a>
+                                <button type="button"
+                                    class="btn btn-sm btn-outline-primary px-3 font-weight-bold open-status-modal-btn"
+                                    style="border-radius: 8px;"
+                                    data-toggle="modal"
+                                    data-target="#updateStatusModal"
+                                    data-url="{{ route('projects.tasks.update_status', $task->id) }}"
+                                    data-status="{{ $task->status }}"
+                                    data-progress="{{ $task->progress_percentage }}">
                                     <i class="fas fa-edit mr-1"></i> Status
                                 </button>
-
-                                <!-- Modal -->
-                                <div class="modal fade" id="updateStatusModal{{ $task->id }}" tabindex="-1" role="dialog" aria-hidden="true">
-                                    <div class="modal-dialog" role="document">
-                                        <div class="modal-content border-0 shadow-lg" style="border-radius: 20px; overflow: hidden;">
-                                            <form action="{{ route('projects.tasks.update_status', $task->id) }}" method="POST">
-                                                @csrf
-                                                <div class="modal-header text-white px-4 py-3" style="background: linear-gradient(135deg, {{ $branding['primary_color'] ?? '#4B00E8' }} 0%, {{ $branding['secondary_color'] ?? '#FF5252' }} 100%);">
-                                                    <h5 class="modal-title font-weight-bold">Update Task Status</h5>
-                                                    <button type="button" class="close text-white" data-dismiss="modal"><span aria-hidden="true">&times;</span></button>
-                                                </div>
-                                                <div class="modal-body p-4 text-left">
-                                                    <div class="form-group">
-                                                        <label class="font-weight-bold">Status</label>
-                                                        <select name="status" class="form-control select2-searchable">
-                                                            <option value="todo" {{ $task->status == 'todo' ? 'selected' : '' }}>Todo</option>
-                                                            <option value="in_progress" {{ $task->status == 'in_progress' ? 'selected' : '' }}>In Progress</option>
-                                                            <option value="blocked" {{ $task->status == 'blocked' ? 'selected' : '' }}>Blocked</option>
-                                                            <option value="completed" {{ $task->status == 'completed' ? 'selected' : '' }}>Completed</option>
-                                                            <option value="cancelled" {{ $task->status == 'cancelled' ? 'selected' : '' }}>Cancelled</option>
-                                                        </select>
-                                                    </div>
-                                                    <div class="form-group mb-0">
-                                                        <label class="font-weight-bold">Progress Percentage (0 - 100%)</label>
-                                                        <input type="number" name="progress_percentage" class="form-control" min="0" max="100" value="{{ $task->progress_percentage }}">
-                                                    </div>
-                                                </div>
-                                                <div class="modal-footer bg-light px-4 py-3">
-                                                    <button type="button" class="btn btn-secondary px-4" data-dismiss="modal" style="border-radius: 10px;">Cancel</button>
-                                                    <button type="submit" class="btn text-white px-4 font-weight-bold" style="background: var(--orb-primary); border-radius: 10px;">Update Status</button>
-                                                </div>
-                                            </form>
-                                        </div>
-                                    </div>
-                                </div>
                             </td>
                         </tr>
                         @empty
                         <tr>
-                            <td colspan="8" class="text-center text-muted py-5">
+                            <td colspan="9" class="text-center text-muted py-5">
                                 <div style="width: 70px; height: 70px; border-radius: 20px; background: #F4F2FF; color: var(--orb-primary); display: inline-flex; align-items: center; justify-content: center; font-size: 28px; margin-bottom: 12px;">
                                     <i class="fas fa-tasks"></i>
                                 </div>
@@ -581,27 +594,63 @@
     </div>
 </div>
 
+<!-- Update Status Modal (Outside Table) -->
+<div class="modal fade" id="updateStatusModal" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 20px; overflow: hidden;">
+            <form id="updateStatusForm" action="" method="POST">
+                @csrf
+                <div class="modal-header text-white px-4 py-3" style="background: linear-gradient(135deg, {{ $branding['primary_color'] ?? '#4B00E8' }} 0%, {{ $branding['secondary_color'] ?? '#FF5252' }} 100%);">
+                    <h5 class="modal-title font-weight-bold"><i class="fas fa-sliders-h mr-2"></i>Update Task Status</h5>
+                    <button type="button" class="close text-white" data-dismiss="modal"><span aria-hidden="true">&times;</span></button>
+                </div>
+                <div class="modal-body p-4 text-left">
+                    <div class="form-group">
+                        <label class="font-weight-bold">Status</label>
+                        <select name="status" id="modalTaskStatus" class="form-control select2-status-modal" style="width: 100%;">
+                            <option value="todo">Todo</option>
+                            <option value="in_progress">In Progress</option>
+                            <option value="in_review">In Review</option>
+                            <option value="blocked">Blocked</option>
+                            <option value="completed">Completed</option>
+                            <option value="cancelled">Cancelled</option>
+                        </select>
+                    </div>
+                    <div class="form-group mb-0">
+                        <label class="font-weight-bold">Progress Percentage (0 - 100%)</label>
+                        <input type="number" name="progress_percentage" id="modalTaskProgress" class="form-control" min="0" max="100" value="0">
+                    </div>
+                </div>
+                <div class="modal-footer bg-light px-4 py-3">
+                    <button type="button" class="btn btn-secondary px-4" data-dismiss="modal" style="border-radius: 10px;">Cancel</button>
+                    <button type="submit" class="btn text-white px-4 font-weight-bold" style="background: linear-gradient(135deg, var(--orb-primary) 0%, var(--orb-secondary) 100%); border: none; border-radius: 10px;">Update Status</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 <!-- Create Task Modal -->
 <div class="modal fade" id="createTaskModal" tabindex="-1" role="dialog" aria-hidden="true">
-    <div class="modal-dialog modal-lg" role="document">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable" role="document">
         <div class="modal-content border-0 shadow-lg" style="border-radius: 20px; overflow: hidden;">
-            <form action="{{ route('projects.tasks.store') }}" method="POST">
+            <form action="{{ route('projects.tasks.store') }}" method="POST" enctype="multipart/form-data" class="d-flex flex-column" style="max-height: calc(100vh - 3.5rem); overflow: hidden;">
                 @csrf
                 <div class="modal-header text-white px-4 py-3" style="background: linear-gradient(135deg, {{ $branding['primary_color'] ?? '#4B00E8' }} 0%, {{ $branding['secondary_color'] ?? '#FF5252' }} 100%);">
                     <h5 class="modal-title font-weight-bold"><i class="fas fa-plus-circle mr-2"></i>Create Project Task</h5>
                     <button type="button" class="close text-white" data-dismiss="modal"><span aria-hidden="true">&times;</span></button>
                 </div>
-                <div class="modal-body p-4">
+                <div class="modal-body p-4" style="overflow-y: auto; flex: 1 1 auto;">
                     <div class="form-group">
                         <label class="font-weight-bold">Task Title <span class="text-danger">*</span></label>
                         <input type="text" name="title" class="form-control" placeholder="Task title..." required>
                     </div>
                     <div class="form-row">
                         <div class="form-group col-md-6">
-                            <label class="font-weight-bold">Project <span class="text-danger">*</span></label>
-                            <select name="project_id" class="form-control select2-modal" required style="width: 100%;">
-                                <option value="">-- Select Project --</option>
-                                @foreach(($projects ?? \App\Models\HRMS\ProjectManagement\ProjectM::where('status', 'active')->get()) as $prj)
+                            <label class="font-weight-bold">Project (Optional for Standalone)</label>
+                            <select name="project_id" class="form-control select2-modal" style="width: 100%;">
+                                <option value="">-- Standalone / General Task --</option>
+                                @foreach(($projects ?? \App\Models\ProjectManagement\ProjectM::where('status', 'active')->get()) as $prj)
                                     <option value="{{ $prj->id }}">{{ $prj->name }} ({{ $prj->project_code }})</option>
                                 @endforeach
                             </select>
@@ -619,7 +668,7 @@
                     <div class="form-row">
                         <div class="form-group col-md-6">
                             <label class="font-weight-bold">Priority</label>
-                            <select name="priority" class="form-control select2-searchable">
+                            <select name="priority" class="form-control select2-modal" style="width: 100%;">
                                 <option value="low">Low</option>
                                 <option value="medium" selected>Medium</option>
                                 <option value="high">High</option>
@@ -628,27 +677,38 @@
                         </div>
                         <div class="form-group col-md-6">
                             <label class="font-weight-bold">Status</label>
-                            <select name="status" class="form-control select2-searchable">
+                            <select name="status" class="form-control select2-modal" style="width: 100%;">
                                 <option value="todo" selected>Todo</option>
                                 <option value="in_progress">In Progress</option>
+                                <option value="in_review">In Review</option>
                                 <option value="blocked">Blocked</option>
                                 <option value="completed">Completed</option>
                             </select>
                         </div>
                     </div>
-                    <div class="form-group">
-                        <label class="font-weight-bold">Due Date</label>
-                        <x-form.date-picker name="due_date" placeholder="Due Date" />
+                    <div class="form-row">
+                        <div class="form-group col-md-6">
+                            <label class="font-weight-bold">Estimated Hours</label>
+                            <input type="number" step="0.25" min="0" name="estimated_hours" class="form-control" placeholder="e.g. 4.5">
+                        </div>
+                        <div class="form-group col-md-6">
+                            <label class="font-weight-bold">Due Date</label>
+                            <x-form.date-picker name="due_date" placeholder="Due Date" />
+                        </div>
                     </div>
-                    <div class="form-group mb-0">
+                    <div class="form-group">
                         <label class="font-weight-bold">Description</label>
                         <textarea name="description" class="form-control" rows="2" placeholder="Task description..."></textarea>
+                    </div>
+                    <div class="form-group mb-0">
+                        <label class="font-weight-bold">Attachments / Documents <span class="text-muted font-weight-normal small">(Optional, max 5MB each)</span></label>
+                        <input type="file" name="attachments[]" class="form-control orbo-file-input" multiple>
                     </div>
                     <input type="hidden" name="progress_percentage" value="0">
                 </div>
                 <div class="modal-footer bg-light px-4 py-3">
                     <button type="button" class="btn btn-secondary px-4" data-dismiss="modal" style="border-radius: 10px;">Cancel</button>
-                    <button type="submit" class="btn text-white px-4 font-weight-bold" style="background: var(--orb-primary); border-radius: 10px;"><i class="fas fa-save mr-1"></i> Save Task</button>
+                    <button type="submit" class="btn text-white px-4 font-weight-bold" style="background: linear-gradient(135deg, var(--orb-primary) 0%, var(--orb-secondary) 100%); border: none; border-radius: 10px;"><i class="fas fa-save mr-1"></i> Save Task</button>
                 </div>
             </form>
         </div>
@@ -672,6 +732,20 @@ $(document).ready(function() {
             dropdownParent: $('#createTaskModal'),
             width: '100%'
         });
+    });
+
+    $('#updateStatusModal').on('shown.bs.modal', function () {
+        $('.select2-status-modal').select2({
+            dropdownParent: $('#updateStatusModal'),
+            width: '100%'
+        });
+    });
+
+    $(document).on('click', '.open-status-modal-btn', function () {
+        var btn = $(this);
+        $('#updateStatusForm').attr('action', btn.data('url'));
+        $('#modalTaskStatus').val(btn.data('status')).trigger('change');
+        $('#modalTaskProgress').val(btn.data('progress'));
     });
 });
 </script>

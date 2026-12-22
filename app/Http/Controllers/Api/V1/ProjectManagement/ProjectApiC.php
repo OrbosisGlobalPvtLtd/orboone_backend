@@ -3,15 +3,15 @@
 namespace App\Http\Controllers\Api\V1\ProjectManagement;
 
 use App\Http\Controllers\Controller;
-use App\Models\HRMS\ProjectManagement\ProjectM;
-use App\Models\HRMS\ProjectManagement\ProjectTaskM;
-use App\Models\HRMS\ProjectManagement\WorkReportTemplateM;
+use App\Models\ProjectManagement\ProjectM;
+use App\Models\ProjectManagement\ProjectTaskM;
+use App\Models\ProjectManagement\WorkReportTemplateM;
 use App\Models\HRMS\Attendance\AttendanceWorkLogM;
 use App\Models\HRMS\Attendance\AttendanceM;
 use App\Models\HRMS\Leave\LeaveRequestM;
-use App\Services\HRMS\ProjectManagement\ProjectAccessScopeS;
-use App\Services\HRMS\ProjectManagement\ProjectManagementS;
-use App\Services\HRMS\ProjectManagement\WorkReportTemplateS;
+use App\Services\ProjectManagement\ProjectAccessScopeS;
+use App\Services\ProjectManagement\ProjectManagementS;
+use App\Services\ProjectManagement\WorkReportTemplateS;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;

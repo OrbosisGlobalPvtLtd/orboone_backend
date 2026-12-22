@@ -94,6 +94,7 @@ class LoginC extends Controller
             'project_admin',
             'operations_admin',
             'custom_admin',
+            'manager',
             'employee',
         ]);
 

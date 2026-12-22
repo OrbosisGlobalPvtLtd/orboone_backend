@@ -2192,8 +2192,11 @@ class EmployeeC extends Controller
     {
         $employees = DB::table($this->employeeTable)
             ->join('users', 'users.id', '=', $this->employeeTable . '.user_id')
+            ->join($this->profileTable, $this->profileTable . '.employee_id', '=', $this->employeeTable . '.id')
             ->leftJoin('departments', 'departments.id', '=', $this->employeeTable . '.department_id')
             ->leftJoin('designations', 'designations.id', '=', $this->employeeTable . '.designation_id')
+            ->where($this->profileTable . '.is_profile_completed', 1)
+            ->where($this->profileTable . '.profile_status', 'approved')
             ->select(
                 $this->employeeTable . '.id',
                 $this->employeeTable . '.employee_code',
@@ -2383,6 +2386,16 @@ class EmployeeC extends Controller
     {
         $employeeData = DB::table($this->employeeTable)->where('id', $employee)->first();
         abort_if(! $employeeData, 404);
+
+        $isProfileApproved = DB::table($this->profileTable)
+            ->where('employee_id', $employee)
+            ->where('is_profile_completed', 1)
+            ->where('profile_status', 'approved')
+            ->exists();
+
+        if (! $isProfileApproved) {
+            return back()->with('error', 'Cannot mark employee permanent until their profile is approved.');
+        }
 
         $request->validate([
             'permanent_effective_date' => ['nullable', 'date'],

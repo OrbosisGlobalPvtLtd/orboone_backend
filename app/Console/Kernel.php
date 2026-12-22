@@ -21,6 +21,7 @@ use App\Console\Commands\HRMS\RepairAttendanceStatus;
 use App\Console\Commands\HRMS\RecalculateLeaveBalances;
 use App\Console\Commands\HRMS\AutoExpirePendingLeavesCommand;
 use App\Console\Commands\HRMS\SendTodayHolidayNotifications;
+use App\Console\Commands\LeadManagement\DispatchLeadFollowUpReminders;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Console\Kernel as ConsoleKernel;
 use Illuminate\Support\Facades\DB;
@@ -53,6 +54,7 @@ class Kernel extends ConsoleKernel
         ActivateScheduledPermanentEmployees::class,
         AutoExpirePendingLeavesCommand::class,
         SendTodayHolidayNotifications::class,
+        DispatchLeadFollowUpReminders::class,
     ];
 
     /**
@@ -87,6 +89,7 @@ class Kernel extends ConsoleKernel
         $schedule->command('hrms:process-holiday-work-comp-offs')->everyFiveMinutes()->timezone('Asia/Kolkata')->withoutOverlapping()->when($dbAvailable);
         $schedule->command('hrms:leave-recalculate-balances')->dailyAt('00:40')->timezone('Asia/Kolkata')->withoutOverlapping()->when($dbAvailable);
         $schedule->command('notifications:cleanup')->dailyAt('02:30')->timezone('Asia/Kolkata')->withoutOverlapping()->when($dbAvailable);
+        $schedule->command('lead-management:dispatch-follow-up-reminders')->everyFiveMinutes()->timezone(config('app.timezone', 'Asia/Kolkata'))->withoutOverlapping()->when($dbAvailable);
         $schedule->command('queue:work --queue=default --stop-when-empty --tries=3 --timeout=90')
             ->everyMinute()
             ->timezone('Asia/Kolkata')

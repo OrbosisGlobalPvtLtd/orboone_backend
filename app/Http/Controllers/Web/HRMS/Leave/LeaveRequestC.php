@@ -251,6 +251,11 @@ class LeaveRequestC extends Controller
         } elseif (! $isAdminOrHr) {
             // For regular employees, exclude the special unpaid intern "Leave" type
             $leaveTypes = $leaveTypes->reject(fn ($t) => $t->code === 'leave')->values();
+
+            // Hide Paid Leave when employee has no PL balance
+            if ((float) ($allocation->paid_remaining ?? 0) <= 0) {
+                $leaveTypes = $leaveTypes->reject(fn ($t) => $this->isPaidLeaveType($t))->values();
+            }
         }
 
         $employees = $isAdminOrHr ? EmployeeM::where('is_active', true)->get()->sortBy(fn ($e) => strtolower($e->display_name))->values() : collect();

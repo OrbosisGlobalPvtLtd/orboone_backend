@@ -1080,6 +1080,8 @@ class CompOffService
 
         if ($request->comp_off_id) {
             $query->whereKey($request->comp_off_id);
+        } elseif (! $request->comp_off_generated) {
+            return null;
         } else {
             $requestMarker = 'holiday/weekoff work request #' . (int) $request->id . '.';
             $query->where(function ($query) use ($requestMarker): void {

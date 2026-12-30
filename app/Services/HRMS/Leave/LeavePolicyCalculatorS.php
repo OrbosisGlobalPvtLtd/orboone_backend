@@ -26,8 +26,7 @@ class LeavePolicyCalculatorS
         private PaidLeaveSplitter $paidLeaveSplitter,
         private LeaveUnitPolicy $unitPolicy,
         private ?CompOffService $compOffService = null
-    ) {
-    }
+    ) {}
 
     public function calculate(
         EmployeeM $employee,
@@ -35,8 +34,7 @@ class LeavePolicyCalculatorS
         array $payload,
         ?LeaveRequestM $existingRequest = null,
         bool $lockCompOffCredits = false
-    ): array
-    {
+    ): array {
         $start = Carbon::parse($payload['start_date'], 'Asia/Kolkata')->startOfDay();
         $end = Carbon::parse($payload['end_date'], 'Asia/Kolkata')->startOfDay();
 
@@ -65,7 +63,7 @@ class LeavePolicyCalculatorS
                 'allocation' => 'This permanent employee is not enabled for the new leave model. Run the approved leave rollout first.',
             ]);
         }
-        
+
         $requestedCalendarDays = $start->diffInDays($end) + 1;
         $workingDaysCount = 0;
         $sandwichDaysCount = 0;
@@ -115,7 +113,7 @@ class LeavePolicyCalculatorS
         if (empty($payload['bypass_duplicate_validation'])) {
             $this->ensureNoDuplicateDates($employee, $dateRows, $existingRequest);
         }
-        
+
         // Leave Advance Notice Validation
         $isSick = (bool) $leaveType->is_sick;
         $isLwp = (bool) $leaveType->is_lwp;
@@ -159,25 +157,25 @@ class LeavePolicyCalculatorS
                 $novDecMeta
             );
         } else {
-        [$paid, $sick, $compOff, $lwp] = $this->splitDays(
-            $employee,
-            $leaveType,
-            $policy,
-            $allocation,
-            $start,
-            $dateRows,
-            $deductedDaysExact,
-            $novDecMeta
-        );
+            [$paid, $sick, $compOff, $lwp] = $this->splitDays(
+                $employee,
+                $leaveType,
+                $policy,
+                $allocation,
+                $start,
+                $dateRows,
+                $deductedDaysExact,
+                $novDecMeta
+            );
 
-        $dateRows = $this->applySplitToDates(
-            $dateRows,
-            $isHalfDay ? '0.500000' : '1.000000',
-            (string) $paid,
-            (string) $sick,
-            (string) $compOff,
-            (string) $lwp
-        );
+            $dateRows = $this->applySplitToDates(
+                $dateRows,
+                $isHalfDay ? '0.500000' : '1.000000',
+                (string) $paid,
+                (string) $sick,
+                (string) $compOff,
+                (string) $lwp
+            );
         }
 
         // Calculate balance after split
@@ -205,8 +203,11 @@ class LeavePolicyCalculatorS
                 'sick_remaining' => bccomp($slAfter, '0', 6) < 0 ? '0.000000' : $slAfter,
                 'comp_off_remaining' => $compOffAfter,
                 'total_remaining' => bcadd(
-                    bcadd(bccomp($plAfter, '0', 6) < 0 ? '0.000000' : $plAfter,
-                        bccomp($slAfter, '0', 6) < 0 ? '0.000000' : $slAfter, 6),
+                    bcadd(
+                        bccomp($plAfter, '0', 6) < 0 ? '0.000000' : $plAfter,
+                        bccomp($slAfter, '0', 6) < 0 ? '0.000000' : $slAfter,
+                        6
+                    ),
                     $compOffAfter,
                     6
                 ),
@@ -215,8 +216,11 @@ class LeavePolicyCalculatorS
             $paidAfter = bcsub((string) $allocation->paid_remaining, (string) $paid, 6);
             $sickAfter = bcsub((string) $allocation->sick_remaining, (string) $sick, 6);
             $compAfter = bcsub((string) $allocation->comp_off_remaining, (string) $compOff, 6);
-            $totalAfter = bcsub((string) $allocation->total_remaining,
-                bcadd(bcadd((string) $paid, (string) $sick, 6), (string) $compOff, 6), 6);
+            $totalAfter = bcsub(
+                (string) $allocation->total_remaining,
+                bcadd(bcadd((string) $paid, (string) $sick, 6), (string) $compOff, 6),
+                6
+            );
             $balanceAfterSplit = [
                 'paid_remaining' => bccomp($paidAfter, '0', 6) < 0 ? '0.000000' : $paidAfter,
                 'sick_remaining' => bccomp($sickAfter, '0', 6) < 0 ? '0.000000' : $sickAfter,
@@ -301,7 +305,7 @@ class LeavePolicyCalculatorS
     private function usesLedgerForDates(EmployeeM $employee, array $dateRows): bool
     {
         $years = collect($dateRows)->where('deduct_as_leave', true)
-            ->map(fn (array $row) => Carbon::parse($row['leave_date'], 'Asia/Kolkata')->year)->unique();
+            ->map(fn(array $row) => Carbon::parse($row['leave_date'], 'Asia/Kolkata')->year)->unique();
         foreach ($years as $year) {
             $allocation = LeaveAllocationM::query()->where('employee_id', $employee->id)->where('year', $year)->first();
             if ($allocation?->isLedgerBacked()) return true;
@@ -342,14 +346,14 @@ class LeavePolicyCalculatorS
         bool $lockCompOffCredits = false,
         ?int $existingRequestId = null,
         array &$novDecMeta = []
-    ): array
-    {
+    ): array {
         $selected = $leaveType->is_lwp || $leaveType->is_comp_off ? null : LeaveBucket::fromLeaveType($leaveType);
         $totals = ['PL' => '0.000000', 'SL' => '0.000000', 'COMP' => '0.000000', 'LOP' => '0.000000'];
         $balances = [];
         $compOffUsageAllocations = [];
         $novDecCapacities = [];
         $novDecExceededDates = [];
+        $preNovDeductedInCurrentRequest = '0.000000';
 
         if ($leaveType->is_lwp) {
             foreach ($dateRows as &$row) {
@@ -599,7 +603,7 @@ class LeavePolicyCalculatorS
 
         $compOffUsageAllocations = array_filter(
             $compOffUsageAllocations,
-            static fn (array $plan): bool => bccomp((string) ($plan['amount'] ?? '0'), '0', 6) > 0
+            static fn(array $plan): bool => bccomp((string) ($plan['amount'] ?? '0'), '0', 6) > 0
         );
 
         if ($novDecMeta !== []) {
@@ -739,16 +743,15 @@ class LeavePolicyCalculatorS
     }
 
     private function splitDays(
-        EmployeeM $employee, 
-        LeaveTypeM $leaveType, 
-        LeavePolicyM $policy, 
-        LeaveAllocationM $allocation, 
-        Carbon $start, 
-        array $dateRows, 
+        EmployeeM $employee,
+        LeaveTypeM $leaveType,
+        LeavePolicyM $policy,
+        LeaveAllocationM $allocation,
+        Carbon $start,
+        array $dateRows,
         string $deductedDays,
         array &$novDecMeta = []
-    ): array
-    {
+    ): array {
         $paid = '0.000000';
         $sick = '0.000000';
         $compOff = '0.000000';
@@ -878,10 +881,10 @@ class LeavePolicyCalculatorS
     private function maxConsecutiveSickDaysIncludingRequest(EmployeeM $employee, array $dateRows, ?int $excludeRequestId = null): int
     {
         $requestedDates = collect($dateRows)
-            ->filter(fn (array $row) => (bool) ($row['deduct_as_leave'] ?? false))
+            ->filter(fn(array $row) => (bool) ($row['deduct_as_leave'] ?? false))
             ->pluck('leave_date')
             ->filter()
-            ->map(fn ($date) => Carbon::parse($date, 'Asia/Kolkata')->toDateString())
+            ->map(fn($date) => Carbon::parse($date, 'Asia/Kolkata')->toDateString())
             ->values()
             ->all();
 
@@ -901,7 +904,7 @@ class LeavePolicyCalculatorS
             ->where('leave_request_dates.sick_day', '>', 0)
             ->when($excludeRequestId, fn($q) => $q->where('leave_requests.id', '<>', $excludeRequestId))
             ->pluck('leave_request_dates.leave_date')
-            ->map(fn ($date) => Carbon::parse($date, 'Asia/Kolkata')->toDateString())
+            ->map(fn($date) => Carbon::parse($date, 'Asia/Kolkata')->toDateString())
             ->all();
 
         $allSickSet = array_flip(array_merge($approvedSickDates, $requestedDates));

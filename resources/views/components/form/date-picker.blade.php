@@ -237,6 +237,35 @@ input[data-date-picker]:focus {
 
     let activePickerInstance = null;
 
+    function parseOrboDate(dateStr, format) {
+        if (typeof dateStr === 'string') {
+            const trimmed = dateStr.trim();
+            const isoMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s].*)?$/);
+            if (isoMatch) {
+                const y = parseInt(isoMatch[1], 10);
+                const m = parseInt(isoMatch[2], 10);
+                const d = parseInt(isoMatch[3], 10);
+                const parsed = new Date(y, m - 1, d);
+                if (parsed.getFullYear() === y && parsed.getMonth() === m - 1 && parsed.getDate() === d) {
+                    return parsed;
+                }
+                return undefined;
+            }
+            const dmyMatch = trimmed.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})$/);
+            if (dmyMatch) {
+                const d = parseInt(dmyMatch[1], 10);
+                const m = parseInt(dmyMatch[2], 10);
+                const y = parseInt(dmyMatch[3], 10);
+                const parsed = new Date(y, m - 1, d);
+                if (parsed.getFullYear() === y && parsed.getMonth() === m - 1 && parsed.getDate() === d) {
+                    return parsed;
+                }
+                return undefined;
+            }
+        }
+        return flatpickr.parseDate(dateStr, format);
+    }
+
     function initOrboDatePickers(root = document) {
         if (typeof flatpickr === 'undefined') return;
 
@@ -251,6 +280,7 @@ input[data-date-picker]:focus {
                 altInput: true,
                 altFormat: 'd-m-Y',
                 allowInput: true,
+                parseDate: parseOrboDate,
                 disableMobile: true,
                 monthSelectorType: 'static',
                 locale: {

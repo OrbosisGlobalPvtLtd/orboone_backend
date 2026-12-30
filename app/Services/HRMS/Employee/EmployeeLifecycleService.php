@@ -210,6 +210,19 @@ class EmployeeLifecycleService
     }
 
 
+    private function isEmployeeProfileApproved(int $employeeId): bool
+    {
+        if (! Schema::hasTable('employee_profiles')) {
+            return true;
+        }
+
+        return DB::table('employee_profiles')
+            ->where('employee_id', $employeeId)
+            ->where('is_profile_completed', 1)
+            ->where('profile_status', 'approved')
+            ->exists();
+    }
+
     public function isAdminActor($actor): bool
     {
         if (! $actor) {
@@ -284,6 +297,10 @@ class EmployeeLifecycleService
                 || (int) ($fresh->is_active ?? 1) === 0
                 || in_array(strtolower((string) ($fresh->employment_status ?? 'active')), ['inactive', 'terminated', 'exited', 'resigned_and_exited'], true)) {
                 return ['status' => 'skipped', 'employee_id' => $employeeId, 'effective_date' => null, 'reason' => 'employee_not_on_probation'];
+            }
+
+            if (! $this->isEmployeeProfileApproved($employeeId)) {
+                return ['status' => 'skipped', 'employee_id' => $employeeId, 'effective_date' => null, 'reason' => 'profile_not_approved'];
             }
 
             $today = Carbon::today('Asia/Kolkata');
@@ -610,6 +627,10 @@ class EmployeeLifecycleService
                 if (! $fresh || (int) ($fresh->is_active ?? 1) === 0
                     || in_array(strtolower((string) ($fresh->employment_status ?? 'active')), ['inactive', 'terminated', 'exited', 'resigned_and_exited'], true)) {
                     return ['status' => 'skipped', 'employee_id' => $employeeId, 'effective_date' => null, 'reason' => 'employee_not_eligible'];
+                }
+
+                if (! $this->isEmployeeProfileApproved($employeeId)) {
+                    return ['status' => 'skipped', 'employee_id' => $employeeId, 'effective_date' => null, 'reason' => 'profile_not_approved'];
                 }
 
                 $today = Carbon::today('Asia/Kolkata');

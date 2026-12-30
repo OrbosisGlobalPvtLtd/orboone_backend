@@ -8,20 +8,80 @@ class EmployeeS
 {
     public function generateEmployeeCode(
         string $table = 'employees_new',
-        string $prefix = 'OG-EMP-'
+        string $prefix = 'OG-EMP-',
+        bool $lockForUpdate = false
     ): string {
-        $lastCode = DB::table($table)
-            ->where('employee_code', 'like', $prefix . '%')
-            ->orderByDesc('id')
-            ->value('employee_code');
+        $driver = DB::getDriverName();
+        $lockName = 'hrms_emp_code_' . $table;
+        $lockAcquired = false;
 
-        $next = 1;
-
-        if ($lastCode) {
-            $next = ((int) str_replace($prefix, '', $lastCode)) + 1;
+        if ($lockForUpdate && $driver === 'mysql') {
+            $res = DB::selectOne('SELECT GET_LOCK(?, 5) AS acquired', [$lockName]);
+            $lockAcquired = (int) ($res->acquired ?? 0) === 1;
         }
 
-        return $prefix . str_pad((string) $next, 3, '0', STR_PAD_LEFT);
+        try {
+            if ($driver === 'mysql') {
+                $firstCode = $prefix . '001';
+                $hasFirst = DB::table($table)
+                    ->where('employee_code', $firstCode)
+                    ->exists();
+
+                if (! $hasFirst) {
+                    return $firstCode;
+                }
+
+                $prefixLen = strlen($prefix);
+                $regex = '^' . preg_quote($prefix, '/') . '[0-9]+$';
+
+                $row = DB::selectOne(
+                    "SELECT MIN(n.num + 1) AS next_num
+                     FROM (
+                         SELECT CAST(SUBSTRING(employee_code, ?) AS UNSIGNED) AS num
+                         FROM `{$table}`
+                         WHERE employee_code REGEXP ?
+                     ) n
+                     WHERE n.num >= 1
+                       AND NOT EXISTS (
+                           SELECT 1
+                           FROM `{$table}` e2
+                           WHERE CAST(e2.employee_code AS BINARY) = CAST(CONCAT(
+                               ?,
+                               IF(n.num + 1 < 1000, LPAD(n.num + 1, 3, '0'), CAST(n.num + 1 AS CHAR))
+                           ) AS BINARY)
+                       )",
+                    [$prefixLen + 1, $regex, $prefix]
+                );
+
+                $next = max(1, (int) ($row->next_num ?? 1));
+
+                return $prefix . str_pad((string) $next, 3, '0', STR_PAD_LEFT);
+            }
+
+            // Fallback for SQLite / other drivers (e.g. test suites)
+            $codes = DB::table($table)
+                ->where('employee_code', 'like', $prefix . '%')
+                ->pluck('employee_code');
+
+            $used = [];
+            $pattern = '/^' . preg_quote($prefix, '/') . '(\d+)$/';
+            foreach ($codes as $code) {
+                if (preg_match($pattern, (string) $code, $m)) {
+                    $used[(int) $m[1]] = true;
+                }
+            }
+
+            $next = 1;
+            while (isset($used[$next])) {
+                $next++;
+            }
+
+            return $prefix . str_pad((string) $next, 3, '0', STR_PAD_LEFT);
+        } finally {
+            if ($lockAcquired) {
+                DB::selectOne('SELECT RELEASE_LOCK(?)', [$lockName]);
+            }
+        }
     }
 
     public function createFormData(?int $includeManagerId = null): array

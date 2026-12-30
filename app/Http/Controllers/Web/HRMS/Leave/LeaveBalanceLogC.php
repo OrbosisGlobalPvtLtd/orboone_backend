@@ -200,9 +200,9 @@ class LeaveBalanceLogC extends Controller
         $filterEmployees = $this->mergeExitedEmployeesForTable(
             $this->employeeOptions(),
             'leave_balance_logs',
-            function ($q) use ($selectedMonth, $year) {
-                if ($selectedMonth !== 'all' && $selectedMonth !== '') {
-                    $q->whereMonth('rec.created_at', (int) $selectedMonth);
+            function ($q) use ($month, $year) {
+                if ($month !== null && $month !== 'all' && $month !== '') {
+                    $q->whereMonth('rec.created_at', (int) $month);
                 }
                 if ($year) {
                     $q->whereYear('rec.created_at', (int) $year);

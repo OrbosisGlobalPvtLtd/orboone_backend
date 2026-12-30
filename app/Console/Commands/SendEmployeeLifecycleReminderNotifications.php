@@ -50,6 +50,12 @@ class SendEmployeeLifecycleReminderNotifications extends Command
                     ->orWhereIn('employees_new.internship_status', ['active', 'extended']);
             });
 
+        if (Schema::hasTable('employee_profiles')) {
+            $query->join('employee_profiles', 'employee_profiles.employee_id', '=', 'employees_new.id')
+                ->where('employee_profiles.is_profile_completed', 1)
+                ->where('employee_profiles.profile_status', 'approved');
+        }
+
         if (Schema::hasColumn('employees_new', 'is_active')) {
             $query->where('employees_new.is_active', 1);
         }
@@ -134,6 +140,12 @@ class SendEmployeeLifecycleReminderNotifications extends Command
                     ->orWhereNotIn('employees_new.probation_status', ['scheduled_permanent', 'completed', 'confirmed']);
             })
             ->whereBetween('employees_new.probation_end_date', [$today->toDateString(), $until]);
+
+        if (Schema::hasTable('employee_profiles')) {
+            $query->join('employee_profiles', 'employee_profiles.employee_id', '=', 'employees_new.id')
+                ->where('employee_profiles.is_profile_completed', 1)
+                ->where('employee_profiles.profile_status', 'approved');
+        }
 
         if (Schema::hasColumn('employees_new', 'is_active')) {
             $query->where('employees_new.is_active', 1);

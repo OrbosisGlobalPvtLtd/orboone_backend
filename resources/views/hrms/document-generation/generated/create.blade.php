@@ -240,9 +240,10 @@
         color: white;
         border: none;
         border-radius: 50px;
-        padding: 11px 26px;
+        padding: 11px 22px;
         font-weight: 700;
-        font-size: 14px;
+        font-size: 13.5px;
+        white-space: nowrap;
         transition: all 0.3s ease;
         box-shadow: 0 4px 15px rgba(75, 0, 232, 0.2);
         display: inline-flex;
@@ -262,9 +263,10 @@
         color: var(--orb-primary, #4B00E8);
         border: 1px solid var(--border, #E7EAF3);
         border-radius: 50px;
-        padding: 11px 26px;
+        padding: 11px 22px;
         font-weight: 700;
-        font-size: 14px;
+        font-size: 13.5px;
+        white-space: nowrap;
         transition: all 0.3s ease;
         display: inline-flex;
         align-items: center;
@@ -337,12 +339,12 @@
     /* Premium Smart Form styles */
     .smart-form-grid {
         display: grid;
-        grid-template-columns: repeat(2, 1fr);
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
         gap: 16px;
     }
 
     .smart-form-grid.two-col {
-        grid-template-columns: repeat(2, 1fr);
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
     }
 
     .smart-form-grid-stacked {
@@ -450,8 +452,23 @@
         min-height: 80px;
     }
 
+    input[type="file"].smart-form-control {
+        height: auto;
+        padding: 8px 10px;
+        line-height: 1.4;
+        font-size: 12.5px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
     .grid-col-span-2 {
         grid-column: span 2;
+    }
+
+    @media (max-width: 1360px) {
+        .grid-col-span-2 {
+            grid-column: 1 / -1;
+        }
     }
 
     .card-footer {
@@ -461,11 +478,12 @@
         display: flex;
         justify-content: flex-end;
         align-items: center;
+        flex-wrap: wrap;
         gap: 12px;
     }
 
-    /* Desktop View: dual-pane split workspace */
-    @media (min-width: 992px) {
+    /* Desktop View: dual-pane split workspace (only on wide screens >= 1200px) */
+    @media (min-width: 1200px) {
         .workspace-row {
             height: calc(100vh - 120px);
             min-height: 820px;
@@ -508,8 +526,8 @@
         }
     }
 
-    /* Tablet & Mobile Layout (< 992px) */
-    @media (max-width: 991.98px) {
+    /* Half-screen / Tablet & Mobile Layout (< 1200px) */
+    @media (max-width: 1199.98px) {
         .document-page {
             padding: 16px 12px;
             min-height: auto;
@@ -533,8 +551,8 @@
         }
         .workspace-preview-body {
             aspect-ratio: unset !important;
-            height: 580px !important;
-            min-height: 420px;
+            height: 680px !important;
+            min-height: 460px;
         }
     }
 
@@ -712,7 +730,7 @@
 
     <div class="row align-items-start workspace-row">
         <!-- Input & Form Config Side -->
-        <div class="col-lg-6 mb-4 workspace-col">
+        <div class="col-12 col-xl-6 mb-4 workspace-col">
             <div class="orb-card workspace-card">
 
                 <form id="generationForm" method="POST" action="{{ route('hrms.document-generation.generated.store') }}" enctype="multipart/form-data" class="d-flex flex-column h-100 overflow-hidden">
@@ -822,7 +840,7 @@
         </div>
 
         <!-- Live Preview IFrame Side -->
-        <div class="col-lg-6 mb-4 sticky-lg-top workspace-col" style="z-index: 10;">
+        <div class="col-12 col-xl-6 mb-4 sticky-xl-top workspace-col" style="z-index: 10;">
             <div class="orb-card d-flex flex-column workspace-card">
                 <div class="orb-card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <h4 class="mb-0"><i class="fas fa-file-pdf text-danger me-2"></i> Live Document Preview</h4>

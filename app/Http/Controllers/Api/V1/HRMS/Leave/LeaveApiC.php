@@ -61,6 +61,16 @@ class LeaveApiC extends Controller
         $availComp = $ledgerFields ? (float) ($ledgerFields['available_comp_off'] ?? 0) : 0.0;
         $totalAvail = $ledgerFields ? (float) ($ledgerFields['total_available'] ?? ($availPl + $availSl + $availComp)) : 0.0;
 
+        // Hide Paid Leave when employee has no PL balance
+        $types = $types->reject(function (LeaveTypeM $type) use ($typeBalances, $ledgerFields, $availPl) {
+            if (! $this->isPaidLeaveType($type)) {
+                return false;
+            }
+            $matching = collect($typeBalances)->firstWhere('leave_type_id', (int) $type->id);
+            $plBalance = $ledgerFields !== null ? $availPl : (float) ($matching['available'] ?? 0.0);
+            return $plBalance <= 0;
+        })->values();
+
         foreach ($types as $type) {
             $matching = collect($typeBalances)->firstWhere('leave_type_id', (int) $type->id);
             $available = (float) ($matching['available'] ?? 0.0);

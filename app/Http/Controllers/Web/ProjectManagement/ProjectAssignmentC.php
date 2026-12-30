@@ -3,15 +3,15 @@
 namespace App\Http\Controllers\Web\ProjectManagement;
 
 use App\Http\Controllers\Controller;
-use App\Http\Controllers\Web\HRMS\Concerns\HrmsCrudPage;
-use App\Models\HRMS\ProjectManagement\ProjectAssignmentM;
-use App\Services\HRMS\ProjectManagement\ProjectManagementS;
-use App\Services\HRMS\ProjectManagement\ProjectAccessScopeS;
+use App\Http\Controllers\Concerns\ModuleCrudPage;
+use App\Models\ProjectManagement\ProjectAssignmentM;
+use App\Services\ProjectManagement\ProjectManagementS;
+use App\Services\ProjectManagement\ProjectAccessScopeS;
 use Illuminate\Http\Request;
 
 class ProjectAssignmentC extends Controller
 {
-    use HrmsCrudPage;
+    use ModuleCrudPage;
 
     public function __construct(
         private ProjectManagementS $projectService,

@@ -10,7 +10,8 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use App\Services\HRMS\ProjectManagement\ProjectAccessScopeS;
+use Illuminate\Support\Facades\Auth;
+use App\Services\ProjectManagement\ProjectAccessScopeS;
 use App\Models\HRMS\Employee\EmployeeM;
 use App\Services\HRMS\Attendance\AttendanceContextResolverService;
 use App\Services\Shared\MobileApiMessageS;
@@ -43,7 +44,7 @@ class AttendanceController extends Controller
         }
 
         $result = $this->mobileService->punchIn(
-            auth()->id(),
+            Auth::id(),
             $workMode,
             $request->note,
             [
@@ -189,7 +190,7 @@ class AttendanceController extends Controller
         }
 
         $result = $this->mobileService->punchOut(
-            auth()->id(),
+            Auth::id(),
             $taskSummaryText,
             $remarks,
             [
@@ -216,7 +217,7 @@ class AttendanceController extends Controller
     public function getAttendance(Request $request)
     {
         $query = Attendance::with(['attendanceType', 'attendanceTime', 'workLogs', 'employee'])
-            ->where('user_id', auth()->id())
+            ->where('user_id', Auth::id())
             ->when($request->filled('date'), fn($query) => $query->whereDate('attendance_date', $request->date))
             ->when($request->filled('month'), fn($query) => $query->whereMonth('attendance_date', (int) $request->month))
             ->when($request->filled('year'), fn($query) => $query->whereYear('attendance_date', (int) $request->year));
@@ -253,14 +254,14 @@ class AttendanceController extends Controller
 
     public function todayStatus()
     {
-        $result = $this->mobileService->todayStatus(auth()->id());
+        $result = $this->mobileService->todayStatus(Auth::id());
 
         return $this->apiResponse($result['status'], $result['message'], $result['data'], $result['status'] ? 200 : 404);
     }
 
     public function todayContext()
     {
-        $employee = EmployeeM::where('user_id', auth()->id())->first();
+        $employee = EmployeeM::where('user_id', Auth::id())->first();
         if (! $employee) {
             return $this->apiResponse(false, 'Employee profile not found.', null, 404);
         }
@@ -273,14 +274,14 @@ class AttendanceController extends Controller
 
     public function profileStatus()
     {
-        $result = $this->mobileService->profileStatus(auth()->id());
+        $result = $this->mobileService->profileStatus(Auth::id());
 
         return $this->apiResponse($result['status'], $result['message'], $result['data'], $result['status'] ? 200 : 404);
     }
 
     public function history(Request $request)
     {
-        $data = $this->mobileService->history(auth()->id(), $request->only(['date', 'month', 'year', 'per_page']));
+        $data = $this->mobileService->history(Auth::id(), $request->only(['date', 'month', 'year', 'per_page']));
 
         return $this->apiResponse(true, 'Attendance history fetched successfully.', $data);
     }
@@ -329,7 +330,7 @@ class AttendanceController extends Controller
             'approved_punch_in_time' => ['required_if:unlock_type,manual_punch_in', 'nullable'],
         ]);
 
-        $result = $this->attendanceService->unlockAttendance($request->attendance_id, auth()->id(), $request->only([
+        $result = $this->attendanceService->unlockAttendance($request->attendance_id, Auth::id(), $request->only([
             'unlock_type',
             'unlock_reason_category',
             'unlock_remarks',
@@ -352,7 +353,7 @@ class AttendanceController extends Controller
         $year = (int) $request->input('year', $now->year);
 
         $records = Attendance::with('attendanceType')
-            ->where('user_id', auth()->id())
+            ->where('user_id', Auth::id())
             ->whereMonth('attendance_date', $month)
             ->whereYear('attendance_date', $year)
             ->orderBy('attendance_date')
@@ -425,7 +426,7 @@ class AttendanceController extends Controller
         return $this->apiResponse(true, 'Late and early out report fetched successfully.', $records);
     }
 
-    private function formatAttendanceRecord($attendance): ?array
+    private function formatAttendanceRecord(?Attendance $attendance): ?array
     {
         if (! $attendance) {
             return null;
@@ -436,11 +437,11 @@ class AttendanceController extends Controller
 
 
 
-    private function summaryFromRecords($records): array
+    private function summaryFromRecords(iterable $records): array
     {
         $code = fn($item) => strtolower((string) optional($item->attendanceType)->code);
 
-        $user = auth()->user();
+        $user = Auth::user();
         $employee = $user ? EmployeeM::where('user_id', $user->id)->first() : null;
         $violationCycle = '0 / 3';
         $missedPunchCycle = '0 / 2';
@@ -526,7 +527,7 @@ class AttendanceController extends Controller
 
     private function canManageAttendance(): bool
     {
-        $user = auth()->user();
+        $user = Auth::user();
 
         if (! $user) {
             return false;

@@ -21,19 +21,19 @@
 </div>
 
 <!-- Table Section -->
-<div class="att-table-wrap">
-    <table class="att-table table table-hover" id="workReportsTable">
+<div class="att-table-wrap" style="overflow-x: auto; width: 100%;">
+    <table class="att-table table table-hover" id="workReportsTable" style="width: 100%;">
         <thead>
             <tr>
-                <th class="text-center" style="width: 50px; min-width: 50px;">#</th>
-                <th style="min-width: 200px;">Employee</th>
-                <th style="min-width: 110px;">Date</th>
-                <th style="min-width: 90px;">Mode</th>
-                <th style="min-width: 130px;">Shift Context</th>
-                <th style="min-width: 120px;">Gross Work</th>
-                <th style="min-width: 380px; width: 34%;">Work Summary Description</th>
-                <th style="min-width: 250px; width: 22%;">Structured Tasks</th>
-                <th class="text-right pr-4 no-export" style="width: 110px; min-width: 110px;">Actions</th>
+                <th class="text-center" style="width: 44px;">#</th>
+                <th style="min-width: 155px;">Employee</th>
+                <th style="min-width: 95px;">Date</th>
+                <th style="min-width: 75px;">Mode</th>
+                <th style="min-width: 100px;">Shift Context</th>
+                <th style="min-width: 105px;">Gross Work</th>
+                <th style="min-width: 180px;">Work Summary Description</th>
+                <th style="min-width: 180px;">Structured Tasks</th>
+                <th class="text-right pr-3 no-export" style="width: 95px;">Actions</th>
             </tr>
         </thead>
 

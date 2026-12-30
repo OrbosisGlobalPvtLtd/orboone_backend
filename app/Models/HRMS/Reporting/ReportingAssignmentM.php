@@ -2,10 +2,10 @@
 
 namespace App\Models\HRMS\Reporting;
 
-use App\Models\EmployeeM;
-use App\Models\HRMS\ProjectManagement\ProjectM;
-use App\Models\HRMS\ProjectManagement\ProjectTeamM;
-use App\Models\User;
+use App\Models\HRMS\Employee\EmployeeM;
+use App\Models\ProjectManagement\ProjectM;
+use App\Models\ProjectManagement\ProjectTeamM;
+use App\Models\Core\UserM as User;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 

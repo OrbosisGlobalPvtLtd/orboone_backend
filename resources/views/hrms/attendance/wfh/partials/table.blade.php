@@ -96,7 +96,7 @@
                 </td>
                 <td><span class="text-muted">{{ $row->approved_by_label ?? '-' }}</span></td>
                 <td class="no-export">
-                    <div class="dropdown">
+                    <div class="dropdown wfh-admin-action-dropdown">
                         <button class="orb-action-btn" type="button" data-toggle="dropdown">
                             <i class="fas fa-ellipsis-v"></i>
                         </button>

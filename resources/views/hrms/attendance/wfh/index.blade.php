@@ -1099,111 +1099,213 @@
 
 <script>
     (function() {
+        var titleCase = function(s) {
+            return String(s || '')
+                .replaceAll('_', ' ')
+                .replace(/\b\w/g, function(l) { return l.toUpperCase(); })
+                .replace(/\bWfh\b/g, 'WFH')
+                .replace(/\bLwp\b/g, 'LWP');
+        };
+        var formatDateTime = function(val) {
+            if (!val) return '';
+            var d = new Date(val);
+            if (isNaN(d.getTime())) return String(val);
+            return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) + ', ' +
+                   d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+        };
+        var dayText = function(n) {
+            var num = parseInt(n || 0, 10);
+            return num + (num === 1 ? ' Day' : ' Days');
+        };
+
+        var currentDetailsRowId = null;
+
         document.querySelectorAll('.js-view-details').forEach(function(btn) {
             btn.addEventListener('click', function() {
                 var row = JSON.parse(this.getAttribute('data-row') || '{}');
+                currentDetailsRowId = row.id || null;
                 var fmt = function(v) { return (v !== null && v !== undefined && String(v).trim() !== '') ? String(v) : '-'; };
-                
-                document.getElementById('d_employee').textContent = fmt(row.employee_display_name);
-                document.getElementById('d_employee_code').textContent = fmt(row.employee_code);
-                document.getElementById('d_from_date').textContent = fmt(row.from_date_formatted || row.request_date);
-                document.getElementById('d_to_date').textContent = fmt(row.to_date_formatted || row.from_date_formatted || row.request_date);
-                document.getElementById('d_total_days').textContent = fmt(row.total_days || 1) + ' Days';
-                document.getElementById('d_working_days').textContent = fmt(row.working_days || 1) + ' Days';
-                document.getElementById('d_weekoff_days').textContent = fmt(row.weekoff_days || 0) + ' Days';
-                document.getElementById('d_holiday_days').textContent = fmt(row.holiday_days || 0) + ' Days';
-                
-                var formatLabel = function(str) {
-                    if (!str) return '-';
-                    return str.replaceAll('_', ' ').replace(/\b\w/g, function(l){ return l.toUpperCase(); });
-                };
 
-                document.getElementById('d_type').textContent = formatLabel(row.request_type);
-                document.getElementById('d_reason_cat').textContent = formatLabel(row.reason_category);
+                var empName = fmt(row.employee_display_name);
+                var empCode = fmt(row.employee_code);
+                var empLabel = empCode !== '-' ? (empName + ' (' + empCode + ')') : empName;
+                var fromLbl = fmt(row.from_date_formatted || row.request_date);
+                var toLbl = fmt(row.to_date_formatted || row.from_date_formatted || row.request_date);
+                var rangeLbl = (fromLbl === toLbl) ? fromLbl : (fromLbl + ' – ' + toLbl);
+
+                document.getElementById('d_emp_chip').textContent = empLabel;
+                document.getElementById('d_header_range').textContent = empLabel + '  •  ' + rangeLbl;
+                document.getElementById('d_from_date').textContent = fromLbl;
+                document.getElementById('d_to_date').textContent = toLbl;
+                document.getElementById('d_total_days').textContent = dayText(row.total_days || 1);
+                document.getElementById('d_working_days').textContent = dayText(row.working_days || 1);
+                document.getElementById('d_weekoff_days').textContent = dayText(row.weekoff_days || 0);
+                document.getElementById('d_holiday_days').textContent = dayText(row.holiday_days || 0);
+
+                document.getElementById('d_type').textContent = row.request_type ? titleCase(row.request_type) : '-';
+                document.getElementById('d_reason_cat').textContent = row.reason_category ? titleCase(row.reason_category) : '-';
                 document.getElementById('d_reason').textContent = fmt(row.reason);
 
-                // Quota Impact Badge
-                var quotaEl = document.getElementById('d_quota');
-                if (quotaEl) {
-                    quotaEl.innerHTML = row.counts_in_monthly_quota 
-                        ? '<span class="orb-badge orb-badge-warning"><i class="fas fa-exclamation-circle mr-1"></i> Counts in Quota</span>'
-                        : '<span class="orb-badge orb-badge-primary"><i class="fas fa-check-circle mr-1"></i> Non-Quota</span>';
+                var statusRaw = String(row.status || 'pending').toLowerCase();
+                var statusLabel = statusRaw === 'manager_approved' ? 'Pending HR' : titleCase(statusRaw);
+                document.getElementById('d_header_status').textContent = statusLabel;
+
+                var badgeEl = document.getElementById('d_status_badge');
+                if (badgeEl) {
+                    badgeEl.textContent = statusLabel;
+                    badgeEl.className = 'orb-badge ' + (
+                        statusRaw === 'approved' ? 'orb-badge-success' :
+                        (statusRaw === 'manager_approved' ? 'orb-badge-info' :
+                        (['pending', 'hr_approved'].indexOf(statusRaw) !== -1 ? 'orb-badge-warning' : 'orb-badge-danger'))
+                    );
                 }
 
-                // Payroll Impact Badge
+                var quotaEl = document.getElementById('d_quota');
+                if (quotaEl) {
+                    quotaEl.innerHTML = row.counts_in_monthly_quota
+                        ? '<span class="orb-badge orb-badge-warning">Counts in Quota</span>'
+                        : '<span class="orb-badge orb-badge-primary">Non-Quota</span>';
+                }
+
                 var payrollEl = document.getElementById('d_payroll');
                 if (payrollEl) {
                     var pImpact = (row.payroll_impact || 'none').toLowerCase();
                     payrollEl.innerHTML = pImpact === 'lwp'
-                        ? '<span class="orb-badge orb-badge-danger"><i class="fas fa-times-circle mr-1"></i> LWP (Loss of Pay)</span>'
-                        : '<span class="orb-badge orb-badge-success"><i class="fas fa-check-circle mr-1"></i> Paid (None)</span>';
+                        ? '<span class="orb-badge orb-badge-danger">LWP (Loss of Pay)</span>'
+                        : '<span class="orb-badge orb-badge-success">Paid (None)</span>';
                 }
 
-                // Status Badge in Banner
-                var stBadgeEl = document.getElementById('d_status_badge');
-                if (stBadgeEl) {
-                    var st = (row.status || 'pending').toLowerCase();
-                    if (st === 'approved') {
-                        stBadgeEl.innerHTML = '<span class="orb-badge orb-badge-success font-weight-bold" style="font-size: 12px;"><i class="fas fa-check-circle mr-1"></i> Approved</span>';
-                    } else if (st === 'rejected' || st === 'cancelled') {
-                        stBadgeEl.innerHTML = '<span class="orb-badge orb-badge-danger font-weight-bold" style="font-size: 12px;"><i class="fas fa-times-circle mr-1"></i> ' + (st.charAt(0).toUpperCase() + st.slice(1)) + '</span>';
-                    } else if (st === 'manager_approved') {
-                        stBadgeEl.innerHTML = '<span class="orb-badge orb-badge-info font-weight-bold" style="font-size: 12px;"><i class="fas fa-user-check mr-1"></i> Pending HR</span>';
-                    } else {
-                        stBadgeEl.innerHTML = '<span class="orb-badge orb-badge-warning font-weight-bold" style="font-size: 12px;"><i class="fas fa-clock mr-1"></i> Pending</span>';
-                    }
-                }
-
-                // Optional Boxes (LWP, Assigned By, Remarks)
-                var lwpBox = document.getElementById('d_lwp_box');
-                if (lwpBox) {
-                    if (row.lwp_reason) {
+                var lwpWrap = document.getElementById('d_lwp_reason_wrap');
+                if (lwpWrap) {
+                    if (row.lwp_reason && String(row.lwp_reason).trim() !== '') {
                         document.getElementById('d_lwp_reason').textContent = row.lwp_reason;
-                        lwpBox.style.display = 'block';
+                        lwpWrap.classList.remove('d-none');
                     } else {
-                        lwpBox.style.display = 'none';
+                        lwpWrap.classList.add('d-none');
                     }
                 }
 
-                var assignedBox = document.getElementById('d_assigned_by_box');
-                if (assignedBox) {
-                    if (row.assigned_by_label) {
+                var assignedWrap = document.getElementById('d_assigned_by_wrap');
+                if (assignedWrap) {
+                    if (row.assigned_by_label && row.assigned_by_label !== '-') {
                         document.getElementById('d_assigned_by').textContent = row.assigned_by_label;
-                        assignedBox.style.display = 'block';
+                        assignedWrap.classList.remove('d-none');
                     } else {
-                        assignedBox.style.display = 'none';
+                        assignedWrap.classList.add('d-none');
                     }
                 }
 
-                var remarksBox = document.getElementById('d_remarks_box');
-                if (remarksBox) {
-                    if (row.remarks) {
+                var remarksWrap = document.getElementById('d_remarks_wrap');
+                if (remarksWrap) {
+                    if (row.remarks && String(row.remarks).trim() !== '') {
                         document.getElementById('d_remarks').textContent = row.remarks;
-                        remarksBox.style.display = 'block';
+                        remarksWrap.classList.remove('d-none');
                     } else {
-                        remarksBox.style.display = 'none';
+                        remarksWrap.classList.add('d-none');
                     }
                 }
 
-                // Audit History
-                document.getElementById('d_applied_at').textContent = fmt(row.created_at);
-                document.getElementById('d_mgr_at').textContent = fmt(row.manager_approved_at);
-                document.getElementById('d_hr_at').textContent = fmt(row.hr_approved_at);
+                document.getElementById('d_applied_at').textContent = formatDateTime(row.created_at) || '-';
 
-                var rejCard = document.getElementById('d_rej_card');
-                if (rejCard) {
-                    if (row.rejected_at || row.rejection_reason) {
-                        document.getElementById('d_rej_at').textContent = fmt(row.rejected_at);
+                var mgrStep = document.getElementById('d_tl_manager');
+                var hrStep = document.getElementById('d_tl_hr');
+                mgrStep.className = 'wfh-tl-step';
+                hrStep.className = 'wfh-tl-step';
+
+                if (row.manager_approved_at) {
+                    mgrStep.classList.add('is-done');
+                    document.getElementById('d_mgr_at').textContent = 'Approved on ' + formatDateTime(row.manager_approved_at);
+                } else if (statusRaw === 'rejected' || statusRaw === 'cancelled') {
+                    mgrStep.classList.add('is-rejected');
+                    document.getElementById('d_mgr_at').textContent = statusLabel;
+                } else {
+                    document.getElementById('d_mgr_at').textContent = 'Pending manager review';
+                }
+
+                if (row.hr_approved_at) {
+                    hrStep.classList.add('is-done');
+                    document.getElementById('d_hr_at').textContent = 'Approved on ' + formatDateTime(row.hr_approved_at);
+                } else if (statusRaw === 'rejected' || statusRaw === 'cancelled') {
+                    hrStep.classList.add('is-rejected');
+                    document.getElementById('d_hr_at').textContent = statusLabel;
+                } else {
+                    document.getElementById('d_hr_at').textContent = 'Pending HR approval';
+                }
+
+                var rejBox = document.getElementById('d_rejection_box');
+                if (rejBox) {
+                    if (row.rejected_at || (row.rejection_reason && String(row.rejection_reason).trim() !== '')) {
+                        document.getElementById('d_rej_at').textContent = formatDateTime(row.rejected_at) || '-';
                         document.getElementById('d_rej_reason').textContent = fmt(row.rejection_reason);
-                        rejCard.style.display = 'flex';
+                        rejBox.classList.remove('d-none');
                     } else {
-                        rejCard.style.display = 'none';
+                        rejBox.classList.add('d-none');
                     }
+                }
+
+                var tlNoteText = document.getElementById('d_tl_note_text');
+                var footerHint = document.getElementById('d_footer_hint_text');
+                if (statusRaw === 'approved') {
+                    if (tlNoteText) tlNoteText.textContent = 'This WFH request has been approved and synced with attendance.';
+                    if (footerHint) footerHint.textContent = 'Approved WFH Request';
+                } else if (statusRaw === 'rejected') {
+                    if (tlNoteText) tlNoteText.textContent = 'This WFH request was rejected. Reason is shown above.';
+                    if (footerHint) footerHint.textContent = 'Rejected WFH Request';
+                } else if (statusRaw === 'cancelled') {
+                    if (tlNoteText) tlNoteText.textContent = 'This WFH request was cancelled by the employee or admin.';
+                    if (footerHint) footerHint.textContent = 'Cancelled WFH Request';
+                } else if (statusRaw === 'manager_approved') {
+                    if (tlNoteText) tlNoteText.textContent = 'Manager approved. Awaiting final HR review and approval.';
+                    if (footerHint) footerHint.textContent = 'Pending HR Final Approval';
+                } else {
+                    if (tlNoteText) tlNoteText.textContent = 'Awaiting Manager and HR review.';
+                    if (footerHint) footerHint.textContent = 'Pending Review';
+                }
+
+                var approveBtn = document.getElementById('d_approve_btn');
+                var rejectBtn = document.getElementById('d_reject_btn');
+                var rowApproveTrigger = currentDetailsRowId ? document.querySelector('.js-approve[data-id="' + currentDetailsRowId + '"]') : null;
+                var rowRejectTrigger = currentDetailsRowId ? document.querySelector('.js-reject[data-id="' + currentDetailsRowId + '"]') : null;
+
+                if (approveBtn) {
+                    if (rowApproveTrigger) {
+                        approveBtn.innerHTML = '<i class="fas fa-check-circle mr-1"></i> ' + (rowApproveTrigger.textContent || 'Approve').trim();
+                        approveBtn.classList.remove('d-none');
+                    } else {
+                        approveBtn.classList.add('d-none');
+                    }
+                }
+                if (rejectBtn) {
+                    rejectBtn.classList.toggle('d-none', !rowRejectTrigger);
                 }
 
                 $('#wfhDetailsModal').modal('show');
             });
         });
+
+        var detailsApproveBtn = document.getElementById('d_approve_btn');
+        if (detailsApproveBtn) {
+            detailsApproveBtn.addEventListener('click', function() {
+                if (!currentDetailsRowId) return;
+                var trigger = document.querySelector('.js-approve[data-id="' + currentDetailsRowId + '"]');
+                if (trigger) {
+                    $('#wfhDetailsModal').modal('hide');
+                    setTimeout(function() { trigger.click(); }, 180);
+                }
+            });
+        }
+
+        var detailsRejectBtn = document.getElementById('d_reject_btn');
+        if (detailsRejectBtn) {
+            detailsRejectBtn.addEventListener('click', function() {
+                if (!currentDetailsRowId) return;
+                var trigger = document.querySelector('.js-reject[data-id="' + currentDetailsRowId + '"]');
+                if (trigger) {
+                    $('#wfhDetailsModal').modal('hide');
+                    setTimeout(function() { trigger.click(); }, 180);
+                }
+            });
+        }
 
         var scopeSelect = document.querySelector('.js-assign-scope');
         var singleBox = document.querySelector('.js-scope-single');
@@ -1812,6 +1914,63 @@
             $(editFromInput).on('change', calcEditWfhDays);
             $(editToInput).on('change', calcEditWfhDays);
         }
+
+        // Prevent action dropdown menu from being clipped by table overflow
+        $(document).on('shown.bs.dropdown', '.wfh-admin-action-dropdown', function() {
+            var $dropdown = $(this);
+            var $btn = $dropdown.find('.orb-action-btn');
+            var $menu = $dropdown.find('.dropdown-menu');
+            if (!$btn.length || !$menu.length) return;
+
+            $menu.data('orig-parent', $dropdown);
+            $dropdown.data('detached-menu', $menu);
+            $('body').append($menu);
+
+            var rect = $btn[0].getBoundingClientRect();
+            var menuEl = $menu[0];
+            menuEl.style.setProperty('position', 'fixed', 'important');
+            menuEl.style.setProperty('top', '0px', 'important');
+            menuEl.style.setProperty('left', '0px', 'important');
+            menuEl.style.setProperty('right', 'auto', 'important');
+            menuEl.style.setProperty('bottom', 'auto', 'important');
+            menuEl.style.setProperty('transform', 'none', 'important');
+            menuEl.style.setProperty('margin', '0', 'important');
+            menuEl.style.setProperty('z-index', '9999', 'important');
+
+            var menuW = $menu.outerWidth() || 190;
+            var menuH = $menu.outerHeight() || 180;
+            var spaceBelow = window.innerHeight - rect.bottom;
+            var topPos = (spaceBelow >= menuH + 10 || spaceBelow >= rect.top)
+                ? (rect.bottom + 6)
+                : Math.max(8, rect.top - menuH - 6);
+            var leftPos = Math.max(8, Math.min(rect.right - menuW, window.innerWidth - menuW - 8));
+
+            menuEl.style.setProperty('top', topPos + 'px', 'important');
+            menuEl.style.setProperty('left', leftPos + 'px', 'important');
+        });
+
+        $(document).on('hide.bs.dropdown', '.wfh-admin-action-dropdown', function() {
+            var $dropdown = $(this);
+            var $menu = $dropdown.data('detached-menu') || $dropdown.find('.dropdown-menu');
+            if (!$menu.length) return;
+
+            var menuEl = $menu[0];
+            menuEl.style.removeProperty('position');
+            menuEl.style.removeProperty('top');
+            menuEl.style.removeProperty('left');
+            menuEl.style.removeProperty('right');
+            menuEl.style.removeProperty('bottom');
+            menuEl.style.removeProperty('transform');
+            menuEl.style.removeProperty('margin');
+            menuEl.style.removeProperty('z-index');
+
+            $dropdown.append($menu);
+            $dropdown.removeData('detached-menu');
+        });
+
+        $('.table-responsive, .ep-table-wrap, .orb-table-wrap').on('scroll', function() {
+            $('.wfh-admin-action-dropdown.show .orb-action-btn').dropdown('hide');
+        });
     })();
 </script>
 @endsection

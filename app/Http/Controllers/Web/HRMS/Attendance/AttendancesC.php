@@ -34,7 +34,7 @@ use App\Models\HRMS\Attendance\AttendanceDailyStatusLogM;
 use App\Models\HRMS\Attendance\AttendanceViolationM;
 use App\Services\Core\Menu\SidebarMenuResolverS;
 use Illuminate\Validation\ValidationException;
-use App\Services\HRMS\ProjectManagement\ProjectAccessScopeS;
+use App\Services\ProjectManagement\ProjectAccessScopeS;
 
 class AttendancesC extends Controller
 {

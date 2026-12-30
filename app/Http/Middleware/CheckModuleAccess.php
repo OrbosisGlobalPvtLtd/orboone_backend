@@ -4,15 +4,16 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
 class CheckModuleAccess
 {
-    public function handle(Request $request, Closure $next, $module)
+    public function handle(Request $request, Closure $next, string $module)
     {
-        $user = auth()->user();
+        $user = Auth::user();
 
         if (! $user) {
             return redirect()->route('login');
@@ -30,6 +31,11 @@ class CheckModuleAccess
             return $next($request);
         }
 
+        // Allow project_management until an explicit menu gate is configured in `menus`.
+        if ($module === 'project_management' && (! Schema::hasTable('menus') || ! DB::table('menus')->where('name', 'project_management')->exists())) {
+            return $next($request);
+        }
+
         if (! $this->hasModuleAccess($user, $module)) {
             Log::warning('Module access denied.', [
                 'user_id' => $user->id,
@@ -44,7 +50,7 @@ class CheckModuleAccess
         return $next($request);
     }
 
-    private function hasModuleAccess($user, string $module): bool
+    private function hasModuleAccess(object $user, string $module): bool
     {
         if (! Schema::hasTable('menus')) {
             return false;

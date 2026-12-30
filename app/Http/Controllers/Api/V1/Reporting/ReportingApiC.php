@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Reporting;
 
 use App\Http\Controllers\Controller;
-use App\Models\EmployeeM;
+use App\Models\HRMS\Employee\EmployeeM;
 use App\Services\HRMS\Reporting\ReportingScopeS;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;

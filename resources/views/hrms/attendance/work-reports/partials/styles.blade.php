@@ -22,12 +22,13 @@
     .report-page, .att-page {
         min-height: calc(100vh - 90px);
         background: var(--orb-bg);
-        padding: 24px;
+        padding: 14px 16px 36px;
         font-family: 'Outfit', sans-serif;
     }
 
     .report-container, .att-container {
-        max-width: 1600px;
+        max-width: 100% !important;
+        width: 100%;
         margin: 0 auto;
     }
 

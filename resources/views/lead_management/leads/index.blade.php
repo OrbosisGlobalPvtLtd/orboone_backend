@@ -473,6 +473,17 @@
     .lm-page .select2-container--default .select2-selection--single .select2-selection__arrow {
         height: 36px !important;
     }
+    .lm-page .btn-primary {
+        background: linear-gradient(135deg, var(--orb-primary, #4B00E8) 0%, var(--orb-secondary, #FF5252) 100%) !important;
+        border: none !important;
+        color: #ffffff !important;
+        box-shadow: 0 4px 14px rgba(75, 0, 232, 0.22);
+    }
+    .lm-page .btn-primary:hover,
+    .lm-page .btn-primary:focus {
+        opacity: 0.94;
+        color: #ffffff !important;
+    }
 </style>
 @endsection
 

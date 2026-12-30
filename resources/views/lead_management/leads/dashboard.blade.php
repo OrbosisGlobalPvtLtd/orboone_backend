@@ -244,8 +244,15 @@
     $maxStageCount = max(1, (int) collect($viewData['stage_distribution'])->max('count'));
 
     $pipeByCurr = collect($kpis['active_pipeline_value_by_currency'] ?? $kpis['active_pipeline_by_currency'] ?? [])->filter(fn ($v) => $v > 0);
-    $pipeDisplay = $pipeByCurr->isNotEmpty()
-        ? $pipeByCurr->map(fn ($v, $c) => $c . ' ' . number_format((float) $v, 0))->implode(' / ')
+    $formatCompactAmount = function ($amount): string {
+        $val = (float) $amount;
+        if ($val >= 1000000000) return rtrim(rtrim(number_format($val / 1000000000, 2), '0'), '.') . 'B';
+        if ($val >= 1000000) return rtrim(rtrim(number_format($val / 1000000, 2), '0'), '.') . 'M';
+        if ($val >= 1000) return rtrim(rtrim(number_format($val / 1000, 1), '0'), '.') . 'K';
+        return number_format($val, 0);
+    };
+    $pipeFullTooltip = $pipeByCurr->isNotEmpty()
+        ? $pipeByCurr->map(fn ($v, $c) => $c . ' ' . number_format((float) $v, 0))->implode(' | ')
         : ($defaultCurrency . ' ' . number_format((float) ($kpis['active_pipeline_value'] ?? 0), 0));
 @endphp
 
@@ -316,11 +323,23 @@
             </div>
         </a>
 
-        <a href="{{ route($registerRoute, ['outcome' => 'open']) }}" class="leave-metric-link">
+        <a href="{{ route($registerRoute, ['outcome' => 'open']) }}" class="leave-metric-link" title="{{ $pipeFullTooltip }}">
             <div class="leave-metric-card" style="--metric-color:#059669;--metric-soft:#ECFDF5;">
-                <div class="leave-metric-top">
-                    <div class="leave-metric-icon"><i class="fas fa-coins"></i></div>
-                    <div class="leave-metric-value" style="font-size: {{ $pipeByCurr->count() > 1 ? '16px' : '21px' }};">{{ $pipeDisplay }}</div>
+                <div class="leave-metric-top" style="align-items: flex-start; gap: 8px;">
+                    <div class="leave-metric-icon" style="flex-shrink: 0;"><i class="fas fa-coins"></i></div>
+                    @if($pipeByCurr->count() > 1)
+                        <div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-height: 48px; overflow: hidden;">
+                            @foreach($pipeByCurr as $curr => $val)
+                                <span style="background: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0; border-radius: 6px; padding: 2px 6px; font-size: 11px; font-weight: 700; line-height: 1.2; white-space: nowrap;">
+                                    {{ $curr }} {{ $formatCompactAmount($val) }}
+                                </span>
+                            @endforeach
+                        </div>
+                    @else
+                        <div class="leave-metric-value" style="font-size: 21px !important;">
+                            {{ $pipeByCurr->isNotEmpty() ? ($pipeByCurr->keys()->first() . ' ' . $formatCompactAmount($pipeByCurr->first())) : ($defaultCurrency . ' 0') }}
+                        </div>
+                    @endif
                 </div>
                 <div class="leave-metric-label">Active Pipeline Value</div>
                 <div class="leave-metric-line"></div>

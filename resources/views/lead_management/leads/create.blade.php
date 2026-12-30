@@ -191,7 +191,7 @@
         box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
     }
     .lm-btn-submit {
-        background: linear-gradient(135deg, var(--orb-primary, #4B00E8) 0%, #6D28D9 100%);
+        background: linear-gradient(135deg, var(--orb-primary, #4B00E8) 0%, var(--orb-secondary, #FF5252) 100%);
         color: #ffffff;
         border: none;
         border-radius: 10px;
@@ -387,7 +387,7 @@
                 </div>
                 <div class="col-md-4 mb-3">
                     <label class="lm-label" for="company_name">Company Name <span class="text-danger">*</span></label>
-                    <input type="text" id="company_name" name="company_name" class="form-control lm-input @error('company_name') is-invalid @enderror" value="{{ old('company_name') }}" placeholder="e.g. Acme Technologies Pvt Ltd" required maxlength="180">
+                    <input type="text" id="company_name" name="company_name" class="form-control lm-input @error('company_name') is-invalid @enderror" value="{{ old('company_name') }}" placeholder="Enter company or organization name" required maxlength="180">
                     @error('company_name') <div class="invalid-feedback">{{ $message }}</div> @enderror
                 </div>
                 <div class="col-md-4 mb-3">

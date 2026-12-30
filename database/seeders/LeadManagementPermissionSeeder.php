@@ -54,10 +54,65 @@ class LeadManagementPermissionSeeder extends Seeder
             ->pluck('id', 'key')
             ->toArray();
 
-        // Map strictly to existing verified HRMS roles (no unapproved new roles created).
+        $bdRoles = [
+            [
+                'name' => 'BD Executive',
+                'slug' => 'bd_executive',
+                'description' => 'Sales / Business Development Executive with access to own leads, activities, and follow-ups',
+            ],
+            [
+                'name' => 'BD Manager',
+                'slug' => 'bd_manager',
+                'description' => 'Sales / Business Development Manager with team lead oversight, assignment, archive, and export access',
+            ],
+        ];
+
+        foreach ($bdRoles as $bdRole) {
+            DB::table('roles')->updateOrInsert(
+                ['slug' => $bdRole['slug']],
+                [
+                    'name' => $bdRole['name'],
+                    'description' => $bdRole['description'],
+                    'is_system' => 0,
+                    'status' => 1,
+                    'updated_at' => $now,
+                    'created_at' => DB::raw('COALESCE(created_at, NOW())'),
+                ]
+            );
+        }
+
         $rolesBySlug = DB::table('roles')->pluck('id', 'slug')->toArray();
 
         $allKeys = array_keys($permIds);
+        $bdExecutiveKeys = [
+            'leads.view_own',
+            'leads.create',
+            'leads.edit_own',
+            'leads.stage_change',
+            'leads.activity.manage',
+            'leads.followup.manage',
+            'leads.close',
+            'leads.reports.view',
+        ];
+        $bdManagerKeys = [
+            'leads.view_own',
+            'leads.view_team',
+            'leads.create',
+            'leads.duplicate_override',
+            'leads.edit_own',
+            'leads.edit_all',
+            'leads.assign',
+            'leads.stage_change',
+            'leads.activity.manage',
+            'leads.followup.manage',
+            'leads.close',
+            'leads.reopen',
+            'leads.archive',
+            'leads.convert_project',
+            'leads.reports.view',
+            'leads.export',
+        ];
+
         $roleMatrix = [
             'super_admin' => $allKeys,
             'admin' => $allKeys,
@@ -66,61 +121,96 @@ class LeadManagementPermissionSeeder extends Seeder
                 'leads.reports.view',
                 'leads.export',
             ],
-            'manager' => [
-                'leads.view_own',
-                'leads.view_team',
-                'leads.create',
-                'leads.duplicate_override',
-                'leads.edit_own',
-                'leads.edit_all',
-                'leads.assign',
-                'leads.stage_change',
-                'leads.activity.manage',
-                'leads.followup.manage',
-                'leads.close',
-                'leads.reopen',
-                'leads.archive',
-                'leads.convert_project',
-                'leads.reports.view',
-                'leads.export',
-            ],
-            'employee' => [
-                'leads.view_own',
-                'leads.create',
-                'leads.edit_own',
-                'leads.stage_change',
-                'leads.activity.manage',
-                'leads.followup.manage',
-                'leads.close',
-                'leads.reports.view',
-            ],
+            'manager' => $bdManagerKeys,
+            'bd_manager' => array_values(array_unique(array_merge($bdManagerKeys, ['leads.view_all']))),
+            'employee' => $bdExecutiveKeys,
+            'bd_executive' => $bdExecutiveKeys,
         ];
 
         $touchedRoleIds = [];
-        $alreadyConfiguredInRbac = DB::table('role_permissions')
-            ->whereIn('permission_id', array_values($permIds))
-            ->exists();
+        foreach ($roleMatrix as $slug => $keys) {
+            $roleId = $rolesBySlug[$slug] ?? null;
+            if (! $roleId) {
+                continue;
+            }
 
-        if (! $alreadyConfiguredInRbac) {
-            foreach ($roleMatrix as $slug => $keys) {
-                $roleId = $rolesBySlug[$slug] ?? null;
-                if (! $roleId) {
+            // Preserve any manual RBAC customizations for roles that already have lead permissions.
+            $roleAlreadyConfigured = DB::table('role_permissions')
+                ->where('role_id', $roleId)
+                ->whereIn('permission_id', array_values($permIds))
+                ->exists();
+
+            if ($roleAlreadyConfigured) {
+                continue;
+            }
+
+            $touchedRoleIds[] = (int) $roleId;
+
+            foreach ($keys as $key) {
+                $permId = $permIds[$key] ?? null;
+                if (! $permId) {
                     continue;
                 }
-                $touchedRoleIds[] = (int) $roleId;
+                DB::table('role_permissions')->updateOrInsert(
+                    ['role_id' => $roleId, 'permission_id' => $permId],
+                    [
+                        'updated_at' => $now,
+                        'created_at' => DB::raw('COALESCE(created_at, NOW())'),
+                    ]
+                );
+            }
+        }
 
-                foreach ($keys as $key) {
-                    $permId = $permIds[$key] ?? null;
-                    if (! $permId) {
-                        continue;
-                    }
+        // Ensure BD roles also inherit base Employee self-service permissions (Attendance, Leave, Payroll, Profile, etc.).
+        $employeeRoleId = $rolesBySlug['employee'] ?? null;
+        if ($employeeRoleId) {
+            $baseEmployeePermIds = DB::table('role_permissions')
+                ->join('permissions', 'permissions.id', '=', 'role_permissions.permission_id')
+                ->where('role_permissions.role_id', $employeeRoleId)
+                ->where('permissions.module', '!=', 'lead_management')
+                ->pluck('role_permissions.permission_id')
+                ->all();
+
+            foreach (['bd_executive', 'bd_manager'] as $bdSlug) {
+                $bdRoleId = $rolesBySlug[$bdSlug] ?? null;
+                if (! $bdRoleId) {
+                    continue;
+                }
+                $touchedRoleIds[] = (int) $bdRoleId;
+                foreach ($baseEmployeePermIds as $basePermId) {
                     DB::table('role_permissions')->updateOrInsert(
-                        ['role_id' => $roleId, 'permission_id' => $permId],
+                        ['role_id' => $bdRoleId, 'permission_id' => $basePermId],
                         [
                             'updated_at' => $now,
                             'created_at' => DB::raw('COALESCE(created_at, NOW())'),
                         ]
                     );
+                }
+            }
+
+            if (Schema::hasTable('role_menu_access')) {
+                $baseEmployeeMenuIds = DB::table('role_menu_access')
+                    ->join('menus', 'menus.id', '=', 'role_menu_access.menu_id')
+                    ->where('role_menu_access.role_id', $employeeRoleId)
+                    ->where('menus.module_key', '!=', 'lead_management')
+                    ->pluck('role_menu_access.menu_id')
+                    ->all();
+
+                foreach (['bd_executive', 'bd_manager'] as $bdSlug) {
+                    $bdRoleId = $rolesBySlug[$bdSlug] ?? null;
+                    if (! $bdRoleId) {
+                        continue;
+                    }
+                    $touchedRoleIds[] = (int) $bdRoleId;
+                    foreach ($baseEmployeeMenuIds as $baseMenuId) {
+                        DB::table('role_menu_access')->updateOrInsert(
+                            ['role_id' => $bdRoleId, 'menu_id' => $baseMenuId],
+                            [
+                                'updated_at' => $now,
+                                'created_at' => DB::raw('COALESCE(created_at, NOW())'),
+                            ]
+                        );
+                    }
                 }
             }
         }
@@ -220,9 +310,9 @@ class LeadManagementPermissionSeeder extends Seeder
             );
 
             // Parent & All Leads visible to all mapped roles; My Leads & Create Lead visible to roles with own/create access.
-            $parentRoles = ['super_admin', 'admin', 'operations_admin', 'manager', 'employee'];
-            $myLeadsRoles = ['super_admin', 'admin', 'manager', 'employee'];
-            $createRoles = ['super_admin', 'admin', 'manager', 'employee'];
+            $parentRoles = ['super_admin', 'admin', 'operations_admin', 'manager', 'bd_manager', 'employee', 'bd_executive'];
+            $myLeadsRoles = ['super_admin', 'admin', 'manager', 'bd_manager', 'employee', 'bd_executive'];
+            $createRoles = ['super_admin', 'admin', 'manager', 'bd_manager', 'employee', 'bd_executive'];
 
             if (Schema::hasTable('role_menu_access')) {
                 $menuRoleMap = [
@@ -236,25 +326,39 @@ class LeadManagementPermissionSeeder extends Seeder
                     $reportsMenuId => $parentRoles,
                 ];
 
+                $leadMenuIds = array_keys($menuRoleMap);
+
                 foreach ($menuRoleMap as $menuId => $roleSlugs) {
-                    $alreadyAssigned = DB::table('role_menu_access')
-                        ->where('menu_id', $menuId)
-                        ->exists();
-
-                    if ($alreadyAssigned) {
-                        continue;
-                    }
-
                     foreach ($roleSlugs as $slug) {
                         $roleId = $rolesBySlug[$slug] ?? null;
                         if (! $roleId) {
                             continue;
                         }
-                        $touchedRoleIds[] = (int) $roleId;
-                        DB::table('role_menu_access')->updateOrInsert(
-                            ['role_id' => $roleId, 'menu_id' => $menuId],
-                            ['created_at' => $now, 'updated_at' => $now]
-                        );
+
+                        // Only seed menu access for roles that do not yet have any Lead Management menu configured.
+                        $isNewBdRole = in_array($slug, ['bd_executive', 'bd_manager'], true);
+                        $menuAlreadyAssigned = DB::table('role_menu_access')
+                            ->where('menu_id', $menuId)
+                            ->exists();
+
+                        if ($menuAlreadyAssigned && ! $isNewBdRole) {
+                            continue;
+                        }
+
+                        $existsForRole = DB::table('role_menu_access')
+                            ->where('role_id', $roleId)
+                            ->where('menu_id', $menuId)
+                            ->exists();
+
+                        if (! $existsForRole) {
+                            $touchedRoleIds[] = (int) $roleId;
+                            DB::table('role_menu_access')->insert([
+                                'role_id' => $roleId,
+                                'menu_id' => $menuId,
+                                'created_at' => $now,
+                                'updated_at' => $now,
+                            ]);
+                        }
                     }
                 }
             }

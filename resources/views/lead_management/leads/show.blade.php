@@ -253,6 +253,19 @@
         font-size: 11.5px;
         font-weight: 600;
     }
+    .lm-page .btn-primary {
+        background: linear-gradient(135deg, var(--orb-primary, #4B00E8) 0%, var(--orb-secondary, #FF5252) 100%) !important;
+        border: none !important;
+        color: #ffffff !important;
+        box-shadow: 0 4px 14px rgba(75, 0, 232, 0.22);
+        transition: opacity 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .lm-page .btn-primary:hover,
+    .lm-page .btn-primary:focus {
+        opacity: 0.94;
+        color: #ffffff !important;
+        box-shadow: 0 6px 18px rgba(75, 0, 232, 0.30);
+    }
 </style>
 @endsection
 
@@ -381,15 +394,67 @@
                         </div>
                     </div>
 
-                    @if($lead->stage === 'won' && $capabilities['convert'])
+                    @if($lead->conversion_status === 'converted' || ($lead->stage === 'won' && $capabilities['convert']))
                         <div class="col-md-12 mb-3">
-                            <div class="lm-meta-box">
-                                <div class="lm-meta-label">Project Conversion</div>
+                            <div class="lm-meta-box" style="{{ $lead->conversion_status === 'converted' ? 'border-color: #A7F3D0; background: #F0FDF4;' : '' }}">
+                                <div class="d-flex flex-wrap justify-content-between align-items-center mb-2" style="gap: 8px;">
+                                    <div class="lm-meta-label mb-0">Project Conversion &amp; Delivery Handover</div>
+                                    <div class="d-flex align-items-center" style="gap: 8px;">
+                                        @if($lead->conversion_status === 'converted')
+                                            <span class="badge badge-success px-2 py-1"><i class="fas fa-check-circle mr-1"></i>Converted</span>
+                                            @if($lead->convertedProject && $canViewConvertedProject)
+                                                <a href="{{ route('projects.show', $lead->convertedProject->id) }}" class="btn btn-sm btn-primary rounded-pill px-3 py-1" style="font-size: 11.5px; font-weight: 600;">
+                                                    View Project <i class="fas fa-arrow-right ml-1"></i>
+                                                </a>
+                                            @elseif($lead->convertedProject)
+                                                <span class="badge badge-light border text-muted px-2 py-1" style="font-size: 11px;">Handed over to Delivery</span>
+                                            @endif
+                                        @endif
+                                    </div>
+                                </div>
                                 @if($lead->conversion_status === 'converted')
-                                    <div class="lm-meta-val">
-                                        <span class="badge badge-success">Converted</span>
-                                        @if($lead->projectConversion)
-                                            <span class="small text-muted ml-2">By {{ $lead->projectConversion->converter->name ?? 'User' }} on {{ $lead->projectConversion->converted_at?->timezone(config('app.timezone', 'Asia/Kolkata'))->format('d M Y, h:i A') }}</span>
+                                    @php
+                                        $convProject = $lead->convertedProject;
+                                        $convRecord = $lead->projectConversion;
+                                        $projectTimeline = ($convProject?->start_date || $convProject?->end_date)
+                                            ? trim(($convProject?->start_date ? \Carbon\Carbon::parse($convProject->start_date)->format('d M Y') : 'TBD') . ' – ' . ($convProject?->end_date ? \Carbon\Carbon::parse($convProject->end_date)->format('d M Y') : 'TBD'))
+                                            : 'Not specified';
+                                    @endphp
+                                    <div class="row mt-2" style="row-gap: 10px;">
+                                        <div class="col-md-4">
+                                            <div class="small text-muted text-uppercase font-weight-bold" style="font-size: 10.5px;">Project</div>
+                                            <div class="font-weight-bold text-dark" style="font-size: 13px;">
+                                                @if($convProject)
+                                                    <span class="text-primary">{{ $convProject->project_code }}</span> — {{ $convProject->name }}
+                                                @else
+                                                    Linked Project #{{ $lead->converted_project_id }}
+                                                @endif
+                                            </div>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <div class="small text-muted text-uppercase font-weight-bold" style="font-size: 10.5px;">Delivery Head</div>
+                                            <div class="font-weight-bold text-dark" style="font-size: 13px;">
+                                                {{ $convProject?->delivery_head_display_name ?? 'Assigned' }}
+                                            </div>
+                                        </div>
+                                        <div class="col-md-2">
+                                            <div class="small text-muted text-uppercase font-weight-bold" style="font-size: 10.5px;">Project Status</div>
+                                            <div class="font-weight-bold text-dark" style="font-size: 13px;">
+                                                <span class="badge badge-info px-2 py-1">{{ ucfirst(str_replace('_', ' ', $convProject?->status ?? 'active')) }}</span>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <div class="small text-muted text-uppercase font-weight-bold" style="font-size: 10.5px;">Planned Timeline</div>
+                                            <div class="font-weight-bold text-dark" style="font-size: 12.5px;">
+                                                {{ $projectTimeline }}
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="small text-muted mt-2 pt-2 border-top" style="border-color: #D1FAE5 !important;">
+                                        <i class="fas fa-user-check mr-1 text-success"></i>
+                                        Client: <strong>{{ $convProject?->client_name ?: ($convRecord?->client_name_snapshot ?: $lead->company_name) }}</strong>
+                                        @if($convRecord)
+                                            &nbsp;•&nbsp; Converted by <strong>{{ $convRecord->converter->name ?? 'User' }}</strong> on {{ $convRecord->converted_at?->timezone(config('app.timezone', 'Asia/Kolkata'))->format('d M Y, h:i A') }}
                                         @endif
                                     </div>
                                 @else

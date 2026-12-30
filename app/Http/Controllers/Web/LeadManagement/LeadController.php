@@ -329,7 +329,8 @@ class LeadController extends Controller
         $lead->load([
             'owner.user:id,name,email',
             'creator:id,name',
-            'convertedProject:id,project_code,name,status,created_by,source_lead_id',
+            'convertedProject:id,project_code,name,client_name,status,delivery_head_employee_id,start_date,end_date,created_by,source_lead_id',
+            'convertedProject.deliveryHead.user:id,name',
             'projectConversion.converter:id,name',
             'auditLogs' => fn($q) => $q->orderByDesc('created_at')->orderByDesc('id')->limit($auditLimit),
             'followUps' => fn($q) => $q->with(['assignee.user:id,name', 'completer:id,name'])->orderBy('due_at')->limit($followUpLimit),

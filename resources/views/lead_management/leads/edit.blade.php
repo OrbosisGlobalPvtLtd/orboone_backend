@@ -109,13 +109,14 @@
         gap: 12px;
     }
     .lm-btn-submit {
-        background: linear-gradient(135deg, var(--orb-primary, #4B00E8) 0%, #6D28D9 100%);
+        background: linear-gradient(135deg, var(--orb-primary, #4B00E8) 0%, var(--orb-secondary, #FF5252) 100%);
         color: #ffffff;
         border: none;
         border-radius: 10px;
         padding: 10px 22px;
         font-weight: 600;
         font-size: 14px;
+        box-shadow: 0 6px 16px rgba(75, 0, 232, 0.22);
     }
     .lm-btn-submit:hover { color: #ffffff; opacity: 0.95; }
 

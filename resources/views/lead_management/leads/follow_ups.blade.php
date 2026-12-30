@@ -244,6 +244,17 @@
         display: flex !important;
         align-items: center !important;
     }
+    .lm-page .btn-primary {
+        background: linear-gradient(135deg, var(--orb-primary, #4B00E8) 0%, var(--orb-secondary, #FF5252) 100%) !important;
+        border: none !important;
+        color: #ffffff !important;
+        box-shadow: 0 4px 14px rgba(75, 0, 232, 0.22);
+    }
+    .lm-page .btn-primary:hover,
+    .lm-page .btn-primary:focus {
+        opacity: 0.94;
+        color: #ffffff !important;
+    }
 </style>
 @endsection
 

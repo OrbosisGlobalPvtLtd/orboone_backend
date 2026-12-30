@@ -24,7 +24,8 @@ class ProjectTeamWorkReportC extends Controller
             $this->userHasPermission('projects.team_work_reports.view')
             || $this->userHasPermission('attendance.work_reports.view_all')
             || $this->userHasPermission('projects.team_lead.view')
-            || $this->userHasPermission('projects.delivery_head.view'),
+            || $this->userHasPermission('projects.delivery_head.view')
+            || $this->accessScope->isProjectManagerOrLead(),
             403
         );
 

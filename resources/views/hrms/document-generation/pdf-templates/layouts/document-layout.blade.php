@@ -7,35 +7,50 @@
 
     @php
     $companySettings = \Illuminate\Support\Facades\DB::table('company_settings')->first();
-    $companyPhone = $companySettings->phone ?? $company_phone ?? '+91-0000000000';
-    $companyEmail = $companySettings->email ?? $company_email ?? 'info@company.com';
-    $companyGstin = $company_gstin ?? 'GSTIN';
-    $companyLocation = !empty($companySettings->address) ? $companySettings->address : trim(($company_city ?? 'City') . ', ' . ($company_state ?? 'State') . ', ' . ($company_country ?? 'Country'), ', ');
-    $companyWebsite = !empty($companySettings->website) ? preg_replace('#^https?://#i', '', $companySettings->website) : ($company_website ?? 'www.company.com');
+    $companyPhone = !empty($companySettings->phone) ? $companySettings->phone : (!empty($company_phone) ? $company_phone : '+91-8770702092');
+    $companyEmail = !empty($companySettings->email) ? $companySettings->email : (!empty($company_email) ? $company_email : 'info@orbosis.com');
+    $companyGstin = !empty($companySettings->gstin) ? $companySettings->gstin : (!empty($company_gstin) ? $company_gstin : '23AAECO8032D1ZU');
+    $resolvedCityState = trim((!empty($company_city) ? $company_city : '') . ', ' . (!empty($company_state) ? $company_state : '') . ', ' . (!empty($company_country) ? $company_country : ''), ', ');
+    $companyLocation = !empty($companySettings->address)
+        ? $companySettings->address
+        : (!empty($company_address)
+            ? $company_address
+            : (!empty($resolvedCityState) ? $resolvedCityState : 'Indore, Madhya Pradesh, India'));
+    $rawWebsite = !empty($companySettings->website) ? $companySettings->website : (!empty($company_website) ? $company_website : 'www.orbosis.com');
+    $companyWebsite = preg_replace('#^https?://#i', '', $rawWebsite);
 
-    // Dynamic header/logo path
-    //$headerSrc = null;
-    //if (!empty($companySettings->logo)) {
-    // $logoPath = storage_path('app/public/' . $companySettings->logo);
-    //if (is_file($logoPath)) {
-    // $headerSrc = ($isPreview ?? false)
-    // ? asset('storage/' . $companySettings->logo)
-    // : $logoPath;
-    // }
-    // }
-    //if (!$headerSrc) {
-    $headerSrc = ($isPreview ?? false)
+    $isPreviewMode = $isPreview ?? false;
+    $headerSrc = $isPreviewMode
     ? asset('assets/hrms/document-letterhead/header.png')
     : public_path('assets/hrms/document-letterhead/header.png');
-    //}
 
-    $footerSrc = ($isPreview ?? false)
+    $footerSrc = $isPreviewMode
     ? asset('assets/hrms/document-letterhead/footer.png')
     : public_path('assets/hrms/document-letterhead/footer.png');
+
+    $iconPhoneSrc = $isPreviewMode
+    ? asset('assets/hrms/document-letterhead/icon-phone.png')
+    : public_path('assets/hrms/document-letterhead/icon-phone.png');
+
+    $iconEmailSrc = $isPreviewMode
+    ? asset('assets/hrms/document-letterhead/icon-email.png')
+    : public_path('assets/hrms/document-letterhead/icon-email.png');
+
+    $iconLocationSrc = $isPreviewMode
+    ? asset('assets/hrms/document-letterhead/icon-location.png')
+    : public_path('assets/hrms/document-letterhead/icon-location.png');
+
+    $iconWebsiteSrc = $isPreviewMode
+    ? asset('assets/hrms/document-letterhead/icon-website.png')
+    : public_path('assets/hrms/document-letterhead/icon-website.png');
     @endphp
 
     @if($isPreview ?? false)
     <style>
+        html {
+            overflow-x: hidden;
+        }
+
         body {
             background-color: #f1f5f9;
             margin: 0;
@@ -154,6 +169,14 @@
             font-weight: bold;
             display: inline-block;
             width: 16px;
+        }
+
+        .footer-icon-img {
+            width: 11px;
+            height: 11px;
+            vertical-align: middle;
+            margin-right: 5px;
+            display: inline-block;
         }
 
         .a4-content {
@@ -333,6 +356,14 @@
             width: 16px;
         }
 
+        .footer-icon-img {
+            width: 11px;
+            height: 11px;
+            vertical-align: middle;
+            margin-right: 5px;
+            display: inline-block;
+        }
+
         .pdf-content {
             margin-top: 0;
         }
@@ -452,6 +483,10 @@
             const container = document.getElementById("pages-container");
             const headerSrc = "{{ $headerSrc }}";
             const footerSrc = "{{ $footerSrc }}";
+            const iconPhoneSrc = "{{ $iconPhoneSrc }}";
+            const iconEmailSrc = "{{ $iconEmailSrc }}";
+            const iconLocationSrc = "{{ $iconLocationSrc }}";
+            const iconWebsiteSrc = "{{ $iconWebsiteSrc }}";
 
             const footerHtml = `
                     <div class="a4-footer">
@@ -462,15 +497,15 @@
                             <table class="footer-contact-table">
                                 <tr>
                                     <td class="footer-left">
-                                        <div class="footer-row"><span class="footer-icon">☎</span> {{ $companyPhone }}</div>
-                                        <div class="footer-row"><span class="footer-icon">✉</span> {{ $companyEmail }}</div>
+                                        <div class="footer-row"><img class="footer-icon-img" src="${iconPhoneSrc}" alt="">{{ $companyPhone }}</div>
+                                        <div class="footer-row"><img class="footer-icon-img" src="${iconEmailSrc}" alt="">{{ $companyEmail }}</div>
                                     </td>
                                     <td class="footer-center">
                                         {{ $companyGstin }}
                                     </td>
                                     <td class="footer-right">
-                                        <div class="footer-row"><span class="footer-icon">📍</span> {{ $companyLocation }}</div>
-                                        <div class="footer-row"><span class="footer-icon">🌐</span> {{ $companyWebsite }}</div>
+                                        <div class="footer-row"><img class="footer-icon-img" src="${iconLocationSrc}" alt="">{{ $companyLocation }}</div>
+                                        <div class="footer-row"><img class="footer-icon-img" src="${iconWebsiteSrc}" alt="">{{ $companyWebsite }}</div>
                                     </td>
                                 </tr>
                             </table>
@@ -579,8 +614,8 @@
             <table class="footer-contact-table">
                 <tr>
                     <td class="footer-left">
-                        <div class="footer-row"><span class="footer-icon">☎</span> {{ $companyPhone }}</div>
-                        <div class="footer-row"><span class="footer-icon">✉</span> {{ $companyEmail }}</div>
+                        <div class="footer-row"><img class="footer-icon-img" src="{{ $iconPhoneSrc }}" alt="">{{ $companyPhone }}</div>
+                        <div class="footer-row"><img class="footer-icon-img" src="{{ $iconEmailSrc }}" alt="">{{ $companyEmail }}</div>
                     </td>
 
                     <td class="footer-center">
@@ -588,8 +623,8 @@
                     </td>
 
                     <td class="footer-right">
-                        <div class="footer-row"><span class="footer-icon">📍</span> {{ $companyLocation }}</div>
-                        <div class="footer-row"><span class="footer-icon">🌐</span> {{ $companyWebsite }}</div>
+                        <div class="footer-row"><img class="footer-icon-img" src="{{ $iconLocationSrc }}" alt="">{{ $companyLocation }}</div>
+                        <div class="footer-row"><img class="footer-icon-img" src="{{ $iconWebsiteSrc }}" alt="">{{ $companyWebsite }}</div>
                     </td>
                 </tr>
             </table>

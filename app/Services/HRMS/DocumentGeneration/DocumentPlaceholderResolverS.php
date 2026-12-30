@@ -120,16 +120,16 @@ class DocumentPlaceholderResolverS
         $noticePeriodConfirmed = '2 Months';
 
         // 2. Resolve Company Details
-        $companyName = (string) ($company?->company_name ?: (function_exists('branding_name') ? branding_name() : 'Orbosis Global Pvt. Ltd.'));
+        $companyName = (string) (($company->company_name ?? '') ?: (function_exists('branding_name') ? branding_name() : 'Orbosis Global Pvt. Ltd.'));
         if (empty($companyName) || $companyName === 'HRMS' || $companyName === 'Default') {
             $companyName = 'Orbosis Global Pvt. Ltd.';
         }
-        $companyAddress = (string) ($company?->address ?? '');
-        $companyCity = (string) ($company?->city ?? '');
-        $companyPhone = (string) ($company?->phone ?? '');
-        $companyEmail = (string) ($company?->email ?? '');
-        $companyWebsite = (string) ($company?->website ?? '');
-        $companyGstin = (string) ($company?->gstin ?? '');
+        $companyAddress = (string) (($company->address ?? '') ?: 'Indore, Madhya Pradesh, India');
+        $companyCity = (string) (($company->city ?? '') ?: 'Indore');
+        $companyPhone = (string) (($company->phone ?? '') ?: '+91-8770702092');
+        $companyEmail = (string) (($company->email ?? '') ?: 'info@orbosis.com');
+        $companyWebsite = (string) (($company->website ?? '') ?: 'www.orbosis.com');
+        $companyGstin = (string) (($company->gstin ?? '') ?: '23AAECO8032D1ZU');
 
         // 3. Resolve Authority Settings
         $authorizedSignatory = (string) ($generatedBy?->name ?? 'Authorized Signatory');

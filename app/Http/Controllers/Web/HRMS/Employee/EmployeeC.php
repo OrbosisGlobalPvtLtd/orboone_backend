@@ -622,7 +622,7 @@ class EmployeeC extends Controller
         DB::beginTransaction();
 
         try {
-            $employeeCode = $this->employeeService->generateEmployeeCode($this->employeeTable);
+            $employeeCode = $this->employeeService->generateEmployeeCode($this->employeeTable, 'OG-EMP-', true);
             $plainPassword = 'Orbosis@' . now()->year;
 
             $userData = [
@@ -842,7 +842,7 @@ class EmployeeC extends Controller
             DB::rollBack();
 
             return back()->withInput()->with('error', $e->getMessage());
-        }   
+        }
     }
 
     public function manage($employee)
@@ -1087,11 +1087,13 @@ class EmployeeC extends Controller
                 ->where('id', $employee)
                 ->lockForUpdate()
                 ->first(['employee_stage', 'probation_status', 'probation_end_date', 'confirmation_effective_date']);
-            if (! $lockedLifecycleState 
+            if (
+                ! $lockedLifecycleState
                 || ($lockedLifecycleState->employee_stage ?? null) !== ($employeeData->employee_stage ?? null)
                 || ($lockedLifecycleState->probation_status ?? null) !== ($employeeData->probation_status ?? null)
                 || ($lockedLifecycleState->probation_end_date ?? null) !== ($employeeData->probation_end_date ?? null)
-                || ($lockedLifecycleState->confirmation_effective_date ?? null) !== ($employeeData->confirmation_effective_date ?? null)) {
+                || ($lockedLifecycleState->confirmation_effective_date ?? null) !== ($employeeData->confirmation_effective_date ?? null)
+            ) {
                 throw new RuntimeException('Employee lifecycle changed while this profile was being edited. Reload the employee and try again.');
             }
 
@@ -1142,7 +1144,7 @@ class EmployeeC extends Controller
             $isInternshipStage = $lifecyclePayload['employee_stage'] === 'internship';
 
             if ($isInternshipStage) {
-              
+
                 $probationStartDate = null;
                 $probationEndDate = null;
                 $confirmationEffectiveDate = null;
@@ -1236,7 +1238,7 @@ class EmployeeC extends Controller
 
             DB::table($this->employeeTable)->where('id', $employee)->update($employeeUpdateData);
 
-           
+
             $empModel = EmployeeM::find($employee);
             $isProfileApproved = DB::table($this->profileTable)
                 ->where('employee_id', $employee)
@@ -1999,122 +2001,122 @@ class EmployeeC extends Controller
     }
 
     public function approveProfile($employee)
-   {
-    $employeeData = DB::table($this->employeeTable)
-        ->where('id', $employee)
-        ->first();
-
-    abort_if(! $employeeData, 404);
-
-    DB::beginTransaction();
-
-    try {
-        $oldProfile = DB::table($this->profileTable)
-            ->where('employee_id', $employee)
+    {
+        $employeeData = DB::table($this->employeeTable)
+            ->where('id', $employee)
             ->first();
 
-        
-        DB::table($this->profileTable)->updateOrInsert(
-            ['employee_id' => $employee],
-            [
-                'profile_status' => 'approved',
-                'is_profile_completed' => 1,
-                'profile_completed_at' => now(),
-                'approved_by_user_id' => Auth::id(),
-                'approved_at' => now(),
-                'rejection_reason' => null,
-                'updated_at' => now(),
-            ]
-        );
+        abort_if(! $employeeData, 404);
 
-        
-        DB::table('employee_documents_new')
-            ->where('employee_id', $employee)
-            ->update([
-                'verification_status' => 'verified',
-                'verified_by_user_id' => Auth::id(),
-                'verified_at' => now(),
-                'rejection_reason' => null,
-                'updated_at' => now(),
-            ]);
+        DB::beginTransaction();
 
-        
-        $this->logLifecycle(
-            $employee,
-            'profile approved',
-            $oldProfile,
-            [
-                'profile_status' => 'approved',
-                'is_profile_completed' => 1,
-                'documents_status' => 'verified',
-            ],
-            'Profile and all uploaded documents approved by HR'
-        );
+        try {
+            $oldProfile = DB::table($this->profileTable)
+                ->where('employee_id', $employee)
+                ->first();
 
-        
-        $employeeModel = EmployeeM::query()
-            ->with('profile')
-            ->find($employee);
 
-        if (! $employeeModel) {
-            throw new \RuntimeException(
-                "Employee #{$employee} could not be loaded after profile approval."
-            );
-        }
-
-        
-        $stage = $this->leaveAllocationService->stageFor($employeeModel);
-
-        if ($stage === LeaveAllocationService::STAGE_PERMANENT) {
-            $this->leaveAllocationService->generateSingle(
-                (int) $employeeModel->id,
-                (int) now()->year,
-                Auth::id()
-            );
-        } else {
-            $this->leaveAllocationService->generateForEmployee(
-                $employeeModel,
-                (int) now()->year,
-                Auth::id()
-            );
-        }
-
-        
-        DB::commit();
-        app(NotificationS::class)
-            ->notifyEmployee(
-                'Profile Approved',
-                'Your profile has been approved. You can now Punch In/Out and mark attendance.',
-                'profile_approved',
-                'punch_in_out',
-                [],
+            DB::table($this->profileTable)->updateOrInsert(
+                ['employee_id' => $employee],
                 [
-                    'employee_id' => $employeeData->id,
-                    'user_id' => $employeeData->user_id,
-                    'redirect_type' => 'attendance',
+                    'profile_status' => 'approved',
+                    'is_profile_completed' => 1,
+                    'profile_completed_at' => now(),
+                    'approved_by_user_id' => Auth::id(),
+                    'approved_at' => now(),
+                    'rejection_reason' => null,
+                    'updated_at' => now(),
+                ]
+            );
+
+
+            DB::table('employee_documents_new')
+                ->where('employee_id', $employee)
+                ->update([
+                    'verification_status' => 'verified',
+                    'verified_by_user_id' => Auth::id(),
+                    'verified_at' => now(),
+                    'rejection_reason' => null,
+                    'updated_at' => now(),
+                ]);
+
+
+            $this->logLifecycle(
+                $employee,
+                'profile approved',
+                $oldProfile,
+                [
+                    'profile_status' => 'approved',
+                    'is_profile_completed' => 1,
+                    'documents_status' => 'verified',
                 ],
-                $employeeData->user_id
+                'Profile and all uploaded documents approved by HR'
             );
 
-        
-        app(EmployeeProfileS::class)
-            ->checkAndSendAllDocumentsVerifiedEmail((int) $employee);
 
-        return redirect()
-            ->route('hrms.employees.pending_profiles')
-            ->with(
-                'success',
-                'Profile approved and all uploaded documents verified successfully.'
+            $employeeModel = EmployeeM::query()
+                ->with('profile')
+                ->find($employee);
+
+            if (! $employeeModel) {
+                throw new \RuntimeException(
+                    "Employee #{$employee} could not be loaded after profile approval."
+                );
+            }
+
+
+            $stage = $this->leaveAllocationService->stageFor($employeeModel);
+
+            if ($stage === LeaveAllocationService::STAGE_PERMANENT) {
+                $this->leaveAllocationService->generateSingle(
+                    (int) $employeeModel->id,
+                    (int) now()->year,
+                    Auth::id()
+                );
+            } else {
+                $this->leaveAllocationService->generateForEmployee(
+                    $employeeModel,
+                    (int) now()->year,
+                    Auth::id()
+                );
+            }
+
+
+            DB::commit();
+            app(NotificationS::class)
+                ->notifyEmployee(
+                    'Profile Approved',
+                    'Your profile has been approved. You can now Punch In/Out and mark attendance.',
+                    'profile_approved',
+                    'punch_in_out',
+                    [],
+                    [
+                        'employee_id' => $employeeData->id,
+                        'user_id' => $employeeData->user_id,
+                        'redirect_type' => 'attendance',
+                    ],
+                    $employeeData->user_id
+                );
+
+
+            app(EmployeeProfileS::class)
+                ->checkAndSendAllDocumentsVerifiedEmail((int) $employee);
+
+            return redirect()
+                ->route('hrms.employees.pending_profiles')
+                ->with(
+                    'success',
+                    'Profile approved and all uploaded documents verified successfully.'
+                );
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            report($e);
+            return back()->with(
+                'error',
+                $e->getMessage()
             );
-    } catch (\Throwable $e) {
-        DB::rollBack();
-        report($e);
-        return back()->with(
-            'error',
-            $e->getMessage()
-        );
+        }
     }
-   }
 
     public function rejectProfile(Request $request, $employee)
     {
@@ -2307,13 +2309,13 @@ class EmployeeC extends Controller
         $exitProcessIds = $employees->pluck('exit_process_id')->filter()->unique()->values()->all();
         $employeeIds = $employees->pluck('id')->filter()->unique()->values()->all();
 
-       
+
         $allClearances = DB::table('employee_exit_clearances')
             ->whereIn('exit_process_id', $exitProcessIds)
             ->get()
             ->groupBy('exit_process_id');
 
-       
+
         $exitRecordsByEmpId = $employees->keyBy('id')->all();
         $allSummaries = $this->exitProcessService->getModuleSummaryBatch($employeeIds, $exitRecordsByEmpId);
 
@@ -2321,7 +2323,7 @@ class EmployeeC extends Controller
             if ($emp->exit_process_id) {
                 $empClearances = $allClearances->get($emp->exit_process_id) ?? collect();
 
-                
+
                 if ($empClearances->isEmpty()) {
                     $this->exitProcessService->initializeClearances($emp->exit_process_id);
                     $empClearances = DB::table('employee_exit_clearances')
@@ -2444,14 +2446,18 @@ class EmployeeC extends Controller
                     $notifications->notifyEmployee(
                         'Permanent Confirmation Scheduled',
                         'Your permanent confirmation has been scheduled from ' . $formattedDate . '.',
-                        'permanent_scheduled', null, [],
+                        'permanent_scheduled',
+                        null,
+                        [],
                         ['employee_id' => $employee, 'target_date' => $permanentEffectiveDate],
                         $employeeData->user_id
                     );
                     $notifications->notifyHrAndSuperAdmin(
                         'Permanent Confirmation Scheduled',
                         'Permanent confirmation has been scheduled for ' . $empName . ' from ' . $formattedDate . '.',
-                        'permanent_scheduled', null, [],
+                        'permanent_scheduled',
+                        null,
+                        [],
                         ['employee_id' => $employee, 'target_date' => $permanentEffectiveDate]
                     );
                 });
@@ -3059,10 +3065,18 @@ class EmployeeC extends Controller
             ];
 
             $fieldsToSync = [
-                'date_of_birth', 'gender', 'address', 'highest_qualification',
-                'cgpa_percentage', 'experience_type', 'total_experience',
-                'bank_account_no', 'bank_account_type', 'bank_holder_name',
-                'ifsc_code', 'bank_branch'
+                'date_of_birth',
+                'gender',
+                'address',
+                'highest_qualification',
+                'cgpa_percentage',
+                'experience_type',
+                'total_experience',
+                'bank_account_no',
+                'bank_account_type',
+                'bank_holder_name',
+                'ifsc_code',
+                'bank_branch'
             ];
 
             foreach ($fieldsToSync as $field) {

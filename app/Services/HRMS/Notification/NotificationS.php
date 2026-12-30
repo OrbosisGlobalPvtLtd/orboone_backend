@@ -382,14 +382,17 @@ class NotificationS
             return null;
         }
 
-        $payload = $this->standardPayload($type, $title, $message, $routeName, $routeParams, $data);
+        $now = now();
+        $createdAtIso = $now->toIso8601String();
+        $dataWithTimestamp = array_merge(['created_at' => $createdAtIso], $data);
+        $payload = $this->standardPayload($type, $title, $message, $routeName, $routeParams, $dataWithTimestamp);
 
         $insert = [
             'user_id' => $userId,
             'title' => $title,
             'message' => $message,
-            'created_at' => now(),
-            'updated_at' => now(),
+            'created_at' => $now,
+            'updated_at' => $now,
         ];
 
         if (Schema::hasColumn($this->notificationsTable, 'is_read')) {
@@ -722,6 +725,7 @@ class NotificationS
             'type' => $type,
             'title' => $title,
             'message' => $message,
+            'created_at' => (string) ($data['created_at'] ?? now()->toIso8601String()),
             'route_name' => $routeName ?: '',
             'route_params' => (object) $routeParams,
             'data' => (object) $data,

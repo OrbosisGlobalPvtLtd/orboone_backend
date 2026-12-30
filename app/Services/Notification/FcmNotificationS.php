@@ -257,10 +257,13 @@ class FcmNotificationS
 
     private function formatData(array $data, string $title, string $body, ?string $imageUrl): array
     {
+        $createdAt = !empty($data['created_at']) ? (string) $data['created_at'] : now()->toIso8601String();
+
         $data = array_merge($data, [
             'title' => $title,
             'body' => $body,
             'image_url' => $imageUrl ?? '',
+            'created_at' => $createdAt,
             'click_action' => 'FLUTTER_NOTIFICATION_CLICK',
         ]);
 

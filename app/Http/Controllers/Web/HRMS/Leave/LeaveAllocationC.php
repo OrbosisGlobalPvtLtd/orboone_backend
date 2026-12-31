@@ -165,7 +165,6 @@ class LeaveAllocationC extends Controller
                 ->join('employees_new as e', 'e.id', '=', 't.employee_id')
                 ->leftJoin('users as eu', 'eu.id', '=', 'e.user_id')
                 ->leftJoin('users as cu', 'cu.id', '=', 't.created_by')
-                ->where('e.employment_status', 'active')
                 ->selectRaw("t.*, COALESCE(eu.name, e.employee_code) as employee_name, e.employee_code, COALESCE(cu.name, CASE WHEN t.created_by IS NULL THEN 'Scheduler' ELSE 'Unknown user' END) as actor_name")
                 ->orderByDesc('t.effective_date')->orderByDesc('t.id');
             if (! $canViewAllAllocations) $transactionQuery->where('t.employee_id', $this->ownEmployeeId() ?: 0);
